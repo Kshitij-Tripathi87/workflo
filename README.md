@@ -1,4 +1,4 @@
-# Workflo — Software Change Verification
+# Workflo
 
 Workflo is a verification gate for software changes, including changes made by
 AI agents. The [Trust MVP](docs/reconciliation/PHASE_0_WORKFLO_TRUST.md) targets
