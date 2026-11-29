@@ -35,7 +35,6 @@ Do not edit:
 - `apps/dashboard/`
 - inference gateway/model implementation
 - canonical schemas without approval
-- marketing website or Cloudflare Pages backend
 - adjacent Cortex `backend/` and `frontend/`
 
 ## 3. Mission

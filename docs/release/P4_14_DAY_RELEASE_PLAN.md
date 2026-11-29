@@ -33,7 +33,7 @@ The core trust boundary remains unchanged:
 
 - Multi-region or automatic multi-GPU scaling.
 - New agent families, new connector families, and unrelated product features.
-- Broad monorepo reorganization or redesigning marketing pages while the product acceptance chain is unproven.
+- Broad monorepo reorganization or unrelated product features while the product acceptance chain is unproven.
 - Claiming a benchmark or security property that has not been measured in its target environment.
 
 ## Release blockers to resolve on Day 1

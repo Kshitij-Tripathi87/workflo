@@ -136,14 +136,13 @@ jobs:
       - name: Run tests
         run: python -m pytest tests/ -v
 
-  # One entry per Next.js app. The website shipped with broken JSX for a long
-  # time because nothing in CI ever compiled it; every app is now built here.
+  # One entry per maintained Next.js product application in this monorepo.
   nextjs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: [frontend, website, apps/dashboard]
+        app: [frontend, apps/dashboard]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 

@@ -48,7 +48,6 @@ A test failure can be a valid completed execution. An application failure is a Q
 | Development runtime | `apps/sandbox-executor`, `supervisor/`, `packages/sandbox-runtime` | Local development/CI only; clearly labelled non-production runtime |
 | Model adapters | Consolidated into `apps/worker-engine/src/workflo_worker/model/` | Local endpoint adapters and metadata-only cloud gateway client |
 | Web product | Next.js app in `apps/dashboard` | Settings, projects, connected runners, run timeline, reports, receipts and evidence navigation |
-| Marketing/download site | `website/` | Product pages, CLI installation/downloads, docs and link to web app |
 | Cross-language UI types | `packages/contracts` (validated mirror only) | Zod types generated/checked against Python-exported JSON Schema |
 
 **Do not extend** `packages/sandbox/` (TypeScript bwrap runtime), `backend/` or `frontend/` for Workflo Trust features. The latter pair belong to the adjacent Cortex Autopilot product. Do not create a second Firecracker manager under `apps/sandbox-executor`.
@@ -68,7 +67,6 @@ The repository is a development preview, not a release-ready, end-to-end product
 | Agent probes | `apps/worker-engine`: test runner, ToolGateway, browser/API/log capabilities and planner loop | Partial capability layer; needs complete governed orchestration within guest |
 | AI providers | Existing local llama.cpp/GGUF path, direct endpoint compatibility code and metadata gateway | Fragmented; privacy bypass exists in legacy direct path; requires single provider policy |
 | Dashboard | `apps/dashboard` Next.js shell currently branded Tenant Shield | Replace shell with Workflo workflows, do not build a second UI |
-| Website | `website/` active marketing site | Add installation and dashboard entry points |
 | Multi-OS execution | No proven local strict backend for each OS | CLI/web client portability + per-OS VM adapters and independent security acceptance required |
 | CI integration | GitHub workflows and Action scaffolding exist | Postpone user-facing GitHub Action until local vertical slice and receipts stable |
 
@@ -98,7 +96,7 @@ The repository is a development preview, not a release-ready, end-to-end product
 
 A new user must be able to:
 
-1. Visit the Workflo website and install the CLI on Linux, Windows or macOS.
+1. Install the CLI from its published package or signed platform release, then verify the package before first use.
 2. Open the Workflo web app, create a project and connect a customer-controlled runner, or use the CLI locally.
 3. Run `workflo init` in a project. Workflo detects language, package manager, available test commands and app entry points without silently changing source files.
 4. Configure an inference profile in Settings or with the CLI. The user may select a supported local endpoint or cloud provider.
@@ -327,7 +325,6 @@ This is illustrative, not yet a committed schema. Exact fields/enums and validat
 | `apps/worker-engine/` | Integrate fixed guest slice with repo snapshot, runtime preparation, tests, web/API probes, local/cloud planning and report generation | Guest trust in arbitrary host-shared files |
 | `supervisor/`, `packages/sandbox-runtime/` | Keep dev/CI mode reliable; clear `runtime_type=namespaces` and non-production warnings | Claiming these satisfy strict runtime |
 | `apps/dashboard/` | Build actual Workflo interface and call control-plane APIs | Expanding legacy Cortex `frontend/` |
-| `website/` | CLI installation, quick start, downloads, docs, dashboard link | Duplicating dashboard application logic |
 | `workflo-ai-integration/` | Move reusable model router/safety gate into worker model package after contract review; migrate tests; archive old path | Maintaining two independently evolving routers |
 
 ### 3.2 Freeze / compatibility surfaces
@@ -554,7 +551,7 @@ Detailed product and API plan is in [05-web-app-and-runner.md](05-web-app-and-ru
 
 ### 8.1 Web architecture
 
-Use `apps/dashboard` as the Workflo web application. Rebrand all Tenant Shield labels and metadata. Keep `website/` as the public marketing/documentation/download site. The website CTA should lead to the web app; installation instructions should offer CLI for all three OS families.
+Use `apps/dashboard` as the Workflo web application. Rebrand all Tenant Shield labels and metadata. The dashboard is an authenticated product interface for projects, runners, runs and trust evidence. Distribute the CLI through the package registry and signed platform releases, with installation and verification instructions maintained in repository documentation.
 
 The browser never receives a raw local filesystem handle or source content by default. A **customer runner daemon** is installed alongside the CLI and establishes an outbound authenticated channel to the control plane. The user explicitly connects the runner to a project/workspace. The web app submits an authorized RunSpec; the connected daemon obtains the signed assignment and executes it locally or on a connected remote runner.
 
@@ -652,7 +649,7 @@ Detailed tickets and dependencies are in [07-backlog-and-milestones.md](07-backl
 
 - Signed installers/npm or pip distribution, checksums, SBOM, update and rollback.
 - Quick start, provider guides, supported platform matrix, troubleshooting, privacy/security docs and sample applications.
-- Fresh-machine acceptance test from website install to offline receipt verification.
+- Fresh-machine acceptance test from CLI installation to offline receipt verification.
 - Measure performance/latency/cost; no benchmark claims before captured data.
 
 **Gate 7:** reproducible package, install/upgrade/uninstall test on all supported OS, end-to-end acceptance, verified evidence, release notes and documented limitations.

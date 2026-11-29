@@ -97,7 +97,7 @@ no `SandboxBackend` protocol, no signed installers anywhere in the tree (searche
 | WF-0603 | Dashboard shell + identity | **Partial → polished this change** | Was a Tenant Shield placeholder; rebranded to Workflo here (see below). Auth/workspace shell still to build |
 | WF-0604 | Provider settings + runner UI | **Not started** | Dashboard = 3 pages (home only routable); no Settings/Runners pages |
 | WF-0605 | Run creation, timeline, reports | **Not started** | No SSE/timeline/report pages |
-| WF-0606 | Website installation + docs | **Not started** | `website/` is Workflo-branded marketing; no OS install matrix/signature docs yet |
+| WF-0606 | CLI distribution and installation docs | **Not started** | Signed platform package workflow, supported OS matrix and offline verification instructions still need release acceptance |
 
 ## Phase 7 — Release acceptance
 

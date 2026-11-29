@@ -37,7 +37,7 @@ Workflo turns testing and observability into *executable, cryptographically veri
 | Agent Engine | Python 3.11 + Tool-Calling Loop | Dispatches commands, checks endpoints, explains verdicts |
 | Web Probes | Playwright (Chromium) | High-fidelity frontend route validation |
 | Control Plane | FastAPI + SQLAlchemy + OAuth RFC 8628 | Device authorization and SaaS management |
-| Web Platform | React 19 + Three.js (WebGL) + Tailwind | Interactive 3D sandbox visualization and console |
+| Product dashboard | Next.js + React (`apps/dashboard/`) | Operational interface for Workflo projects, runs and trust evidence |
 
 ---
 
@@ -54,7 +54,7 @@ Workflo turns testing and observability into *executable, cryptographically veri
 - `apps/control-plane/` — FastAPI SaaS backend (OAuth, runs, API keys, worker fleet)
 - `apps/sandbox-executor/` — `ContainerRuntime` abstraction, tmpfs mounting, canary verifier
 - `apps/worker-engine/` — Pytest runner, Playwright probes, AI tool-calling agent
-- `client/` & `server/` — Canonical launch website with 3D WebGL sandbox hero, trial modal, and documentation
+- `apps/dashboard/` — Next.js product dashboard for Workflo's operational workflows
 
 ---
 

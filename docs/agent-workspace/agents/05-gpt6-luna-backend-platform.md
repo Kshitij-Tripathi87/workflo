@@ -47,7 +47,7 @@ Sources:
 - `apps/workflo-cli-go/`, command handlers/connectors: DeepSeek/GLM split.
 - `packages/workflo-policy-go/`, `security/`, `tests/security/`: MiniMax owns policy/security test source.
 - `apps/dashboard/`: Gemini owns frontend.
-- `website/`, `backend/`, `frontend/` adjacent Cortex Autopilot and marketing surfaces are not Workflo control-plane paths.
+- `backend/` and `frontend/` are adjacent Cortex Autopilot paths and are not Workflo control-plane paths.
 
 ### Must not do
 - Do not rewrite the FastAPI control plane in Go.

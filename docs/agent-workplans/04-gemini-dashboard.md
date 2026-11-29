@@ -31,7 +31,6 @@ Primary:
 Do not edit:
 
 - `backend/` or `frontend/` (Cortex Autopilot, adjacent product).
-- marketing website or Cloudflare Pages Functions.
 - control-plane business logic or worker.
 - canonical schema files.
 - shared API schemas without an approved change.
@@ -153,7 +152,6 @@ Never display model or GitHub secrets. Do not imply hosted inference is enabled 
 
 - Consume control-plane APIs only.
 - Do not connect directly to runner hosts or guest endpoints.
-- Do not connect to marketing website D1.
 - Do not hardcode tenant IDs, metrics, runner state or successful run data.
 - Use authenticated server-side/session patterns already accepted by the control plane.
 - Treat logs and artifact contents as untrusted; escape/sanitize output.

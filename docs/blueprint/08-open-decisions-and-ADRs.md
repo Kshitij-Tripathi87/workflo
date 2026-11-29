@@ -13,7 +13,7 @@
 | Model provider | User-selected local or cloud provider from settings | Provider adapter registry and profile schema required |
 | Cloud privacy | No source code to hosted model | All cloud providers use metadata-only Workflo gateway |
 | Agent capabilities | All nine requested; repair advisory only | Common capability/tool policy and activity evidence |
-| Web application | Include web app and CLI install via website | `apps/dashboard` is Workflo web surface; `website/` stays marketing/download |
+| Web application | Include the authenticated product dashboard | `apps/dashboard` is the Workflo web surface; CLI installation is handled through package releases and repository documentation |
 | CI | After local workflow | Same RunSpec/receipt/evidence contract must support later CI |
 
 ## 2. Existing proposed ADR family — ratify or supersede as a unit
