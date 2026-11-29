@@ -107,10 +107,10 @@ Never borrow tokens from a later stage without updating the ledger and reducing 
 | Agent | Input ceiling | Output ceiling | Max cost | Operating constraint |
 |---|---:|---:|---:|---|
 | DeepSeek | 600,000 | 150,000 | $0.18 off-peak | Run API usage outside provider peak windows; halve the token ceiling if peak pricing applies |
-| Gemini | 80,000 | 10,667 | $0.20 | Summarize at most 10–15 curated screenshots/page states; do not ingest full browser videos or raw logs |
+| Gemini | 80,000 | 10,600 | $0.1995 | Summarize at most 10–15 curated screenshots/page states; do not ingest full browser videos or raw logs |
 | GLM | 500,000 | 150,000 | $0.15 | Consume contract fixtures, concise diffs and normalized test summaries |
-| MiniMax | 800,000 | 166,667 | $0.22 | Use synthetic attack fixtures, redacted traces and targeted changed files |
-| **Total** | **1,980,000** | **477,334** | **$0.75** | These are upper bounds, not targets |
+| MiniMax | 800,000 | 166,600 | $0.21996 | Use synthetic attack fixtures, redacted traces and targeted changed files |
+| **Total** | **1,980,000** | **477,200** | **$0.74946 (cap $0.75)** | These are upper bounds, not targets |
 
 DeepSeek's current API price doubles during its defined peak windows. The official pricing page defines peak as 01:00–04:00 and 06:00–10:00 UTC, Monday through Friday, excluding Chinese public holidays. In India, that corresponds to 06:30–09:30 and 11:30–15:30 IST on those weekdays. Weekend use is off-peak. If the exact schedule does not fit, reduce DeepSeek token ceilings by half or accept only the $0.18 hard-dollar limit and stop early.
 
