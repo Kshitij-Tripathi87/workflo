@@ -5,10 +5,11 @@
 API design begins immediately because the native CLI, runner and dashboard need stable interfaces. Substantial dashboard implementation remains behind the CLI/runner acceptance gate.
 
 The control plane is also a product dependency of the CLI; it cannot wait until the dashboard is complete. The intended schedule is:
-- GPT-6 Luna designs versioned API contracts and data model first.
-- Implement the API slices required for CLI auth, project selection, run admission and runner dispatch in parallel with the CLI.
-- Complete dashboard-specific list/detail/runner/settings APIs as CLI contract stabilizes.
-- Gemini implements substantial web UI after the CLI/run/receipt vertical slice passes.
+- Sonnet 5.5 audits and proposes the versioned API contract and data model, then implements only the owner-approved M1 API slices.
+- GLM independently verifies CLI/API contract parity, errors, idempotency and output mapping.
+- DeepSeek independently verifies runner protocol mapping and real lifecycle behavior; MiniMax independently verifies authorization and trust boundaries.
+- Implement API slices required for CLI auth, project selection, run admission and runner dispatch before expanding dashboard-specific APIs.
+- Gemini performs browser/accessibility V&V only; Sonnet owns dashboard production code after the CLI/run/receipt and API/tenant gates pass.
 
 ## 2. API design principles
 

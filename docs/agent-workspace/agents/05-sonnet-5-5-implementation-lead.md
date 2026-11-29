@@ -2,6 +2,7 @@
 ## Sole Production Implementation Lead: Architecture, Go CLI, Runner, Control Plane and Dashboard
 
 **Provider model ID:** claude-sonnet-5-5  
+**Baseline main SHA at plan creation:** 68ea9db0c8b31731380c39f61f59416193e5875f  
 **Workstream:** all approved Workflo production implementation  
 **Budget authority:** docs/agent-workspace/BUDGET-7-50-EXECUTION-PLAN.md  
 **Implementation cap:** $6.00 maximum at published standard API rates  
@@ -76,7 +77,7 @@ Every task is a separate READY contract with immutable base SHA, exact allowlist
 
 ### SN-00 — Repository and state audit
 
-**Output:** compact source map of the current Go CLI/runner directories, Python CLI compatibility path, Firecracker host, FastAPI routes, schema, dashboard and CI. Identify existing code and missing bridges from source, not from stale docs.
+**Output:** compact source map of the current Go CLI/runner directories, Python CLI compatibility path, Firecracker host, FastAPI routes, schema, dashboard and CI. The current baseline inventory found zero Go source files, no go.mod/go.work, and no Go CLI/runner module. Identify existing code and missing bridges from source, not from stale docs.
 
 Steps:
 1. Confirm current main SHA and read the canonical ADRs.

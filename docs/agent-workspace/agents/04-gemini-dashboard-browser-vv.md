@@ -2,7 +2,7 @@
 ## Dashboard Browser, Accessibility, UX-State and Visual Regression V&V
 
 **Role:** independent frontend/browser verifier  
-**Model/API ID:** gemini-4-hydrogen  
+**Model/API ID:** exact identifier shown by the connected Google AI Studio/agent account; confirm before calling  
 **Budget pool:** $0.20 maximum  
 **Primary plan:** ../BUDGET-7-50-EXECUTION-PLAN.md  
 **Dashboard production implementation owner:** Sonnet 5.5

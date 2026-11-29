@@ -66,7 +66,7 @@ MiniMax reports 82.2 on CyberGym. This is a benchmark result, not evidence that 
 
 Gemini's model card explicitly lists web development and rapid agentic workflows as intended usage. Its OSWorld/AutomationBench results support computer-use and workflow work. They do not directly measure typography, accessibility, visual hierarchy or frontend code quality. Gemini should be calibrated on Workflo's actual dashboard tasks and screenshots/browser tests.
 
-GPT-6 Luna's public source supports long-horizon coding and cost-efficient software-engineering tasks. The cited sources do not establish that Luna is the best backend architect or a dedicated database specialist. It is assigned backend work because it has a strong repo-engineering result; human architecture review and Workflo-specific calibration remain mandatory.
+GPT-6 Luna appeared in the previous benchmark study. It is not part of the current operational five-agent assignment; current backend, API and production implementation authority is Sonnet 5.5. The historical GPT-6 result is retained only as benchmark provenance and must not be used to dispatch current Workflo tasks.
 
 ## 4. Current role interpretation
 

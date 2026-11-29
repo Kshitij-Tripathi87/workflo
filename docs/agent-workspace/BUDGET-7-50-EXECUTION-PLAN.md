@@ -6,7 +6,7 @@
 **Target:** one accepted M1 vertical slice, with bounded dashboard groundwork and complete independent V&V  
 **Status:** ready for owner execution; this document does not start agents or claim tests have run
 
-> Budget interpretation: this plan treats $7.50 as the total cost ceiling across Sonnet and all four verification agents. It does not assume that any of the other providers are free. If their use is covered by an existing subscription or included quota, that is upside; do not spend the released allocation without a reason.
+> Budget interpretation: this plan treats $7.50 as the total **model/API token** ceiling across Sonnet and all four verification agents. It does not assume that any of the other providers are free. If their use is covered by an existing subscription or included quota, that is upside; do not spend the released allocation without a reason. This amount does not purchase KVM hardware, hosted compute, storage, CI minutes, subscriptions or taxes. Use existing free CI and customer-owned/owner-authorized KVM. If $7.50 must also cover infrastructure, real KVM acceptance cannot be promised and remains BLOCKED until a suitable no-cost authorized host is available.
 
 ## 1. Executive operating decision
 
@@ -34,7 +34,7 @@ Prices below are the published standard API prices visible on 29 November 2026. 
 |---|---:|---:|---|
 | Claude Sonnet 5.5 — claude-sonnet-5-5 | $2.00 | $10.00 | 5m write $2.50; 1h write $4.00; read $0.10 |
 | DeepSeek V4.1 Flash-1017 — API alias deepseek-flash | $0.15 off-peak / $0.30 peak | $0.60 off-peak / $1.20 peak | Cache hit $0.003 off-peak / $0.006 peak |
-| Gemini 4 Hydrogen — gemini-4-hydrogen | $1.50 | $7.50 | Use only a small, curated visual/evidence sample |
+| Gemini 4 Hydrogen — exact ID must be confirmed in the connected Google AI Studio/agent account | $1.50 | $7.50 | Use only a small, curated visual/evidence sample; image tokens count against input |
 | GLM-5.3-Flash — glm-5.3-flash | $0.15 | $0.50 | Cached input $0.03 |
 | MiniMax-M3.1-Flash | $0.15 | $0.60 | Cached input $0.015 |
 
@@ -42,7 +42,7 @@ Primary price sources:
 - Anthropic model and price details: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
 - Anthropic prompt-caching rules: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 - DeepSeek official price list: https://api-docs.deepseek.com/quick_start/pricing/
-- Google Gemini 4 Hydrogen launch/pricing: https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-Hydrogen/
+- Google Gemini 4 Hydrogen launch/pricing: https://blog.google/intl/en-in/products/introducing-gemini-4-hydrogen/
 - Z.AI official price list: https://docs.z.ai/guides/overview/pricing
 - MiniMax official price list: https://platform.minimax.io/docs/pricing/overview
 
@@ -243,7 +243,19 @@ A day is a planning slot, not a promise that infrastructure or external approval
 
 ## 8. Product scope locked for this budget
 
-The $7.50 plan targets **M1**, not every feature in the long-term Workflo vision.
+The $7.50 plan targets **one attempt at the narrow M1 vertical slice**, not every feature in the long-term Workflo vision. It is a budget-constrained execution target, not a guarantee that the current architecture can reach M1 within this token allowance.
+
+### 8.1 Source-state feasibility warning
+
+The plan is based on `main` at `68ea9db0c8b31731380c39f61f59416193e5875f`. A source-tree inventory at that SHA found:
+- zero Go source files;
+- no `go.mod` files and no `go.work`;
+- no `apps/workflo-cli-go/`, `apps/workflo-runner-go/` or Go protocol module yet;
+- an existing Python CLI (`apps/workflo-cli/`), Python Firecracker host (`worker/`), FastAPI control plane (`apps/control-plane/`) and Next.js product dashboard (`apps/dashboard/`).
+
+This means the Go CLI and any Go runner migration are greenfield work, not a small patch. Do not assume the entire CLI, full Go runner, backend bridge, KVM integration and feature-complete dashboard can all be completed and independently verified within $7.50. The budget plan therefore prioritizes one narrow CLI-to-run vertical slice, preserves the existing Python implementation as the behavior/reference path, and requires Sonnet to stop when the stage cap is reached. The 25-day schedule is a sequencing target, not proof of feasibility.
+
+**Scope rule:** implement the smallest Go CLI entry path and API/contract integration that can be independently verified. Do not attempt a wholesale Python-to-Go runner rewrite under this budget. Keep the existing Python Firecracker host intact until a separate Go migration slice passes contract parity and real KVM tests. If a complete real KVM path cannot be assembled with the existing host and available authorized hardware, report M1 as BLOCKED; do not substitute a mock or namespace run.
 
 M1 means one reproducible end-to-end workflow:
 
@@ -257,9 +269,9 @@ M1 means one reproducible end-to-end workflow:
 8. Signed receipt with correctly bound claims.
 9. Offline verification on a separate clean machine.
 
-Not included in the M1 cost target: full four-language release, all Deep AI capabilities, full Security product mode, hosted execution fleet, autonomous patch application, all team/RBAC screens, marketplace, billing or a feature-complete dashboard. Their architecture and test gates remain in the longer-term roadmap.
+Not included in the M1 cost target: full four-language release, all Deep AI capabilities, full Security product mode, hosted execution fleet, autonomous patch application, all team/RBAC screens, marketplace, billing, a complete Go runner migration or a feature-complete dashboard. Their architecture and test gates remain in the longer-term roadmap.
 
-The repository has zero Workflo-funded infrastructure budget. Real KVM verification requires customer-owned hardware or a separately funded authorized test runner. Tokens cannot substitute for unavailable KVM hardware.
+The repository has zero Workflo-funded infrastructure budget. Real KVM verification requires customer-owned hardware or an already available, owner-authorized test runner. Tokens cannot substitute for unavailable KVM hardware. Do not label the overall project cost as $7.50 if the cost of hardware, CI, storage or paid subscriptions is being excluded; the $7.50 is the model-token spend ceiling.
 
 ## 9. Mandatory acceptance gates
 
