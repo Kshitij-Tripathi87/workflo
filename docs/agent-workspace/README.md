@@ -1,11 +1,12 @@
 # Workflo Agent Workspace — CLI-First Enterprise Delivery Programme
 
-**Planning baseline:** 28 November 2026  
+**Planning baseline:** 29 November 2026  
 **Release model:** quality-gated technical beta; no calendar-driven production cutover  
 **Repository:** Kshitij-Tripathi87/workflo  
-**Development agents:** Gemini 4 Hydrogen, MiniMax M3.1 Flash, DeepSeek V4.1 Flash-1017, GLM-5.3 Flash, GPT-6 Luna
+**Agents:** Claude Sonnet 5.5, DeepSeek V4.1 Flash-1017, Gemini 4 Hydrogen, GLM-5.3 Flash, MiniMax M3.1 Flash  
+**Model spend ceiling:** USD 7.50 total, governed by [the budget execution plan](BUDGET-7-50-EXECUTION-PLAN.md)
 
-This is the single source of truth for assigning the five development models to Workflo engineering. These models are used to build Workflo itself. They are **not** Workflo customer-facing inference providers and must never be inserted into the product's customer inference configuration.
+This is the single source of truth for assigning five development/verification agents to Workflo engineering. Sonnet 5.5 is the sole production implementation model; the other four models independently verify its work. These agents are not Workflo customer-facing inference providers and must never be inserted into the product's customer inference configuration.
 
 ## 1. Owner decisions captured
 
@@ -65,19 +66,21 @@ The first complete product workflow must be:
 
 The first release must make this flow reliable before expanding to more integrations or autonomous write actions.
 
-## 4. Model assignment: three CLI agents, two web/platform agents
+## 4. Model assignment: one implementer, four independent verifiers
 
-This replaces the older assignment in the previous planning pack.
+This owner-directed split replaces the earlier multi-implementation workstreams. It is designed to prevent parallel production patches, duplicated design work and repeated repository-wide context ingestion.
 
-| Agent | Primary ownership | Why this fit |
+| Agent | Primary responsibility | Write authority |
 |---|---|---|
-| **DeepSeek V4.1 Flash-1017** | Native Go CLI core, runner agent and execution runtime integration | Strongest reported DeepSWE v1.1 and Terminal-Bench 4.0 results in this exact five-model group |
-| **GLM-5.3 Flash** | CLI command experience, GitHub/local connectors, language profiles and npm/package distribution | Strong reported Toolathlon Verified and Terminal-Bench 2.1 results; suitable for multi-tool workflows |
-| **MiniMax M3.1 Flash** | Sandbox policy, security engineering, adversarial test automation and inference/privacy boundary tests | Highest reported Automation-Bench v1.0.6 result in this model set and a strong reported CyberGym score |
-| **Gemini 4 Hydrogen** | Web application UX, frontend implementation and browser-based product validation | Google explicitly lists web development and agentic workflows; strong published automation and computer-use results |
-| **GPT-6 Luna** | Control-plane/backend architecture, API contracts, tenancy, persistence, auth and web backend | Published long-horizon software-engineering performance with strong cost-efficiency; suitable for sustained backend integration |
+| **Claude Sonnet 5.5** | Sole production implementation: architecture redesign, Go CLI, control-plane, runner, evidence/receipt, packaging and dashboard when gated | Production code only through a READY task contract; $6.00 cap |
+| **DeepSeek V4.1 Flash-1017** | CLI, runner, lifecycle and real-KVM verification | Reserved tests/fixtures/findings only; $0.18 cap, off-peak |
+| **GLM-5.3 Flash** | API/CLI contract, connector compatibility and distribution verification | Reserved contract/golden/package tests only; $0.15 cap |
+| **Gemini 4 Hydrogen** | Dashboard browser journeys, accessibility, UX-state and visual verification | Reserved browser tests/fixtures/findings only; $0.20 cap |
+| **MiniMax M3.1 Flash** | Security, privacy, tenant-isolation and adversarial verification | Reserved security tests/synthetic fixtures/findings only; $0.22 cap |
 
-The full numbers, benchmark versions, harnesses, limitations and sources are in [Model benchmark and routing analysis](MODEL-BENCHMARK-ROUTING.md). The assignments are priors, not guarantees. Every model must pass Workflo-specific calibration tasks before being trusted with high-impact implementation.
+Sonnet owns every production fix. A verifier must not modify the feature it is assessing. Each finding must identify the tested SHA, reproduction command, expected/actual behavior and evidence. Sonnet then makes a minimal repair, and the original verifier reruns it. The remaining $0.75 is reserved and cannot be spent without explicit owner approval. All five budgets and token ceilings are specified in [BUDGET-7-50-EXECUTION-PLAN.md](BUDGET-7-50-EXECUTION-PLAN.md).
+
+Published benchmark results remain useful routing evidence, but they do not override this owner-directed allocation or establish Workflo-specific correctness. See [Model benchmark analysis](MODEL-BENCHMARK-ROUTING.md) and [the role-specific calibration protocol](MODEL-CALIBRATION-PROTOCOL.md).
 
 ## 5. Accepted architecture choice: Go for the native CLI and incremental runner migration
 
@@ -182,13 +185,15 @@ Execution concurrency is capacity-based:
 - Signed release provenance and SBOM.
 - Clean-machine end-to-end pilot.
 
-## 10. Agent runbooks
+## 10. Active agent runbooks
 
-- [DeepSeek — native CLI and runner runtime](agents/01-deepseek-native-cli-runner.md)
-- [GLM — CLI experience, connectors and distribution](agents/02-glm-cli-connectors-distribution.md)
-- [MiniMax — sandbox security and adversarial QA](agents/03-minimax-sandbox-security-qa.md)
-- [Gemini — web application frontend and UX](agents/04-gemini-web-frontend.md)
-- [GPT-6 Luna — backend, API and platform architecture](agents/05-gpt6-luna-backend-platform.md)
+- [Sonnet 5.5 — sole production implementation lead](agents/05-sonnet-5-5-implementation-lead.md)
+- [DeepSeek — CLI, runner and real-KVM V&V](agents/01-deepseek-cli-runner-vv.md)
+- [GLM — API/CLI contract and distribution V&V](agents/02-glm-contract-distribution-vv.md)
+- [MiniMax — security/privacy/adversarial V&V](agents/03-minimax-security-privacy-vv.md)
+- [Gemini — dashboard/browser/accessibility V&V](agents/04-gemini-dashboard-browser-vv.md)
+
+The former model-specific implementation runbooks have been reduced to superseded pointers. Do not dispatch implementation under those historical runbooks.
 
 Shared execution documents:
 - [Product architecture](PRODUCT-ARCHITECTURE.md)
@@ -234,22 +239,17 @@ Any capability without real evidence remains disabled or labelled experimental. 
 - [Agent operating model](AGENT-OPERATING-MODEL.md)
 - [Workflo-specific model calibration protocol](MODEL-CALIBRATION-PROTOCOL.md)
 
-### Five agent runbooks
-- [DeepSeek — native Go CLI and runner](agents/01-deepseek-native-cli-runner.md)
-- [GLM — CLI commands, connectors and distribution](agents/02-glm-cli-connectors-distribution.md)
-- [MiniMax — sandbox policy, security and adversarial QA](agents/03-minimax-sandbox-security-qa.md)
-- [Gemini — web frontend and UX](agents/04-gemini-web-frontend.md)
-- [GPT-6 Luna — control plane and backend](agents/05-gpt6-luna-backend-platform.md)
+### Five active runbooks
+- [Sonnet 5.5 — production implementation](agents/05-sonnet-5-5-implementation-lead.md)
+- [DeepSeek — systems V&V](agents/01-deepseek-cli-runner-vv.md)
+- [GLM — contract/distribution V&V](agents/02-glm-contract-distribution-vv.md)
+- [Gemini — browser/accessibility V&V](agents/04-gemini-dashboard-browser-vv.md)
+- [MiniMax — security/privacy V&V](agents/03-minimax-security-privacy-vv.md)
+- [Budget and execution plan](BUDGET-7-50-EXECUTION-PLAN.md)
 
-## 14. Active agent branches
+## 14. Agent branch policy
 
-- agent/deepseek-native-cli-runner
-- agent/glm-cli-connectors-distribution
-- agent/minimax-sandbox-security-qa
-- agent/gemini-dashboard-frontend
-- agent/gpt6-luna-backend-platform
-
-The agent branches are initialized from this plan. The integrator must merge/rebase accepted planning updates before implementation PRs target main, or rebase each implementation branch on updated main. Do not start implementation from superseded branch names listed in REPOSITORY-STRUCTURE.md.
+No implementation branch is considered active merely because an old branch name exists. Create one isolated Sonnet implementation branch per READY production task and separate test-only branches/worktrees for each verifier. Every branch must record the exact base SHA, task ID and path allowlist. Historical DeepSeek/GLM/MiniMax/Gemini/GPT-6 implementation branches are superseded; do not continue them as production workstreams.
 ## API and dashboard preparation
 
 - [M1 control-plane API contract audit and freeze proposal](API-CONTRACT-FREEZE-M1.md)
@@ -263,16 +263,16 @@ The agent branches are initialized from this plan. The integrator must merge/reb
 - Local agent worktree bootstrap: [Bash](../../scripts/dev/bootstrap-agent-worktrees.sh) · [PowerShell](../../scripts/dev/bootstrap-agent-worktrees.ps1)
 
 
-## 15. Runbook revision 2 — detailed execution plans
+## 15. Budgeted operating model — revision 3
 
-The five canonical runbooks have been expanded into task-level execution instructions. Each runbook now specifies file/path ownership, non-owned files, interfaces, sequenced work packages, positive and negative tests, acceptance evidence, handoff responsibilities and stop-work criteria.
+The $7.50 cap and all role-specific restrictions are defined in [BUDGET-7-50-EXECUTION-PLAN.md](BUDGET-7-50-EXECUTION-PLAN.md). The active runbooks are one Sonnet production implementation runbook and four independent V&V runbooks. The dependency matrix and operating model enforce one production-code writer and segregated test-only paths.
 
-- [Agent 01 — DeepSeek: Go CLI core and customer runner](agents/01-deepseek-native-cli-runner.md)
-- [Agent 02 — GLM: command handlers, connectors, language profiles and distribution](agents/02-glm-cli-connectors-distribution.md)
-- [Agent 03 — MiniMax: deterministic policy, sandbox security and adversarial QA](agents/03-minimax-sandbox-security-qa.md)
-- [Agent 04 — Gemini: dashboard design, frontend and browser QA](agents/04-gemini-web-frontend.md)
-- [Agent 05 — GPT-6 Luna: FastAPI, OpenAPI, identity, tenancy and backend reliability](agents/05-gpt6-luna-backend-platform.md)
-- [Agent dependency and handoff matrix](AGENT-DEPENDENCY-MATRIX.md)
+- [Sonnet 5.5 — production implementation lead](agents/05-sonnet-5-5-implementation-lead.md)
+- [DeepSeek — CLI/runner V&V](agents/01-deepseek-cli-runner-vv.md)
+- [GLM — contract/distribution V&V](agents/02-glm-contract-distribution-vv.md)
+- [Gemini — dashboard/browser V&V](agents/04-gemini-dashboard-browser-vv.md)
+- [MiniMax — security/privacy V&V](agents/03-minimax-security-privacy-vv.md)
+- [Dependency and handoff matrix](AGENT-DEPENDENCY-MATRIX.md)
 
 **Source-of-truth rule:** the `docs/agent-workspace/` folder is authoritative. The older root-level `agent-workspace/` folder is retained only for backwards-compatible links and points to these canonical documents. Accepted ADR-0024 controls the language choice; old references to a Rust recommendation are superseded.
 

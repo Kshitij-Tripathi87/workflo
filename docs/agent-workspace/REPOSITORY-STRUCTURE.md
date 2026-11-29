@@ -58,7 +58,7 @@ workflo/
 ├── packages/
 │   ├── workflo-schema/              # canonical Python schema source initially
 │   ├── workflo-protocol-go/         # NEW generated/validated Go bindings
-│   ├── workflo-policy-go/           # NEW deterministic policy evaluator (MiniMax-owned)
+│   ├── workflo-policy-go/           # deterministic production policy evaluator (Sonnet-owned; MiniMax verifies)
 │   ├── npm-workflo/                 # migrate to native binary distribution
 │   ├── sandbox-runtime/             # dev/CI only
 │   └── sandbox-isolation/            # legacy/reference until migration disposition
@@ -93,13 +93,13 @@ The directory tree is a target proposal. Create only the directories needed for 
 
 | Agent | Owned paths | Review only / forbidden paths |
 |---|---|---|
-| DeepSeek | apps/workflo-cli-go core/runtime packages; apps/workflo-runner-go; Go protocol integration | No policy self-approval; no dashboard or backend DB ownership; no canonical schema edits without approval |
-| GLM | CLI command handlers/UX package boundary agreed with DeepSeek; GitHub/local connector modules; packages/npm-workflo; profiles/ and installer tests | No Firecracker host implementation; no policy gates; no dashboard or backend migrations |
-| MiniMax | packages/workflo-policy-go; security/; tests/security/; tests/chaos/ security fixtures and inference outbound-payload tests | No main runtime implementation in DeepSeek-owned paths; no production authority or self-approval |
-| Gemini | apps/dashboard/; dashboard tests and design system; docs/ui-journeys/ | No control-plane auth/DB code; no runner access; no real data fabrication |
-| GPT-6 Luna | apps/control-plane/; API contract/OpenAPI plan; database migrations/RLS/API tests; docs/api/ | No Go host runner implementation; no UI component ownership; no unilateral canonical receipt/lifecycle contract edits |
+| Sonnet 5.5 | All approved Workflo production implementation paths, but only the exact files in a READY task allowlist | Cannot approve its own security, receipt, privacy, KVM or release claims |
+| DeepSeek | tests/verification/deepseek/** — CLI, runner, lifecycle and real-KVM V&V | No production CLI, runner, control-plane or sandbox fixes |
+| GLM | tests/verification/glm/** — API/CLI contract, connector compatibility and packaging V&V | No production command, connector or installer changes |
+| MiniMax | tests/verification/minimax/** — security/privacy/adversarial tests and synthetic fixtures | No production policy, sandbox, network, credential or crypto changes |
+| Gemini | tests/verification/gemini/** — dashboard browser, accessibility and visual V&V | No production dashboard components, routes, CSS or API client changes |
 
-Shared schema source remains human-approved. Affected agents can propose schema changes, but cannot unilaterally redefine lifecycle, receipts, policy or guest/host protocol.
+Sonnet is the only production-code writer in this operating model. Shared schema source remains human-approved; Sonnet may implement only an owner-approved schema delta. Verifiers test immutable implementation SHAs and report evidence; they do not patch the feature under assessment.
 
 ## 5. One repository, separate worktrees
 
@@ -111,59 +111,50 @@ Recommended parent:
 /workspace/
 ├── workflo/                               # canonical integration checkout
 └── .workflo-worktrees/
-    ├── deepseek-native-cli-runner/
-    ├── glm-cli-connectors-distribution/
-    ├── minimax-sandbox-security-qa/
-    ├── gemini-dashboard-frontend/
-    └── gpt6-luna-backend-platform/
+    ├── sonnet-implementation-task/
+    ├── deepseek-vv/
+    ├── glm-vv/
+    ├── gemini-vv/
+    └── minimax-vv/
 ~~~
 
 This is one monorepo and one Git object database with separate working directories, not five repo copies.
 
-### Remote branch names
+### Branch naming convention
 
-- agent/deepseek-native-cli-runner
-- agent/glm-cli-connectors-distribution
-- agent/minimax-sandbox-security-qa
-- agent/gemini-dashboard-frontend
-- agent/gpt6-luna-backend-platform
+Branches are created per task, not as permanent branches for every model:
 
-The current older branch names from the previous planning draft are superseded. Do not start new implementation from:
-- agent/glm-cli-connectors
-- agent/deepseek-execution
-- agent/minimax-security-inference
-- agent/gemini-dashboard
-- agent/gpt6-luna-qa-release
+- Sonnet production task: `agent/sonnet/<task-id>`.
+- DeepSeek verifier task: `agent/vv/deepseek/<task-id>`.
+- GLM verifier task: `agent/vv/glm/<task-id>`.
+- Gemini verifier task: `agent/vv/gemini/<task-id>`.
+- MiniMax verifier task: `agent/vv/minimax/<task-id>`.
 
-Those branches were created for an earlier, now-replaced ownership split. Use the new branches listed above.
+These are naming patterns, not pre-existing remote branches. Do not create a long-lived branch that lets a verifier drift away from the implementation SHA. The verifier branch must start at the exact Sonnet commit being tested and write only inside its own test-only path.
+
+Historical branches `agent/deepseek-native-cli-runner`, `agent/glm-cli-connectors-distribution`, `agent/minimax-sandbox-security-qa`, `agent/gemini-dashboard-frontend` and `agent/gpt6-luna-backend-platform` belong to the superseded implementation split. Do not continue them as current production workstreams.
 
 ### Worktree bootstrap
 
-First fetch the approved planning branch and all agent refs, then create each worktree from its remote-tracking branch:
+Create a Sonnet worktree from the approved base SHA, then create each verifier worktree from the exact product commit it will test:
 
 ~~~bash
 git fetch origin --prune
 mkdir -p ../.workflo-worktrees
 
-git worktree add --track -b agent/deepseek-native-cli-runner \
-  ../.workflo-worktrees/deepseek-native-cli-runner \
-  origin/agent/deepseek-native-cli-runner
+# Sonnet production task (replace SN-00 with the READY task ID).
+git worktree add -b agent/sonnet/SN-00 \
+  ../.workflo-worktrees/sonnet-SN-00 origin/main
 
-git worktree add --track -b agent/glm-cli-connectors-distribution \
-  ../.workflo-worktrees/glm-cli-connectors-distribution \
-  origin/agent/glm-cli-connectors-distribution
-
-git worktree add --track -b agent/minimax-sandbox-security-qa \
-  ../.workflo-worktrees/minimax-sandbox-security-qa \
-  origin/agent/minimax-sandbox-security-qa
-
-git worktree add --track -b agent/gemini-dashboard-frontend \
-  ../.workflo-worktrees/gemini-dashboard-frontend \
-  origin/agent/gemini-dashboard-frontend
-
-git worktree add --track -b agent/gpt6-luna-backend-platform \
-  ../.workflo-worktrees/gpt6-luna-backend-platform \
-  origin/agent/gpt6-luna-backend-platform
+# After Sonnet commits, replace TESTED_SHA with that immutable product commit.
+git worktree add -b agent/vv/deepseek/DVV-01 \
+  ../.workflo-worktrees/deepseek-DVV-01 TESTED_SHA
+git worktree add -b agent/vv/glm/GLMVV-01 \
+  ../.workflo-worktrees/glm-GLMVV-01 TESTED_SHA
+git worktree add -b agent/vv/gemini/GVV-01 \
+  ../.workflo-worktrees/gemini-GVV-01 TESTED_SHA
+git worktree add -b agent/vv/minimax/MMVV-01 \
+  ../.workflo-worktrees/minimax-MMVV-01 TESTED_SHA
 
 git worktree list
 ~~~
@@ -259,35 +250,6 @@ A branch is integration-ready only when:
 
 ## 11. Worktree bootstrap commands
 
-Run once from the canonical integration checkout after this planning PR is merged or the remote planning branch has been fetched:
+The earlier repeated five-agent branch bootstrap is superseded. Use the task-scoped branch naming convention and tested-SHA bootstrap above. The verifier's worktree is branched from the immutable Sonnet commit, not from the moving main branch or another verifier's branch.
 
-~~~bash
-git fetch origin --prune
-mkdir -p ../.workflo-worktrees
-
-git worktree add --track -b agent/deepseek-native-cli-runner \
-  ../.workflo-worktrees/deepseek-native-cli-runner \
-  origin/agent/deepseek-native-cli-runner
-
-git worktree add --track -b agent/glm-cli-connectors-distribution \
-  ../.workflo-worktrees/glm-cli-connectors-distribution \
-  origin/agent/glm-cli-connectors-distribution
-
-git worktree add --track -b agent/minimax-sandbox-security-qa \
-  ../.workflo-worktrees/minimax-sandbox-security-qa \
-  origin/agent/minimax-sandbox-security-qa
-
-git worktree add --track -b agent/gemini-dashboard-frontend \
-  ../.workflo-worktrees/gemini-dashboard-frontend \
-  origin/agent/gemini-dashboard-frontend
-
-git worktree add --track -b agent/gpt6-luna-backend-platform \
-  ../.workflo-worktrees/gpt6-luna-backend-platform \
-  origin/agent/gpt6-luna-backend-platform
-
-git worktree list
-~~~
-
-The five remote branches are initialized from this planning revision. If a local branch already exists, do not repeat the -b creation; inspect and attach to its existing worktree. A local branch may be checked out in only one worktree.
-
-Each agent starts in its own folder under .workflo-worktrees. The canonical workflo checkout is reserved for the integrator. Do not let five agents share one mutable Git index/working tree.
+Only Sonnet's task branch contains production implementation. Verifier branches contain tests/fixtures/findings in their reserved directory. The canonical `workflo/` checkout remains reserved for integration and PR assembly.

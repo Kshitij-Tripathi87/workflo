@@ -2,7 +2,7 @@
 
 **Status:** Engineering acceptance specification · 2026-11-28  
 **Priority:** P0 — first implementation milestone  
-**Owner:** DeepSeek (implementation), MiniMax (security test owner), GPT-6 Luna (API/protocol contract), human owner (architecture/security acceptance)
+**Owner:** Sonnet 5.5 (production implementation); DeepSeek (CLI/runner V&V); GLM (API/CLI contract V&V); MiniMax (security/privacy V&V); Gemini (dashboard/browser V&V); human owner (architecture/security acceptance)
 
 ## 1. Exit outcome
 
@@ -126,40 +126,44 @@ Evidence must not contain GitHub tokens, provider keys, private keys, or uncontr
 
 ## 7. Agent ownership and task boundary
 
-### DeepSeek — implementation owner
-- Start with a read-only audit of `apps/workflo-cli/`, `packages/npm-workflo/`, `packages/workflo-schema/`, `worker/`, `apps/worker-engine/`, Firecracker configuration and current receipt verifier.
-- Propose the minimal Go package/module boundary before writing broad scaffolding.
-- Implement the native CLI skeleton plus one vertical command path and typed runner client.
-- Preserve the Python CLI and Python host as reference until parity.
-- Implement Go runner host calls behind the existing narrow Firecracker API; do not add a generic shell command.
-- Integrate real Firecracker only after assignment/host protocol and test fixture are frozen.
-- Deliver small PRs: CLI bootstrap; run contract client; runner lifecycle; receipt/verify handoff.
+### Sonnet 5.5 — sole production implementation owner
+- Audit the exact CLI, Go runner, Python host, FastAPI, schema, evidence and verifier paths at the task base SHA.
+- Propose and implement the minimal accepted Go CLI and M1 control-plane/runner vertical slice.
+- Preserve the Python CLI and Python Firecracker host until parity and real KVM gates are independently demonstrated.
+- Own production changes to command handlers, connector logic, control-plane APIs, runner lifecycle, evidence/receipt binding and packaging.
+- Own dashboard production code only after M1/API prerequisites are accepted.
+- Make minimal fixes from reproducible V&V findings; never accept its own security or release claims.
 
-### GLM — command/connector/package interface
-- Freeze command tree, usage, flags, JSON output and exit-code interface with DeepSeek.
-- Audit current connector and package wrappers.
-- Define interfaces for GitHub/local source acquisition and immutable SHA resolution.
-- Implement command handlers/package-manager distribution only after DeepSeek's interfaces are accepted.
-- Keep the CLI command contract separate from Firecracker internals.
+### DeepSeek — CLI, runner and real-KVM V&V
+- Create test-only CLI, protocol, lease, cancellation, lifecycle and recovery fixtures.
+- Reproduce M1 end-to-end on real customer-owned KVM when the host and pinned artifacts are available.
+- Independently verify Firecracker boot, guest handshake, bounded execution, teardown and offline receipt.
+- Write only under `tests/verification/deepseek/**`; do not patch CLI, runner or host production code.
 
-### MiniMax — policy and adversarial acceptance
-- Turn M1-05 through M1-15 into synthetic, repeatable adversarial fixtures.
-- Implement the deterministic policy package only after capability/policy contract review.
-- Define test oracles for resource limits, guest/host protocol, source integrity, network policy and teardown failure.
-- Independently review DeepSeek's runner changes; do not author and approve the same security-sensitive implementation.
+### GLM — API/CLI contract and distribution V&V
+- Verify the approved RunSpec/OpenAPI mapping, command flags, output schema, exit codes and idempotency.
+- Create golden transcripts and contract tests.
+- Verify clean npm/pnpm/Bun/native install, checksums, upgrade, rollback and uninstall where artifacts exist.
+- Write only under `tests/verification/glm/**`; do not implement commands, connectors or packaging.
 
-### GPT-6 Luna — control plane and protocol contracts
-- Audit current FastAPI run/outbox/attempt/lease/runner/artifact/receipt paths.
-- Publish an OpenAPI/protocol delta report before implementation.
-- Freeze the first-slice RunSpec, runner assignment/claim/heartbeat/completion protocol, error envelope, idempotency and receipt metadata contract.
-- Implement only the backend changes required by the vertical slice; preserve current schemas and legacy endpoints.
-- Add PostgreSQL-backed and concurrency/tenant tests where the required production behavior is not yet proven.
+### MiniMax — security/privacy/adversarial V&V
+- Convert M1 security cases into synthetic, repeatable adversarial tests.
+- Verify host/guest boundaries, credential custody, network/resource controls, replay, tenant isolation, evidence binding, teardown and receipt tampering.
+- Use authorized test hosts and synthetic canaries only.
+- Write only under `tests/verification/minimax/**`; do not implement policy, sandbox or crypto production code.
 
-### Gemini — dashboard design preparation only
-- Audit `apps/dashboard/` and map current routes to accepted API fields.
-- Create IA, information hierarchy, design tokens, run state taxonomy and representative synthetic design prototypes.
-- Do not build real run/runner/evidence screens against guessed APIs.
-- Do not start substantial dashboard implementation before the M1 sign-off.
+### Gemini — dashboard/browser V&V
+- Audit actual `apps/dashboard/` routes and map them to accepted APIs.
+- Verify only implemented screens and synthetic local journeys.
+- Test keyboard flow, accessibility, reduced motion, responsive layouts, auth and loading/error/empty states.
+- Write only under `tests/verification/gemini/**`; do not edit dashboard production components, styles, routes or API clients.
+
+### Human owner
+- Approve canonical contract/security changes and sensitive Tier 3 tasks.
+- Supply or authorize real KVM test infrastructure and pinned artifacts.
+- Review unresolved critical/high findings and make the final M1 acceptance decision.
+
+All four verification agents return findings with exact SHA, reproduction, expected/actual behavior and evidence. Sonnet implements accepted fixes; the original verifier reruns the exact case.
 
 ## 8. Go/no-go rule
 
