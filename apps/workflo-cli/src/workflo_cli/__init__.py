@@ -15,7 +15,25 @@ Usage:
     workflo keygen
 """
 
-from workflo_cli.main import cli
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from workflo_cli.main import cli as cli
+
+
+def __getattr__(name: str):
+    """Load the Click command only when it is actually requested.
+
+    Lightweight modules such as :mod:`workflo_cli.ref_resolution` must remain
+    importable without the optional sandbox and schema dependency stack.
+    """
+    if name == "cli":
+        from workflo_cli.main import cli
+
+        globals()[name] = cli
+        return cli
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = ["cli"]
 
