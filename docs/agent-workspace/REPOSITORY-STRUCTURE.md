@@ -221,7 +221,6 @@ Preserve the old package name as a compatibility/deprecation path if published u
 ## 8. What must not be touched
 
 - Do not extend backend/ or frontend/; these are adjacent Cortex Autopilot paths.
-- Do not make marketing website/Cloudflare backend share product-control-plane credentials or database.
 - Do not delete working Python tests, packages or receipt verifiers before Go parity.
 - Do not mark Docker, WSL2, bwrap or a local namespace as strict microVM.
 - Do not change accepted ADR-0022 behavior without a new approved ADR.

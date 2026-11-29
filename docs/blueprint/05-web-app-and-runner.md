@@ -8,7 +8,6 @@ There are two web properties and one local execution component:
 
 | Surface | Repository path | What it does |
 |---|---|---|
-| Public website | `website/` | Marketing, documentation, install guides, download verification, product status and links to app |
 | Workflo web app | `apps/dashboard/` | Authentication, workspaces/projects, providers/settings, runner management, run creation, live status, reports and receipts |
 | Workflo runner daemon | Python runner service + OS helper | Executes on customer-controlled machine/infrastructure and connects outbound to the control plane |
 
@@ -160,20 +159,9 @@ For each profile display:
 
 When endpoint class is Cloud, the Settings form must lock `local_source_context=false`. The UI can never override the server's policy.
 
-### 3.8 Installation and downloads
+### 3.8 CLI installation and release artifacts
 
-The website should present:
-
-- Linux install command/package;
-- macOS signed/notarized package + CLI install path;
-- Windows signed installer/package + requirements checker;
-- `pipx` expert install path;
-- CLI-only vs runner install distinction;
-- runtime backend support matrix;
-- checksums/signatures and release manifest;
-- link to Workflo app and docs.
-
-Install page must state that CLI works cross-platform but strict local execution requires the appropriate hypervisor backend and certified build. Windows Home and unsupported macOS/CPU configurations may use a customer-managed remote strict runner.
+The dashboard does not own CLI distribution. Publish the CLI through its package registry and signed platform releases. Repository release documentation must include the supported OS/architecture matrix, hypervisor requirements, checksums, signature-verification instructions and guidance for customer-managed remote runners.
 
 ## 4. Runner daemon design
 
@@ -292,7 +280,7 @@ All tenant-owned rows require RLS. The control-plane service must connect as a n
 6. Implement SSE timeline and cancellation.
 7. Implement run detail, report, receipt/evidence download and verifier result.
 8. Run Playwright E2E against real local control plane + test runner.
-9. Add install/docs links to the public website.
+9. Publish installation and verification instructions alongside the signed CLI releases and repository documentation.
 
 ## 10. Web acceptance tests
 

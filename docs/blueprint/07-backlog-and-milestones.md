@@ -16,7 +16,7 @@ Deliver the project in vertical slices. Do not build the whole UI, every provide
 | C. Linux host + guest | `worker/`, `apps/worker-engine` | Gate-critical; owns only runtime path |
 | D. Control plane / runner | `apps/control-plane`, runner daemon | Can build API client against contract fixtures while C stabilizes protocol |
 | E. Provider adapters / privacy | `apps/worker-engine/model`, `apps/control-plane/inference` | Must depend on A and privacy dataflow review; no direct cloud client bypass |
-| F. Dashboard / website | `apps/dashboard`, `website` | Begin after stable API/RunSpec; UI shell/visual system may run earlier |
+| F. Product dashboard | `apps/dashboard` | Begin after stable API/RunSpec; UI shell/visual system may run earlier |
 | G. OS backend helpers | Swift VZ helper, C# Hyper-V helper | Platform spikes can run in parallel but cannot declare strict support without gate evidence |
 | H. Quality / security | test suites and platform gates | Independent reviewer should own adversarial test coverage where possible |
 
@@ -356,12 +356,12 @@ One engineer may own multiple streams, but the interface contracts and phase gat
 
 **Acceptance:** dashboard creates actual local runner execution; stream reconnect correct; result labels match CLI and offline verifier.
 
-### WF-0606 — Website installation and docs
+### WF-0606 — CLI installation and release documentation
 
 **Priority:** P2 · **Depends on:** WF-0505  
-**Tasks:** OS install tabs, signatures/checksums, support matrix, quick start, links to app/docs.
+**Tasks:** publish platform-specific CLI packages, signatures/checksums, supported OS and architecture matrix, clean-install instructions, and offline verification guidance in the repository release documentation.
 
-**Acceptance:** install commands verified on clean OS; docs don't call unproven backend strict.
+**Acceptance:** install commands and signature verification are exercised on clean supported hosts; documentation does not claim an unproven backend is strict.
 
 ## 9. Phase 7/8 backlog — release and CI
 
