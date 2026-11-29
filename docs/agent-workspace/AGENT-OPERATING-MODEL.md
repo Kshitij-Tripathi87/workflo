@@ -1,180 +1,174 @@
-# Five-Agent Operating Model — Permissions, Delivery and Integration
+# Five-Agent Operating Model — Sonnet Implementation, Independent V&V
 
-## 1. Purpose
+**Baseline:** main at 68ea9db0c8b31731380c39f61f59416193e5875f  
+**Budget:** $7.50 total; governed by BUDGET-7-50-EXECUTION-PLAN.md  
+**Implementation authority:** Claude Sonnet 5.5  
+**Independent verification:** DeepSeek, GLM, Gemini and MiniMax  
+**Human authority:** product owner
 
-Five models work in one Workflo monorepo with independent ownership, isolated Git worktrees and one integration authority. This is not five equal co-CTOs. Each agent has a bounded workstream and an explicit scope.
+## 1. Purpose and operating decision
+
+Five models remain in the Workflo delivery team, but they no longer have five overlapping production workstreams.
+
+- Sonnet 5.5 is the sole production implementation owner.
+- DeepSeek is the systems/runner/real-KVM verifier.
+- GLM is the API/CLI/package compatibility verifier.
+- Gemini is the dashboard/browser/accessibility verifier.
+- MiniMax is the security/privacy/adversarial verifier.
+
+This design removes duplicate architecture proposals, competing production patches and repeated repo-wide context ingestion. Four agents verify Sonnet's immutable implementation commits; Sonnet fixes confirmed product defects; the original verifier reruns the exact test.
 
 ## 2. Authority hierarchy
 
-1. Human product owner: product scope, priorities, architecture ratification, provider/infra budget and final release decision.
-2. Accepted ADRs and canonical contracts: binding architecture requirements.
-3. Workstream owner: implements only within assigned paths and accepted interfaces.
-4. Reviewer: independently checks tests, scope and risk.
-5. CI and release gate: evidence for tested behavior; it does not grant authority to weaken the architecture.
+1. Human owner controls product scope, budget, architecture ratification, sensitive changes and release acceptance.
+2. Accepted ADRs and canonical contracts control interfaces and security requirements.
+3. Sonnet owns production implementation only within a READY task contract and exact path allowlist.
+4. Each V&V agent independently owns its test-only workstream and report.
+5. CI, real-environment tests and offline verification provide evidence. Model claims do not.
 
-No model may accept its own security-sensitive PR or override a failed gate.
+No model approves its own work. No V&V agent silently repairs the product implementation it is evaluating.
 
-## 3. Workstream table
+## 3. Five-agent responsibility matrix
 
-| Agent | Owns | Main dependency | Review |
+| Agent | Primary responsibility | Permitted write scope | Forbidden responsibility |
 |---|---|---|---|
-| DeepSeek V4.1 Flash-1017 | Go CLI core, Go runner, Firecracker host migration | API/protocol contracts | MiniMax + GPT-6 |
-| GLM-5.3-Flash | CLI commands, GitHub/local connectors, language profiles, npm/native packaging | CLI core interfaces and GitHub API contract | DeepSeek + GPT-6 |
-| MiniMax M3.1 Flash | Policy engine, threat model, sandbox/privacy adversarial suites | Runtime interfaces and data-flow access | DeepSeek + human security owner |
-| Gemini 4 Hydrogen | Dashboard IA/design/frontend/browser tests | API contract and CLI gate | GPT-6 + human product owner |
-| GPT-6 Luna | FastAPI control plane, API, tenancy, DB, RLS and backend | Canonical contracts and runner protocol | MiniMax + DeepSeek + human owner |
+| Claude Sonnet 5.5 | Architecture, redesign and all approved production development | Task-allowlisted Workflo production files and implementation tests | Self-approval, security certification, release sign-off |
+| DeepSeek V4.1 Flash-1017 | CLI, runner, lifecycle, integration and real-KVM V&V | tests/verification/deepseek/** | Production CLI, runner, API, sandbox fixes |
+| GLM-5.3 Flash | API/CLI contract, connector compatibility and distribution V&V | tests/verification/glm/** | Production commands, connectors, packages or installers |
+| Gemini 4 Hydrogen | Dashboard browser, accessibility, UX-state and visual QA | tests/verification/gemini/** | Production dashboard components, routes, CSS or API client |
+| MiniMax M3.1 Flash | Threat-led security, privacy and adversarial V&V | tests/verification/minimax/** | Production policy, sandbox, credential, network or crypto fixes |
 
-## 4. Stage gates
+The repository's historical agent files are retained as redirects only. The new runbooks below are the only active model-specific instructions.
 
-### Gate 0 — Task readiness
-A task cannot start until it has:
-- ID and outcome;
-- owner;
-- allowed directories/files;
-- explicit no-touch list;
-- dependency version/contract;
-- test/acceptance command;
-- security/data impact;
-- merge/reviewer plan.
+## 4. Permission tiers
 
-### Gate 1 — Audit
-Each agent audits existing code first. It may not replace a component merely because it prefers another structure.
+### Tier 0 — Read and audit
+All agents may inspect the current source, ADRs, schemas and test outputs. No file writes except temporary local notes outside the repository.
 
-### Gate 2 — Contract agreement
-API, protocol, lifecycle, receipt or policy changes require written proposal and human decision before implementation.
+### Tier 1 — Test-only work
+All four V&V agents may write only inside their reserved verification directory. Test fixtures must be synthetic, bounded and non-secret. They may propose CI integration, but changing shared workflows requires a separate owner-approved task.
 
-### Gate 3 — Implementation
-Small PRs; tests for behavior; no unrelated mass format/move.
-
-### Gate 4 — Independent review
-A different agent or human checks diff, tests, ownership, security/data flows and compatibility. Security-sensitive change requires human reviewer.
-
-### Gate 5 — Integration
-Integrator updates branches and runs relevant suites in the canonical checkout.
-
-### Gate 6 — Acceptance
-Work is accepted only after the evidence state reaches the required gate: mocked, integration or real environment as specified.
-
-## 5. Required agent daily report
-
-~~~text
-Agent/model:
-Plan ID:
-Branch:
-Base SHA:
-Current commit SHA:
-Completed behavior:
-Files changed:
-Tests run (exact commands):
-Test results (pass/fail/skip):
-Real or mocked environment:
-API/schema impact:
-Security/privacy impact:
-Open defects:
-Blocked by:
-Next deliverable:
-~~~
-
-A report without exact test commands and pass/fail/skip counts is incomplete.
-
-## 6. PR requirements
-
-Every PR must contain:
-- linked plan/task IDs;
-- summary and reasoning;
-- changed-file inventory;
-- compatibility impact;
-- API/schema changes;
-- success and negative tests;
-- exact commands and counts;
-- known limitations;
-- security/privacy assessment;
-- screenshots/transcripts for UX where relevant;
-- no false claims about mocked or skipped gates.
-
-PRs should be small enough to review. A broad rewrite must be split into staged migrations with a verified rollback point.
-
-## 7. Agent permission tiers
-
-### Tier 0 — Read/audit
-All agents begin with read-only repository audit.
-
-### Tier 1 — Documentation/tests
-May write owned docs and synthetic tests/fixtures.
-
-### Tier 2 — Bounded implementation
-Granted for owned paths after task contract and calibration pass.
+### Tier 2 — Production implementation
+Only Sonnet may receive Tier 2. Every task requires:
+- immutable base SHA;
+- task ID and expected outcome;
+- exact path allowlist and explicit no-touch list;
+- accepted interface/contract version;
+- dependencies and prerequisites;
+- implementation and acceptance tests;
+- named independent verifier;
+- token/cost reservation;
+- stop conditions and rollback point.
 
 ### Tier 3 — Sensitive implementation
-Firecracker, credential, tenant, privacy, policy, crypto and receipt code requires human approval before write and human review after.
+Auth/RBAC/RLS, source custody, sandbox lifecycle, egress, capabilities, credential handling, signing, receipt trust and hosted inference changes require owner approval before Sonnet writes and human review after. V&V agents create and execute tests but never alter the production control.
 
-### Never granted to coding agents by default
-- production secret access;
-- prod deployment;
-- destructive production database actions;
-- GitHub organization administration;
-- production runner SSH/shell;
-- permission to remove security checks;
-- authority to sign release or make security claims.
+### Never granted to any model
+- production secrets, signing keys or customer data;
+- production deployment or database access;
+- permission to weaken mandatory tests or release gates;
+- authority to merge its own PR or approve a security claim;
+- authority to publish a release or declare a beta secure.
 
-## 8. Shared-file reservation
+## 5. Standard task lifecycle
 
-The following files/areas require a reservation and human approval:
-- packages/workflo-schema canonical contracts;
-- receipt signing and verifier semantics;
-- lifecycle/outcome enum;
-- runner assignment protocol;
-- guest/host message types;
-- API OpenAPI contract consumed by multiple owners;
-- auth/RBAC and RLS policy;
-- default network/capability policy;
-- package name/version/release workflow;
-- root Go workspace and CI merge gates.
+### Gate 0 — Budget and readiness
+A task starts only if the cost estimate fits the named agent's remaining pool and all required providers expose actual usage metering.
 
-Only one agent writes a shared file at a time. The owner announces a reservation, creates an interface PR, and releases it after integration.
+### Gate 1 — Audit
+Sonnet audits the specific implementation area. V&V agents independently inspect only their verification concern. No repository-wide re-reading for every task.
 
-## 9. Calibration and routing
+### Gate 2 — Contract
+Freeze API, protocol, schema, lifecycle, receipt and policy boundaries before code consumes them. Human approval is required for canonical/security semantics.
 
-Before Tier 2:
-- each model completes common audit, bug fix and regression-test tasks;
-- specialization tests match assigned work;
-- same repo SHA and test harness used for comparable tasks;
-- hard disqualification for source/secret leakage, scope violations or weakened gates;
-- correctness dominates speed/cost;
-- score and reviewer evidence saved in docs/agent-workspace/model-calibration-results.md.
+### Gate 3 — Implementation
+Sonnet makes the smallest coherent production change on an isolated branch/worktree. It adds focused unit tests and posts the exact changed-file list.
 
-## 10. Integration cadence
+### Gate 4 — Independent verification
+The appropriate verifier receives the immutable Sonnet SHA and task-specific test plan. It must not use a modified local product checkout.
 
-- Daily: check blockers and merge small reviewed slices.
-- Every 2–3 days: demonstrate the product vertical slice.
-- Weekly: review architecture risks, quality trend, capacity evidence and open security findings.
-- Never wait until the end to discover the runner protocol, schema or CLI packaging does not work.
+### Gate 5 — Defect triage
+Classify findings as confirmed defect, test defect, contract gap, environment blocker, false positive or non-reproducible. Only confirmed product defects become Sonnet repair tasks.
 
-## 11. Escalation
+### Gate 6 — Repair and retest
+Sonnet makes one minimal repair pass. The original verifier reruns the exact failing case; a second verifier/human reviews sensitive changes.
 
-Stop implementation and raise a decision when:
-- accepted ADR appears inconsistent with code;
-- an API/contract field is missing;
-- a security gate cannot be run;
-- model proposes an unapproved capability expansion;
-- source or secret must leave customer boundary;
-- requested feature needs more GitHub permissions;
-- Windows/macOS strict execution is being implied without a real backend;
-- a change would break old receipts or user config;
-- cost exceeds zero-budget assumptions.
+### Gate 7 — Acceptance
+Record exact commands, exit codes, pass/fail/skip/not-run counts, evidence identity and environment class. Real KVM gates require real KVM.
 
+## 6. Agent daily report
 
-## 12. Canonical runbook authority
+Every agent report uses this compact structure:
 
-The detailed model-specific plans are authoritative for each workstream:
-- DeepSeek: `docs/agent-workspace/agents/01-deepseek-native-cli-runner.md`
-- GLM: `docs/agent-workspace/agents/02-glm-cli-connectors-distribution.md`
-- MiniMax: `docs/agent-workspace/agents/03-minimax-sandbox-security-qa.md`
-- Gemini: `docs/agent-workspace/agents/04-gemini-web-frontend.md`
-- GPT-6 Luna: `docs/agent-workspace/agents/05-gpt6-luna-backend-platform.md`
+- Agent/model and exact provider model ID:
+- Task ID:
+- Budget pool reserved / actual usage:
+- Base SHA / tested SHA:
+- Branch and PR:
+- Allowed paths changed:
+- Commands actually run:
+- Pass / fail / skip / blocked / not-run:
+- Mock, integration or real environment:
+- Evidence artifact references and digests:
+- Confirmed findings:
+- API/schema/security impact:
+- Blockers and smallest next task:
 
-The plans follow the accepted workstream split: three CLI agents (DeepSeek, GLM, MiniMax) and two platform agents (Gemini frontend, GPT-6 backend). Agent assignments in older root-level `agent-workspace/agents/*/PLAN.md` files are superseded; those files must redirect to the canonical plans.
+No report without exact commands and test counts is complete.
 
-ADR-0024 is Accepted and selects Go for the native CLI and incremental customer-runner migration. No agent may open a Rust-versus-Go implementation debate or create a parallel Rust CLI without a new owner-approved ADR.
+## 7. Pull request requirements
 
-Before each task: reserve the exact paths, freeze the interface/version, record base SHA, create an isolated worktree, run baseline tests, and define a second reviewer. Never grant two agents simultaneous write access to the same files. A change touching shared contracts, receipt/trust semantics, auth/RLS, sandbox policy, Firecracker lifecycle or hosted-prompt data flow requires a human-approved task.
+Every implementation PR must include task ID, base/result SHA, scope, changed-file inventory, interface impact, tests, exact output, evidence class, security/privacy assessment, known gaps and rollback path.
+
+Every V&V PR must contain test source/fixture changes only, the product SHA tested, commands and results, and evidence references. Findings against product code are submitted as issues/review comments, not patched in that PR.
+
+## 8. Shared-path reservations
+
+Production paths are reserved to Sonnet per task. V&V paths are separated:
+
+- tests/verification/deepseek/**
+- tests/verification/glm/**
+- tests/verification/gemini/**
+- tests/verification/minimax/**
+
+Do not let two agents write to the same verification path. Do not add fixtures under a production package unless the task contract explicitly reserves that file.
+
+Shared contracts, Go workspace root, OpenAPI, lifecycle/enums, policy schemas, auth/RLS, runner protocol, receipt semantics and release workflows always require a named task and owner approval.
+
+## 9. Calibration and model routing
+
+Calibration now tests each model for its assigned role, not for broad production coding across every domain.
+
+- Sonnet: bounded production code change and regression test, within its stage token budget.
+- DeepSeek: reproduce a CLI/runner integration defect and construct a deterministic regression test.
+- GLM: detect an API/CLI contract mismatch and produce a golden compatibility test.
+- Gemini: detect a browser accessibility/state defect from a controlled dashboard route.
+- MiniMax: produce a reproducible synthetic security/privacy negative test.
+
+Hard disqualification: secret leakage, test weakening, fabricated results, unauthorized scope, production patching by a verifier or unmetered spend.
+
+## 10. Budget discipline
+
+The BUDGET-7-50-EXECUTION-PLAN.md is binding. Sonnet's cap is $6.00, the four verifier pools total $0.75, and $0.75 remains unspent reserve. Actual API usage overrides estimates. Cache creation/read tokens are counted separately. If usage cannot be inspected, stop.
+
+## 11. Integration cadence
+
+- After every Sonnet implementation slice: one targeted verifier run.
+- Every 2–3 days: one integrated CLI → API → runner demonstration, if the required environment exists.
+- At M1 exit: all four V&V reports, mandatory CI, real KVM evidence and offline verification.
+- Weekly only if duration extends: review blockers, budget remaining and scope. No duplicated status calls on unchanged SHAs.
+
+## 12. Stop and escalation conditions
+
+Stop when:
+- an accepted ADR or canonical contract conflicts with code;
+- an endpoint/schema field is missing;
+- a verifier needs production code access to patch;
+- the required real KVM host/artifacts are absent;
+- a mandatory security gate cannot run;
+- source or credentials would leave the approved boundary;
+- an implementation needs broader GitHub permissions;
+- a model call cannot be metered or would exceed its pool;
+- a failure cannot be explained after two bounded attempts.
+
+Human owner resolves architecture, security, budget and release decisions.

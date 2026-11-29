@@ -17,6 +17,7 @@ Before any Workflo code change, read the canonical planning package:
 - docs/agent-workspace/AGENT-DEPENDENCY-MATRIX.md
 - docs/agent-workspace/DELIVERY-ROADMAP.md
 - docs/agent-workspace/QUALITY-RELEASE-GATES.md
+- docs/agent-workspace/BUDGET-7-50-EXECUTION-PLAN.md
 - docs/agent-workspace/MILESTONE-01-NATIVE-CLI-FIRECRACKER-RECEIPT.md
 - docs/agent-workspace/API-CONTRACT-FREEZE-M1.md when touching CLI/API/runner
 - the assigned detailed runbook under docs/agent-workspace/agents/
@@ -29,15 +30,17 @@ These rules supplement the Turborepo-managed block above; do not remove or edit 
 ## Mandatory repository rules
 
 1. Workflo product boundaries in PRODUCT_BOUNDARIES.md and accepted ADRs take precedence over model suggestions.
-2. One task has one implementation owner and one path allowlist. Use a separate branch/worktree per concurrent task.
-3. Do not move, rename or delete source directories as workspace cleanup. Require a migration manifest, dependency/CI impact analysis and owner approval.
-4. The production execution boundary is Firecracker/KVM per ADR-0022. Docker and bwrap/namespace execution is development/CI only. No fallback.
-5. Canonical contract authority and ADRs 0015–0023 retain their recorded statuses and owner-decision requirements. ADR-0024 is Accepted and selects Go for the native CLI and incremental customer-runner migration; do not reopen Rust-vs-Go or create a parallel Rust CLI without a new owner-approved ADR.
-6. Never expose secrets, customer data, signing key material or credential stores to an agent or external model provider.
-7. Do not disable, skip, soften or mark continue-on-error for mandatory security or release gates.
-8. A model-generated claim is not test evidence. Record actual commands, exit codes, pass/fail/skip counts and artifact identities.
-9. A model cannot approve its own implementation, receipt, signature or security claim.
-10. Every implementation PR must follow docs/agent-workspace/AGENT-OPERATING-MODEL.md, the assigned detailed runbook, the exact task contract and docs/agent-workspace/QUALITY-RELEASE-GATES.md.
+2. Claude Sonnet 5.5 is the sole production implementation owner under the current $7.50 budget plan. DeepSeek, GLM, Gemini and MiniMax have test-only write permission in their reserved tests/verification/<agent> paths; they must not patch the production feature they are verifying.
+3. One task has one implementation owner and one path allowlist. Use a separate branch/worktree per concurrent task.
+4. Do not move, rename or delete source directories as workspace cleanup. Require a migration manifest, dependency/CI impact analysis and owner approval.
+5. The production execution boundary is Firecracker/KVM per ADR-0022. Docker and bwrap/namespace execution is development/CI only. No fallback.
+6. Canonical contract authority and ADRs 0015–0023 retain their recorded statuses and owner-decision requirements. ADR-0024 is Accepted and selects Go for the native CLI and incremental customer-runner migration; do not reopen Rust-vs-Go or create a parallel Rust CLI without a new owner-approved ADR.
+7. Never expose secrets, customer data, signing key material or credential stores to an agent or external model provider.
+8. Do not disable, skip, soften or mark continue-on-error for mandatory security or release gates.
+9. A model-generated claim is not test evidence. Record actual commands, exit codes, pass/fail/skip counts and artifact identities.
+10. A model cannot approve its own implementation, receipt, signature or security claim.
+11. Every implementation PR must follow docs/agent-workspace/AGENT-OPERATING-MODEL.md, the assigned active runbook, the exact task contract, BUDGET-7-50-EXECUTION-PLAN.md and QUALITY-RELEASE-GATES.md.
+12. Do not recreate marketing-site or website code in Workflo. apps/dashboard is the product UI; website sources are maintained separately.
 
 ## Scope and status honesty
 

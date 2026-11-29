@@ -58,7 +58,7 @@ workflo/
 ├── packages/
 │   ├── workflo-schema/              # canonical Python schema source initially
 │   ├── workflo-protocol-go/         # NEW generated/validated Go bindings
-│   ├── workflo-policy-go/           # NEW deterministic policy evaluator (MiniMax-owned)
+│   ├── workflo-policy-go/           # deterministic production policy evaluator (Sonnet-owned; MiniMax verifies)
 │   ├── npm-workflo/                 # migrate to native binary distribution
 │   ├── sandbox-runtime/             # dev/CI only
 │   └── sandbox-isolation/            # legacy/reference until migration disposition
@@ -93,13 +93,13 @@ The directory tree is a target proposal. Create only the directories needed for 
 
 | Agent | Owned paths | Review only / forbidden paths |
 |---|---|---|
-| DeepSeek | apps/workflo-cli-go core/runtime packages; apps/workflo-runner-go; Go protocol integration | No policy self-approval; no dashboard or backend DB ownership; no canonical schema edits without approval |
-| GLM | CLI command handlers/UX package boundary agreed with DeepSeek; GitHub/local connector modules; packages/npm-workflo; profiles/ and installer tests | No Firecracker host implementation; no policy gates; no dashboard or backend migrations |
-| MiniMax | packages/workflo-policy-go; security/; tests/security/; tests/chaos/ security fixtures and inference outbound-payload tests | No main runtime implementation in DeepSeek-owned paths; no production authority or self-approval |
-| Gemini | apps/dashboard/; dashboard tests and design system; docs/ui-journeys/ | No control-plane auth/DB code; no runner access; no real data fabrication |
-| GPT-6 Luna | apps/control-plane/; API contract/OpenAPI plan; database migrations/RLS/API tests; docs/api/ | No Go host runner implementation; no UI component ownership; no unilateral canonical receipt/lifecycle contract edits |
+| Sonnet 5.5 | All approved Workflo production implementation paths, but only the exact files in a READY task allowlist | Cannot approve its own security, receipt, privacy, KVM or release claims |
+| DeepSeek | tests/verification/deepseek/** — CLI, runner, lifecycle and real-KVM V&V | No production CLI, runner, control-plane or sandbox fixes |
+| GLM | tests/verification/glm/** — API/CLI contract, connector compatibility and packaging V&V | No production command, connector or installer changes |
+| MiniMax | tests/verification/minimax/** — security/privacy/adversarial tests and synthetic fixtures | No production policy, sandbox, network, credential or crypto changes |
+| Gemini | tests/verification/gemini/** — dashboard browser, accessibility and visual V&V | No production dashboard components, routes, CSS or API client changes |
 
-Shared schema source remains human-approved. Affected agents can propose schema changes, but cannot unilaterally redefine lifecycle, receipts, policy or guest/host protocol.
+Sonnet is the only production-code writer in this operating model. Shared schema source remains human-approved; Sonnet may implement only an owner-approved schema delta. Verifiers test immutable implementation SHAs and report evidence; they do not patch the feature under assessment.
 
 ## 5. One repository, separate worktrees
 
@@ -111,11 +111,11 @@ Recommended parent:
 /workspace/
 ├── workflo/                               # canonical integration checkout
 └── .workflo-worktrees/
-    ├── deepseek-native-cli-runner/
-    ├── glm-cli-connectors-distribution/
-    ├── minimax-sandbox-security-qa/
-    ├── gemini-dashboard-frontend/
-    └── gpt6-luna-backend-platform/
+    ├── sonnet-implementation-task/
+    ├── deepseek-vv/
+    ├── glm-vv/
+    ├── gemini-vv/
+    └── minimax-vv/
 ~~~
 
 This is one monorepo and one Git object database with separate working directories, not five repo copies.

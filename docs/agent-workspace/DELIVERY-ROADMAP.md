@@ -1,240 +1,194 @@
-# Workflo Delivery Roadmap — Dependency-Driven, No Fixed Launch Date
+# Workflo Delivery Roadmap — $7.50 Budget, M1-First, V&V-Gated
+
+**Planning date:** 29 November 2026  
+**Budget:** $7.50 total model spend ceiling  
+**Production implementation:** Sonnet 5.5  
+**Verification:** DeepSeek, GLM, Gemini and MiniMax  
+**Schedule:** 25 planning days, conditional on required customer-owned KVM availability
 
 ## 1. Release posture
 
-No calendar deadline overrides the quality gates. Deliver the CLI and runner first. Design API contracts and dashboard UX in parallel, but defer substantial web application implementation until the CLI vertical slice is accepted.
+This is an execution sequence, not permission to bypass gates. The first target is the smallest complete M1 vertical path: Go CLI → approved API → customer runner → real Firecracker/KVM → evidence → independent teardown → signed receipt → offline verification.
 
-## 2. Phase map
+The whole long-term Workflo vision cannot be claimed complete merely because the $7.50 model allowance is consumed. Four language profiles, full Deep AI, full Security mode, complete team management and a feature-complete dashboard remain later scope unless separately accepted and funded.
 
-### Phase 0 — Workspace, audits and decisions
+## 2. 25-day sequence
 
-Owners: all five agents; GPT-6 consolidates system map; human owner ratifies architecture.
+### Phase 0 — Budget and source baseline (Day 0–1)
+**Owner:** human + Sonnet; verifiers prepare their test-only harnesses  
+**Budget:** Sonnet S0, maximum $0.40
 
-Exit:
-- exact main SHA recorded;
-- all five specialization tasks calibrated;
-- Go CLI/runtime ADR approved;
-- current CLI/npm/Python worker migration map accepted;
-- CLI command tree and run contract frozen;
-- runner assignment protocol frozen;
-- source, network and BYOK threat models accepted;
-- OpenAPI baseline and web screen map approved;
-- separate Git worktrees ready.
+- Create provider-specific ledgers and verify actual usage metering.
+- Set dedicated Sonnet workspace/key and provider spend controls.
+- Confirm current main SHA, existing Go/legacy Python paths, APIs, worker and Firecracker code.
+- Confirm no website code is being reintroduced.
+- Record dashboard's actual implemented routes and API dependencies.
+- Produce source-linked current-state gap report.
 
-### Phase 1 — Native CLI foundation
+**Exit:** task plan, file allowlists, environment prerequisites and budgets are explicit.
 
-Owners: DeepSeek core, GLM command handlers, MiniMax policy tests.
+### Phase 1 — Contract freeze and command plan (Day 2)
+**Owner:** Sonnet; GLM and DeepSeek consume/verify  
+**Budget:** Sonnet S1, maximum $0.50
 
-Deliver:
-- workflo Go binary;
-- help/version/completion;
-- config and credential-store interfaces;
-- doctor and strict/dev eligibility output;
-- init and project selection;
-- auth client and workspace context;
-- dry-run plan;
-- typed API client;
-- JSON output and stable error taxonomy;
-- Go unit/contract tests;
-- CI cross-compilation.
+- Map legacy Python CLI behavior to native Go commands.
+- Freeze the M1 RunSpec/API/runner/receipt delta proposal.
+- Document present V1 APIs vs missing M1 APIs.
+- Approve only the fields/endpoints needed for the M1 vertical.
+- Create golden command/API examples.
 
-Exit:
-- Linux/macOS/Windows client builds run help/version/doctor without Python;
-- no API/receipt contract drift;
-- local and remote command behavior is documented.
+**Exit:** human owner accepts interface deltas; no coding against guessed API.
 
-### Phase 2 — Connectors and install distribution
+### Phase 2 — Go CLI foundation (Days 3–5)
+**Owner:** Sonnet  
+**Budget:** part of S2
 
-Owners: GLM, with DeepSeek core interface and GPT-6 GitHub server API.
+- Native entry point, version/help and build metadata.
+- Typed config and safe credential abstraction.
+- TTY/JSON output, error categories and exit codes.
+- API transport, request IDs, timeouts and cancellation.
+- Preserve the Python CLI as reference; no source-tree removal.
 
-Deliver:
-- local source connector;
-- GitHub App install/repository picker;
-- private repo scope and token expiry behavior;
-- exact commit resolution;
-- source manifest and size/symlink/submodule policies;
-- npm/pnpm/Bun packages with platform binaries;
-- native macOS/Windows/Linux archives;
-- checksum/provenance and upgrade/rollback.
+**Exit:** Linux build plus unit/contract tests; CLI runs without Python runtime.
 
-Exit:
-- all claimed package managers install on clean machines;
-- GitHub private repo and local repo submit exact SHA;
-- GitHub tokens never reach guest, RunSpec, logs or receipt.
+### Phase 3 — CLI workflow and M1 control-plane bridge (Days 6–8)
+**Owner:** Sonnet; GLM verifies contract mapping  
+**Budget:** remainder of S2 and start of S3
 
-### Phase 3 — Customer runner and Firecracker execution
+- Auth/session and workspace/project context for the accepted flow.
+- Repository selection and exact full SHA.
+- Dry-run validation and policy-bound run submission.
+- Idempotency, status, logs, cancellation and evidence references where APIs exist.
+- Add only required additive FastAPI/API endpoints; do not claim complete team/RBAC APIs.
 
-Owners: DeepSeek, MiniMax test owner, GPT-6 backend API.
+**Exit:** contract and local integration tests pass; no token/source leak.
 
-Deliver:
-- runner enroll/claim/lease/heartbeat/revoke;
-- capacity advertisement and resource reservation;
-- Go runner agent;
-- Firecracker/jailer/guest images pinned;
-- fresh microVM per attempt;
-- typed vsock channel;
-- source materialization;
-- resource and egress enforcement;
-- independent teardown;
-- evidence/receipt integration.
+### Phase 4 — Runner protocol and lifecycle (Days 9–11)
+**Owner:** Sonnet; DeepSeek verifies  
+**Budget:** part of S3
 
-Exit:
-- real KVM Gate B passes on exact commit/artifact digests;
-- no strict-to-dev fallback;
-- one deterministic run end-to-end from CLI to offline receipt verification.
+- Runner enrollment, claim, lease and heartbeat against approved interfaces.
+- Attempt fencing, cancellation and restart/recovery behavior.
+- Typed host/guest protocol with replay/size/identity bounds.
+- Keep Python Firecracker implementation as the behavioral baseline until parity is proven.
 
-### Phase 4 — Four-language core QA
+**Exit:** protocol and integration tests pass; no generic host shell capability.
 
-Owners: GLM profiles, DeepSeek runtime, MiniMax security matrix.
+### Phase 5 — Firecracker/KVM vertical integration (Days 12–14)
+**Owner:** Sonnet; DeepSeek + MiniMax verify  
+**Budget:** remainder of S3
 
-Deliver:
-- Python/pytest profile;
-- Node/npm/pnpm/Bun profile;
-- Go/go test profile;
-- Java/Maven/Gradle profile;
-- pinned toolchains and preparation images;
-- deterministic app readiness profile;
-- test output/evidence parsers;
-- resource/time/size bounds.
+- Pinned Firecracker/jailer and guest artifacts.
+- Fresh VM for every attempt.
+- Bounded resource and egress enforcement.
+- Guest execution of the one pinned Python/pytest profile.
+- Fail closed on absent KVM or failed teardown.
 
-Exit:
-- one passing and one failing fixture per language;
-- dependency preparation isolated from sealed testing;
-- all results and evidence bound to exact SHA and policy.
+**Exit:** a real KVM run is possible. If no authorized KVM host/artifacts exist, mark BLOCKED and do not substitute namespaces.
 
-### Phase 5 — Deep AI and security modes
+### Phase 6 — Evidence and offline receipt (Days 15–16)
+**Owner:** Sonnet; DeepSeek + MiniMax verify  
+**Budget:** S4, maximum $0.70
 
-Owners: MiniMax privacy/security tests, GPT-6 inference API, DeepSeek runner integration, GLM CLI UX.
+- Bind full source SHA, policy digest, runner/runtime/guest identity and attempt.
+- Collect bounded evidence with source-of-truth classification.
+- Independently verify host teardown.
+- Sign only after trust checks pass.
+- Run offline verification on a separate process/machine.
+- Preserve old receipt compatibility.
 
-Deliver:
-- BYOK provider profile;
-- OS secret store integration;
-- per-org/project and per-run consent;
-- runner-side metadata allowlist and sanitizer;
-- external provider egress allowlist;
-- model output schema validation;
-- deterministic ToolGateway authorization;
-- AI deep exploration;
-- security profile and scoped security tests;
-- token/time/cost/tool budgets.
+**Exit:** complete happy path and required tamper/failure negative cases.
 
-Exit:
-- actual outbound payload tests prove no source/secrets are transmitted;
-- no consent means no hosted request;
-- AI provider failure has no direct fallback;
-- prompt injection cannot widen capabilities;
-- core mode works without model credentials.
+### Phase 7 — Distribution and compatibility (Day 17)
+**Owner:** Sonnet; GLM verifies  
+**Budget:** part of S5
 
-### Phase 6 — Web application implementation
+- Approved native build targets and metadata.
+- Checksums and release manifest.
+- npm/pnpm/Bun wrapper compatibility only where supported.
+- Clean install, upgrade, rollback and uninstall checks.
+- No unproven strict-VM claims for macOS/Windows.
 
-Owners: Gemini frontend, GPT-6 backend.
+**Exit:** install tests and artifact digest verification pass.
 
-Precondition: CLI/run/receipt contract and runner gate pass.
+### Phase 8 — Independent V&V (Days 18–20)
+**Owners:** DeepSeek, GLM, Gemini, MiniMax  
+**Budget:** verifier pools only
 
-Deliver:
-- authentication and workspace selection;
-- overview;
-- projects/repositories;
-- run list/detail/timeline;
-- runner management;
-- findings/evidence/receipt viewer;
-- team/role management;
-- GitHub integration settings;
-- BYOK/privacy settings;
-- audit and quota views.
+- DeepSeek: CLI/runner/real-KVM lifecycle tests.
+- GLM: contract, error mapping, golden CLI behavior and package tests.
+- Gemini: current dashboard route/browser/accessibility matrix.
+- MiniMax: synthetic adversarial, privacy, tenant, sandbox and receipt tamper suite.
 
-Exit:
-- real API data only;
-- role/tenant enforcement;
-- failure, loading, empty, partial and stale states;
-- browser and accessibility checks pass.
+**Exit:** each verifier produces a concise evidence-backed report. No verifier patches product code.
 
-### Phase 7 — Scale, reliability and beta
+### Phase 9 — Dashboard groundwork and bounded repair (Days 21–23)
+**Owner:** Sonnet; Gemini verifies  
+**Budget:** S5 remainder and S6, maximum $0.53 combined
 
-All owners; GPT-6 Luna consolidates acceptance.
+- Sonnet implements only dashboard shell/flow changes backed by accepted APIs.
+- Gemini reruns browser/accessibility suite on immutable SHA.
+- Sonnet fixes only reproducible P0/P1 findings.
+- No new pages for missing backend capabilities, no mock analytics and no marketing-site code.
 
-Deliver:
-- 15 authenticated concurrent clients;
-- 45 submission burst;
-- multi-tenant fairness and capacity tests;
-- runner outage/recovery;
-- PostgreSQL restart/recovery;
-- provider timeout/quota tests;
-- receipt/evidence tamper matrix;
-- clean install/upgrade/uninstall;
-- SBOM and build provenance;
-- incident, rollback, support and retention runbooks.
+**Exit:** repaired tests pass; unsupported features are explicitly NOT_IMPLEMENTED/BLOCKED.
 
-Exit:
-- all release gates in QUALITY-RELEASE-GATES pass;
-- no critical/high unresolved security/privacy finding;
-- exact release binary, runner image and guest image identities recorded;
-- human owner approves beta.
+### Phase 10 — Full regression and acceptance (Days 24–25)
+**Owners:** all verifiers; human owner accepts  
+**Budget:** no new development allowance beyond approved remainder
+
+- Run required repository CI and the targeted regression matrix on final SHA.
+- Confirm real KVM and offline receipt artifacts.
+- Confirm no critical/high unresolved security/privacy findings.
+- Reconcile all provider usage and stop at the global $6.75 model-charge ceiling, leaving $0.75 reserve.
+- Human owner reviews known gaps and makes acceptance decision.
+
+**Exit:** ACCEPTED or BLOCKED with explicit evidence. No date-driven waiver.
 
 ## 3. Critical dependency chain
 
-~~~text
-Go CLI core + API contract
-        |
-        +------ GitHub/local connectors + distribution
-        |
-Control-plane auth/tenancy + durable run admission
-        |
-Runner enrollment/claim/lease
-        |
-Go customer runner + Firecracker/KVM
-        |
-Guest workload + four language profiles
-        |
-Evidence + independent teardown + signed receipt
-        |
-Core CLI release gate
-        |
-Deep AI/BYOK + security stage acceptance
-        |
-Dashboard implementation and end-to-end integration
-        |
-15-user/45-submission + adversarial + release gates
-        |
-Controlled beta
-~~~
+Source audit and contract freeze  
+→ native Go CLI and API client  
+→ durable control-plane/runner contract  
+→ Go runner integration  
+→ real Firecracker/KVM guest execution  
+→ evidence and independent teardown  
+→ signed receipt and offline verification  
+→ DeepSeek/GLM/MiniMax V&V  
+→ bounded dashboard implementation and Gemini browser tests  
+→ human acceptance.
 
-The web design system, API design and browser journey mapping happen during the CLI work. Full dashboard build does not block or distract from the critical CLI/sandbox path.
+## 4. Scope boundaries
 
-## 4. Resource and scope controls
+Included in the $7.50 target:
+- M1 native Go CLI and one deterministic command path;
+- M1 control-plane and runner bridge;
+- one authorized Linux x86_64 KVM runner;
+- one pinned Python/pytest profile;
+- signed receipt and independent offline verification;
+- targeted dashboard architecture/browser groundwork.
 
-- No fixed launch date.
-- No Workflo-funded execution fleet.
-- Customer-owned Linux/KVM compute is default.
-- Hosted execution remains disabled until funded.
-- BYOK is customer-paid.
-- No marketplace, autonomous merge/deploy, multi-VCS, billing or public plugin ecosystem in the first beta.
-- Prioritize a dependable single-run vertical slice before adding throughput.
-- Measure concurrency and resource usage before publishing capacity claims.
+Deferred:
+- complete four-language release;
+- all Core/Deep/Security features;
+- hosted execution fleet;
+- complete organization/team management;
+- full dashboard navigation/features not supported by current APIs;
+- autonomous merge/deploy, billing and marketplace.
 
-## 5. Phase review checklist
+## 5. Budget governance
 
-At each phase exit, record:
-- exact commit and build;
-- changed modules;
-- acceptance tests and pass/fail/skip;
-- real vs mocked test classification;
-- open issues and risk owners;
-- protocol/schema compatibility;
-- rollback path;
-- owner decision.
+The budget plan is the financial source of truth. Sonnet may not exceed $6.00; the four verifiers together may not exceed $0.75; $0.75 remains reserve. Every task has a pre-call reservation and post-call reconciliation. Stop rather than exceed.
 
+## 6. Phase evidence checklist
 
-## 6. Runbook-level dependency control
-
-Use [AGENT-DEPENDENCY-MATRIX.md](AGENT-DEPENDENCY-MATRIX.md) as the detailed cross-agent handoff ledger. It identifies the producer, consumer, interface artifact and acceptance evidence for every critical boundary.
-
-Do not treat phases as five independent project plans. The key integration chain is:
-1. GPT-6 publishes the M1 API/runner contract and DeepSeek validates the Go client/runner shape.
-2. DeepSeek builds the native CLI and runner behind frozen interfaces; GLM supplies command handlers/connectors and package distribution against the agreed CLI core.
-3. MiniMax supplies deterministic policy and adversarial tests; DeepSeek implements only the host behavior required by those tests.
-4. M1 must prove the complete real KVM → guest → evidence → teardown → signed receipt → offline verification path.
-5. GPT-6 completes team membership/RLS and the 15×3 admission/queue tests required for the broader beta.
-6. Gemini begins substantial dashboard integration only after the CLI milestone and stable API/tenant gate.
-
-A producer cannot mark its interface "ready" without an agreed schema version, examples, negative cases and at least one consumer integration test.
+At each exit, record:
+- exact commit SHA and changed paths;
+- owner and verifier;
+- commands, exit codes and pass/fail/skip/not-run;
+- real vs mocked environment;
+- artifact identities/digests;
+- unresolved findings and risk owner;
+- budget consumed and remaining;
+- rollback point;
+- human decision where required.

@@ -3,7 +3,7 @@
 **Baseline:** `main` at `7a20dfe8ea01dcff2ba94932626f3dcfbc857d1d`  
 **Status:** M1 interface proposal; existing V1 contracts remain unchanged  
 **Purpose:** Freeze the minimum CLI ↔ control-plane ↔ customer-runner boundary required for Milestone 1.  
-**Owners:** GPT-6 Luna workstream (backend contract proposal), DeepSeek (runner client), GLM (CLI consumer), MiniMax (security review), human owner (approval of canonical/security changes).
+**Owners:** Sonnet 5.5 (API/runner contract proposal and production implementation), DeepSeek (runner protocol V&V), GLM (CLI/API compatibility V&V), MiniMax (security V&V), human owner (approval of canonical/security changes).
 
 > This document is based on the current source tree. It does not claim that the new runner APIs or Firecracker integration already exist. Existing V1 endpoints and schema are preserved while the M1 boundary is implemented as a separately versioned contract.
 
@@ -274,21 +274,21 @@ Production database:
 
 | Blocker | Current evidence | Required owner / exit |
 |---|---|---|
-| User OAuth cannot directly submit V1 runs | V1 route depends on `require_api_key` | GPT-6: additive v2 user-principal endpoint |
-| Runner APIs absent | No runner router registered in FastAPI app | GPT-6 + DeepSeek: enrollment/claim/heartbeat/completion contract |
-| Firecracker worker not wired to dispatch | Dispatcher invokes `workflo_executor.SandboxExecutor` | DeepSeek: strict dispatcher adapter; MiniMax: negative tests |
-| Source commit too permissive | SourceSpec allows 7–64 hex chars | GPT-6: new v2 validator requires full object ID; no silent V1 mutation |
-| Organization roles incomplete | User has one org/project; no membership model/API | GPT-6: defer to post-M1 unless multi-user beta becomes immediate |
-| Real Firecracker Gate B open | ADR-0022 states mocks do not satisfy; current Linux gate workflow exercises bwrap/namespaces | DeepSeek + MiniMax: real KVM boot, isolation, teardown evidence |
+| User OAuth cannot directly submit V1 runs | V1 route depends on `require_api_key` | Sonnet: propose additive v2 user-principal endpoint; GLM verifies contract and MiniMax tests authorization |
+| Runner APIs absent | No runner router registered in FastAPI app | Sonnet: implement the approved enrollment/claim/heartbeat/completion contract; DeepSeek verifies protocol behavior |
+| Firecracker worker not wired to dispatch | Dispatcher invokes `workflo_executor.SandboxExecutor` | Sonnet: implement the approved strict dispatcher bridge; DeepSeek verifies lifecycle; MiniMax runs negative security tests |
+| Source commit too permissive | SourceSpec allows 7–64 hex chars | Sonnet: add versioned full-object-ID validation; GLM verifies CLI/API mapping; preserve V1 compatibility |
+| Organization roles incomplete | User has one org/project; no membership model/API | Sonnet: defer implementation to post-M1 unless scope is explicitly changed by owner |
+| Real Firecracker Gate B open | ADR-0022 states mocks do not satisfy; current Linux gate workflow exercises bwrap/namespaces | Sonnet: implement only; DeepSeek verifies on real KVM; MiniMax runs adversarial checks; owner accepts |
 | Receipt signer/trust-anchor operational design | Receipt V5 contract exists, but M1 needs a configured trusted signer and offline trust distribution | Human security owner + DeepSeek: threat model and clean-machine test |
 
 ## 10. Freeze / change control
 
 The semantics in sections 2–5 are the proposed M1 interface contract. Before code consumes them:
-- GPT-6 publishes OpenAPI and JSON Schema examples;
-- DeepSeek confirms runner protocol mappings and Firecracker worker adapter requirements;
-- GLM confirms the exact CLI flags, errors and output shape;
-- MiniMax reviews identity, capability, replay, lease and receipt trust boundaries;
+- Sonnet publishes the proposed OpenAPI, schema examples and executable contract tests;
+- DeepSeek verifies runner protocol mappings and Firecracker worker adapter behavior without changing production code;
+- GLM verifies the exact CLI flags, errors, field mappings and output shape;
+- MiniMax independently reviews identity, capability, replay, lease and receipt trust boundaries;
 - human owner approves new canonical schema or security semantics.
 
 After approval:
