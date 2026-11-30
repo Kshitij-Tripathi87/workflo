@@ -24,6 +24,14 @@ The immediate target is one reliable SaaS control-plane path, not a runner, agen
 
 ## 2. Source-of-truth reconciliation
 
+### Latest owner-reported local verification (2026-11-30)
+
+The owner reports Go formatting, go test -count=1 ./..., go vet ./..., Go build, Windows CLI help/version/doctor smoke tests, and the full control-plane suite (195 passed, 1 skipped, 1 warning). Treat these as LOCAL_VERIFIED / OWNER_REPORTED until the exact source commit, test logs and CI artifacts are available in the review branch. They do not prove PostgreSQL migration upgrade behavior, production RLS, the full endpoint authorization matrix, idempotency concurrency, real OAuth, staging persistence or clean-machine installation.
+
+The reported local Go toolchain is Go 1.27.4. The module's go 1.25.5 directive is a minimum toolchain requirement. CI remains pinned to Go 1.25.5 to test the declared minimum; the Windows preflight must accept any installed Go version greater than or equal to that minimum and ensure gofmt comes from the selected GOROOT/bin.
+
+## 2. Source-of-truth reconciliation
+
 The following must be reconciled before testing or merging:
 
 | Item | Remote baseline observed | Required action |
@@ -182,15 +190,36 @@ The migration must be validated against a database created from the previous pro
 
 ### Migration acceptance
 
+**Do not approve the reported blanket mapping of every non-null User.org_id row to an owner membership without an owner-reviewed mapping artifact.** A legacy organization association does not, by itself, identify the intended owner. If multiple users point at one organization, assigning all of them owner silently creates multiple privileged owners. Choosing one by insertion order, oldest user, email sort, lowest ID or a one-user-only heuristic is also arbitrary.
+
+Before changing the migration, generate a read-only backfill report grouped by organization:
+- organization ID and name;
+- count and identifiers of linked users;
+- whether a legacy creator/owner field exists and whether it is populated;
+- whether projects exist and which legacy user/project links point to them;
+- orphaned user organization references and organizations with no linked users;
+- proposed role and evidence source for each row.
+
+Use an explicit, reviewed mapping file/table for owner assignments. Apply these deterministic rules:
+1. An organization may receive an owner membership only when a human-reviewed mapping names that exact organization_id and user_id, and the user is proven to belong to that organization.
+2. Do not infer the owner from User.org_id alone, row order, creation timestamps, email address, the first linked user or a one-user-only heuristic.
+3. Preserve each legacy user/org association as migration evidence. Until a role is approved, do not activate a privileged membership. Prefer an inactive/suspended state with a least-privilege placeholder role, or leave the membership uncreated and record the pending mapping; match the existing schema constraints and grant no access.
+4. If an organization has no reviewed owner mapping, leave it explicitly without an active owner and block owner-only/destructive organization operations until reviewed.
+5. Duplicate organization/user rows, broken foreign keys and conflicting owner mappings must fail with a clear diagnostic, not be silently skipped or resolved by ordering.
+6. Keep a machine-readable report of applied owner mappings and source evidence in the migration evidence packet. Do not store secrets or unnecessary personal data.
+
 - No arbitrary owner role backfill.
 - No destructive drop of legacy columns in the same migration.
 - No broad policy such as USING (true) for reads or writes.
 - Membership bootstrap and membership administration are distinct, constrained operations.
 - App-level authorization resolves a current active membership before binding org/project RLS context.
 - Database integration tests run on real PostgreSQL with the runtime role—not SQLite.
+- A database created from the immediately previous production schema upgrades without loss or silent privilege elevation.
+- An ambiguous legacy fixture fails closed or remains non-authorized pending explicit review.
+- A second migration application follows a documented no-op/reject policy and never creates duplicate memberships.
 - Rollback/recovery behavior is documented and tested on disposable data.
 
-If the current control-plane migration folder/runner is absent, add the smallest ordered migration mechanism required for 002; do not label the SQL file a production migration merely because it exists.
+If the control-plane migration folder/runner is absent, add the smallest ordered migration mechanism required for this migration. A SQL file alone is not a production migration.
 
 ## 6. Gate 3 — API authorization, admission and idempotency
 

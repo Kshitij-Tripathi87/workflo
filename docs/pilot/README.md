@@ -4,7 +4,8 @@ The first BYOC SaaS pilot is governed by the following documents:
 
 1. [24-Day Implementation Plan](PILOT-24-DAY-IMPLEMENTATION-PLAN.md) — scope, architecture boundaries, multi-tenant identity, workstreams, day-by-day delivery, prerequisites, evidence and acceptance gates.
 2. [CLI Stabilization and Environment Readiness](CLI-MILESTONE-ACCEPTANCE-PLAN.md) — Windows PATH/toolchain checks, GitHub and service access, PostgreSQL migration validation, CLI/API security tests and freeze criteria.
-3. [Decision and Status Log](DECISIONS-AND-STATUS.md) — source audits, implementation increments, test evidence, limitations and current blockers.
+3. [Phase 2 — Runner and Real KVM](PHASE-2-RUNNER-CONTROL-PLANE-AND-KVM-PLAN.md) — runner enrollment, assignment signing, claim/lease/fencing, strict dispatch, Firecracker, teardown, receipt and offline verification.
+4. [Decision and Status Log](DECISIONS-AND-STATUS.md) — source audits, implementation increments, test evidence, limitations and current blockers.
 
 ## Status vocabulary
 

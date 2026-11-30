@@ -175,8 +175,19 @@ $goBinCandidates += @(
     "C:\Program Files\Go\bin",
     "C:\Go\bin",
     (Join-Path $env:LOCALAPPDATA "Programs\Go\bin"),
+    # Common custom Workflo installation path used by developer workstations.
+    (Join-Path $env:LOCALAPPDATA "Programs\workflo-go\go\bin"),
     (Join-Path $env:USERPROFILE "scoop\apps\go\current\bin")
 )
+if ($env:WORKFLO_GO_ROOT) {
+    $configuredRoot = $env:WORKFLO_GO_ROOT
+    $configuredBin = if ((Split-Path -Leaf $configuredRoot) -ieq "bin") {
+        $configuredRoot
+    } else {
+        Join-Path $configuredRoot "bin"
+    }
+    $goBinCandidates = @($configuredBin) + $goBinCandidates
+}
 
 $goExeCandidates = @($pathGoExecutables)
 foreach ($candidateBin in $goBinCandidates) {
@@ -195,7 +206,10 @@ foreach ($candidateGoExe in $goExeCandidates) {
     if ($candidateVersionOutput -match 'go([0-9]+\.[0-9]+\.[0-9]+)') {
         $candidateVersion = $Matches[1]
         $goVersionFindings.Add(("{0} => {1}" -f $candidateGoExe, $candidateVersion))
-        if ($candidateVersion -eq $script:RequiredGoVersion) {
+        # go.mod's "go" directive is a minimum toolchain requirement.
+        # A newer installed Go is valid; prefer the first PATH candidate that
+        # meets the minimum, then inspect the remaining known install roots.
+        if ([version]$candidateVersion -ge [version]$script:RequiredGoVersion) {
             $goExe = $candidateGoExe
             break
         }
@@ -221,10 +235,10 @@ if (-not $goExe) {
     $goVersionOutput = (& $goExe version 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -eq 0 -and $goVersionOutput -match 'go([0-9]+\.[0-9]+\.[0-9]+)') {
         $actualGoVersion = $Matches[1]
-        if ($actualGoVersion -eq $script:RequiredGoVersion) {
-            Write-Pass "Go version" $goVersionOutput
+        if ([version]$actualGoVersion -ge [version]$script:RequiredGoVersion) {
+            Write-Pass "Go version" ("{0}; module minimum is {1}" -f $goVersionOutput, $script:RequiredGoVersion)
         } else {
-            Write-Fail "Go version" ("Found Go {0}; this module is pinned to Go {1}. Existing candidates checked: {2}. Select the matching installation or use the repository's pinned CI toolchain." -f $actualGoVersion, $script:RequiredGoVersion, ($goVersionFindings -join "; "))
+            Write-Fail "Go version" ("Found Go {0}; this module requires at least Go {1}. Existing candidates checked: {2}. Select an existing compatible installation or use the repository's pinned CI toolchain." -f $actualGoVersion, $script:RequiredGoVersion, ($goVersionFindings -join "; "))
         }
 
         $goRoot = (& $goExe env GOROOT 2>$null | Out-String).Trim()

@@ -219,3 +219,56 @@ The detailed acceptance sequence is in docs/pilot/CLI-MILESTONE-ACCEPTANCE-PLAN.
 Source reconciliation is mandatory. At the remote Go branch inspected for this decision, the native run operation is only an offline --dry-run syntax preview; authenticated submission/status implementation reported from a local checkout must be pushed or otherwise supplied as an exact commit before its tests can be reviewed. The described control-plane migration file apps/control-plane/db/migrations/002_organization_memberships.sql was not present in the inspected remote baseline. The current control-plane bootstrap uses SQLAlchemy create_all() and the separate RLS policy file; this is not a substitute for a pre-migration upgrade test.
 
 The milestone status remains IMPLEMENTED_UNVERIFIED based on the owner's report; no new submission/status or production migration behavior is claimed by this plan. V1 compatibility remains required. No strict BYOC execution may route through the legacy SandboxExecutor.
+
+
+## PILOT-009 — Locally reported CLI and membership increment (2026-11-30)
+
+**Evidence source:** owner-reported local execution summary. The exact source commit, diff, test logs and migration file are not yet present in the accessible remote refs. This entry records the result without representing it as independently verified by remote CI or a production-like database.
+
+### Reported completed work
+
+- Existing Go installation located at the user's LocalAppData Workflo toolchain path; Go reports version 1.27.4 on Windows amd64. No second toolchain was installed.
+- Go source formatted; module verification, go test -count=1 ./..., go vet ./... and build reportedly passed.
+- Windows binary smoke-tested with help, version and doctor --json.
+- An outdated Go CLI test expectation was updated to match the newer run command behavior.
+- Organization-membership migration file added locally.
+- Authorization semantics corrected: non-members receive non-enumerating 404; active members without permission receive 403.
+- Membership RLS setup added to the migration.
+- Production database guard expectations preserved.
+- Full control-plane test suite reportedly passed: 195 passed, 1 skipped, 1 warning.
+
+### Evidence state
+
+| Area | Reported state | Acceptance status |
+|---|---|---|
+| Go formatting/tests/vet/build | Passed locally | LOCAL_VERIFIED / owner-reported |
+| Windows CLI help/version/doctor | Passed locally | LOCAL_VERIFIED / owner-reported |
+| Control-plane suite | 195 passed, 1 skipped, 1 warning | LOCAL_VERIFIED / owner-reported |
+| Migration on previous production PostgreSQL schema | Not run | NOT_VERIFIED |
+| Foreign-key and production RLS behavior | Not run | NOT_VERIFIED |
+| Full endpoint authorization matrix | Not run | NOT_VERIFIED |
+| Concurrent idempotency | Not run | NOT_VERIFIED |
+| Real OAuth and CLI-to-control-plane submission/status | Not run | NOT_VERIFIED |
+| Clean-machine install | Not run | NOT_VERIFIED |
+| Linux-specific validation | Not run | NOT_VERIFIED |
+| Runner/Firecracker work | Not started | NOT_STARTED |
+
+### Security decision required — legacy owner backfill
+
+The locally reported migration maps every non-null User.org_id relationship to an owner membership. This is not accepted as a production backfill rule until the owner mapping is reviewed. User.org_id proves a legacy association in the old schema; it does not, on its own, prove the intended owner. If multiple users share an organization, assigning each one owner may silently expand privilege. A one-user heuristic is not conclusive proof either.
+
+Required remediation:
+1. Produce a read-only migration report grouped by organization, showing linked users, projects, any explicit legacy creator/owner field and orphaned references.
+2. Obtain a reviewed organization_id -> owner_user_id mapping with source evidence for each assignment.
+3. Ensure unreviewed rows do not receive an active privileged membership; organizations without an approved owner remain explicitly unowned and owner-only/destructive actions stay blocked.
+4. Add ambiguous, duplicate, orphaned and conflicting-owner fixtures; they must fail closed or remain non-authorized.
+5. Prove upgrade from the previous production schema under the documented migration runner and test deterministic re-application.
+6. Run RLS/foreign-key tests using a PostgreSQL runtime role that is not table owner, superuser or BYPASSRLS.
+
+The user reports that disposable PostgreSQL and staging credentials are not currently accessible. Those dependent checks remain BLOCKED_EXTERNAL; no production migration acceptance is claimed.
+
+### Next phase
+
+The next engineering phase is the customer runner control plane and strict execution bridge, as documented in docs/pilot/PHASE-2-RUNNER-CONTROL-PLANE-AND-KVM-PLAN.md. Entry is gated on CLI/API/migration freeze. Sequence: runner identity/enrollment -> capability and eligibility -> atomic claim/lease/fencing -> durable outbox runner adapter -> source broker -> pinned Firecracker/KVM host -> independent teardown -> signed receipt -> offline verification.
+
+No runner, Firecracker, sandbox or agent implementation is reported as started in this increment.
