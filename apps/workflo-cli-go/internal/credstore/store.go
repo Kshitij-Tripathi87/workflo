@@ -79,8 +79,15 @@ func OpenFile(path string) (*FileStore, error) {
 	if path == "" {
 		return nil, errors.New("credential store path is empty")
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("cannot create credential directory: %w", err)
+	}
+	// MkdirAll's mode applies only when it creates a directory; it does not
+	// tighten an existing WORKFLO_HOME or config/workflo directory. Enforce
+	// private permissions on the managed credential directory every time.
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("cannot restrict credential directory permissions: %w", err)
 	}
 	return &FileStore{path: path}, nil
 }
