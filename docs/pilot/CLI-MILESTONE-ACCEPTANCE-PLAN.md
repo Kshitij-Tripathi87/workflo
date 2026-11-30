@@ -192,7 +192,11 @@ The migration must be validated against a database created from the previous pro
 
 **Do not approve the reported blanket mapping of every non-null User.org_id row to an owner membership without an owner-reviewed mapping artifact.** A legacy organization association does not, by itself, identify the intended owner. If multiple users point at one organization, assigning all of them owner silently creates multiple privileged owners. Choosing one by insertion order, oldest user, email sort, lowest ID or a one-user-only heuristic is also arbitrary.
 
-Before changing the migration, generate a read-only backfill report grouped by organization:
+Before changing the migration, generate a read-only backfill report grouped by organization. The repository now includes apps/control-plane/db/audits/organization_membership_backfill_preflight.sql for the baseline columns organizations(id,name), users(id,org_id,project_id) and projects(id,org_id). It runs in a repeatable-read, read-only transaction and rolls back. It reports linked-user IDs/counts, project counts, missing/cross-organization default-project links, users without organizations and organizations with zero/one/multiple linked users. It deliberately leaves approved_owner_user_id NULL and never chooses an owner.
+
+Run this report only against a restored copy of the immediately previous schema first. If the actual production schema has additional creator/owner fields or different columns, inspect that exact schema and extend the audit rather than assuming these baseline fields are present.
+
+The report must include:
 - organization ID and name;
 - count and identifiers of linked users;
 - whether a legacy creator/owner field exists and whether it is populated;

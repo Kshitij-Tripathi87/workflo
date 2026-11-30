@@ -258,7 +258,7 @@ The milestone status remains IMPLEMENTED_UNVERIFIED based on the owner's report;
 The locally reported migration maps every non-null User.org_id relationship to an owner membership. This is not accepted as a production backfill rule until the owner mapping is reviewed. User.org_id proves a legacy association in the old schema; it does not, on its own, prove the intended owner. If multiple users share an organization, assigning each one owner may silently expand privilege. A one-user heuristic is not conclusive proof either.
 
 Required remediation:
-1. Produce a read-only migration report grouped by organization, showing linked users, projects, any explicit legacy creator/owner field and orphaned references.
+1. Run apps/control-plane/db/audits/organization_membership_backfill_preflight.sql on a restored previous-schema database. It inventories the baseline organization/user/project relationships without writing or assigning owners. Extend it only after reviewing the exact previous production schema, including any explicit legacy creator/owner field.
 2. Obtain a reviewed organization_id -> owner_user_id mapping with source evidence for each assignment.
 3. Ensure unreviewed rows do not receive an active privileged membership; organizations without an approved owner remain explicitly unowned and owner-only/destructive actions stay blocked.
 4. Add ambiguous, duplicate, orphaned and conflicting-owner fixtures; they must fail closed or remain non-authorized.
