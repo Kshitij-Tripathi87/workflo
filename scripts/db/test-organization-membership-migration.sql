@@ -7,10 +7,10 @@
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'workflo_phase1_migrator') THEN
-        CREATE ROLE workflo_phase1_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS;
+        EXECUTE 'CREATE ROLE workflo_phase1_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'workflo_phase1_api') THEN
-        CREATE ROLE workflo_phase1_api NOLOGIN NOSUPERUSER NOBYPASSRLS;
+        EXECUTE 'CREATE ROLE workflo_phase1_api NOLOGIN NOSUPERUSER NOBYPASSRLS';
     END IF;
 END
 $$;
