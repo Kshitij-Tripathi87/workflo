@@ -44,15 +44,42 @@ This brief supersedes the fixed rule that Claude Sonnet 5.5 must be the sole imp
 
 ### 0.2 Source snapshot and Go CLI qualification
 
-The connected GitHub repository's default branch was verified as main at:
+This consolidated master context was initially prepared against main at
+`8a21d4b9bd089bbfafc752b4e14d1561e827f473`. That source snapshot is historical
+and is superseded for current implementation status by:
 
-    8a21d4b9bd089bbfafc752b4e14d1561e827f473
+- `docs/pilot/DECISIONS-AND-STATUS.md` — current source reconciliation and
+  evidence log;
+- `docs/pilot/PILOT-24-DAY-IMPLEMENTATION-PLAN.md` — the current 24-day BYOC
+  SaaS pilot scope, architecture boundaries, sequence and acceptance gates.
 
-The user-reported local commit df243977a81b54fcac8b71ee5788729b5565328a could not be resolved through the connected GitHub repository during this consolidation. This document therefore uses the connected main snapshot above.
+The connected GitHub main baseline audited on 30 November 2026 is
+`639199678e403bde7e3060efcb563c3113f4e160`. It contains a committed
+`apps/workflo-cli-go/` module and an incremental Go CLI foundation. The Go
+client supports help/version, doctor, and a syntax-only offline run preview.
+It does not yet provide the complete authenticated run lifecycle, strict
+runner execution or offline receipt verification.
 
-The committed main tree contains the Python CLI, FastAPI control plane, Python Firecracker host/runner foundation, guest engine and schema packages. It does **not** contain a committed apps/workflo-cli-go module or Go module file. Earlier reports of a Go CLI refer to untracked working-tree state and cannot be recovered from the committed main tree. This document does not claim that code exists or has passed tests.
+Native OAuth device authentication is being developed on draft PR #78. It is
+not part of this main baseline and must not be represented as merged or
+accepted until all relevant CI, API integration and security review gates pass.
 
-**Pilot decision:** stop waiting for an unavailable untracked archive as a prerequisite. Start from the committed repository and implement the minimal native Go CLI required by accepted ADR-0024, using the existing Python CLI as a behavior reference. This is the first committed-repository implementation of the accepted native CLI, not a rewrite of the existing Python product and not permission to create a competing second CLI. If the old untracked source later becomes available, compare it and selectively reuse compatible work.
+Current dispatch still invokes the legacy `SandboxExecutor`; the separate
+Python Firecracker host is not yet the strict customer-runner dispatch path.
+The database still uses direct `User.org_id` and `User.project_id` links
+rather than an explicit multi-organization membership model. Real KVM and
+non-owner PostgreSQL RLS acceptance remain unproven in the previously recorded
+local environment.
+
+**Pilot implementation decision:** preserve the native Go CLI direction and
+existing Python control-plane/Firecracker-host foundations. Complete the
+customer-owned BYOC vertical slice through additive contracts and a narrow
+runner adapter. Do not create a parallel CLI, rewrite the Firecracker host in
+Go for this pilot, route strict production runs through `SandboxExecutor`, or
+treat a dry-run/mock/namespace test as real KVM or receipt acceptance. The
+24-day plan and the latest status log are the source of truth for the pilot
+sequence and current code facts; older source snapshots and historical test
+counts in this master context must be read in their dated context.
 
 ---
 
