@@ -155,7 +155,7 @@ if ($repoRoot) {
     }
 }
 
-# 2. Go and gofmt. Prefer the exact version pinned by go.mod, even if
+# 2. Go and gofmt. Prefer a toolchain meeting the go.mod minimum, even if
 # another Go installation currently appears first on PATH.
 $pathGoCommands = @(Get-Command "go" -All -CommandType Application -ErrorAction SilentlyContinue)
 $pathGoExecutables = @($pathGoCommands | ForEach-Object {
@@ -220,7 +220,7 @@ if ($goExe) {
     $selectedGoDirectory = Split-Path -Parent $goExe
     if ($RepairCurrentSessionPath) {
         if (Add-ProcessPath $selectedGoDirectory) {
-            Write-Pass "PATH repair" ("Prioritized the pinned Go {0} installation for this PowerShell process: {1}" -f $script:RequiredGoVersion, $selectedGoDirectory)
+            Write-Pass "PATH repair" ("Prioritized a Go installation meeting minimum {0} for this PowerShell process: {1}" -f $script:RequiredGoVersion, $selectedGoDirectory)
         }
     } elseif ($pathGoExecutables.Count -eq 0 -or $pathGoExecutables[0] -ine $goExe) {
         Write-Warn "Go PATH" ("Pinned Go {0} exists at {1}, but PATH has not been repaired. Re-run with -RepairCurrentSessionPath." -f $script:RequiredGoVersion, $goExe)

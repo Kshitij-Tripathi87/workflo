@@ -81,7 +81,7 @@ It does not install tools, alter permanent user/system PATH, change Git credenti
 | Tool | Required for this slice | Expected |
 |---|---|---|
 | Git for Windows | Yes | Available on PATH; remote read access confirmed |
-| Go | Yes | Exact repository-pinned version, currently 1.25.5 in the inspected module |
+| Go | Yes | At least the version declared by go.mod (currently 1.25.5); newer compatible versions are accepted |
 | gofmt | Yes | From the same Go GOROOT\bin as go.exe |
 | Python | Yes for API/migration tests | Python 3.11+, python -m pip works |
 | GitHub CLI (gh) | Optional | Required only for workflows using gh; Git remote auth is independent |
