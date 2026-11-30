@@ -39,12 +39,13 @@ class FakeResult:
 
 
 class FakeConnection:
-    def __init__(self, *, role=None, tables=None, policies=None):
+    def __init__(self, *, role=None, tables=None, policies=None, triggers=None):
         self.role = role or ("workflo_runtime", False, False)
         self.tables = tables or [
             (name, True, True, "workflo_schema_owner") for name in RLS_TABLES
         ]
         self.policies = policies if policies is not None else list(RLS_POLICIES)
+        self.triggers = triggers if triggers is not None else [("organizations", "organizations_creator_immutable")]
 
     async def __aenter__(self):
         return self
@@ -60,6 +61,8 @@ class FakeConnection:
             return FakeResult(self.tables)
         if "FROM pg_policies" in sql:
             return FakeResult(self.policies)
+        if "FROM pg_trigger" in sql:
+            return FakeResult(self.triggers)
         raise AssertionError(f"Unexpected query in production DB guard: {sql}")
 
 
@@ -79,6 +82,7 @@ async def test_production_database_guard_accepts_fully_protected_schema(monkeypa
     assert result["status"] == "verified"
     assert result["runtime_role"] == "workflo_runtime"
     assert result["rls_policies"] == 12
+    assert result["required_triggers"] == 1
     assert set(result["rls_tables"]) == set(RLS_TABLES)
 
 
@@ -130,4 +134,12 @@ async def test_production_database_guard_rejects_missing_policy(monkeypatch):
         FakeEngine(policies=[p for p in RLS_POLICIES if p != ("test_runs", "tenant_isolation_test_runs")]),
     )
     with pytest.raises(RuntimeError, match="lacks required tenant RLS policies"):
+        await database.verify_production_database()
+
+
+
+@pytest.mark.asyncio
+async def test_production_database_guard_rejects_missing_creator_immutability_trigger(monkeypatch):
+    monkeypatch.setattr(database, "engine", FakeEngine(triggers=[]))
+    with pytest.raises(RuntimeError, match="lacks required immutable-data triggers"):
         await database.verify_production_database()
