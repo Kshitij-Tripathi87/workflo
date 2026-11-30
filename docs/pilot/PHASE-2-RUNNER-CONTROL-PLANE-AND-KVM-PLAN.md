@@ -65,6 +65,27 @@ Principal separation:
 
 No principal can be substituted for another. Organization/project IDs are selectors, never proof of authorization.
 
+### Versioned API surface — follow the M1 proposal exactly
+
+The M1 contract marks these as proposed endpoints, not routes already present. Freeze schemas/OpenAPI and auth dependencies before implementation. Do not introduce alternate spellings or a parallel runner API.
+
+| Endpoint | Principal | Required invariant |
+|---|---|---|
+| POST /v2/runners/enroll | One-time enrollment proof | Single-use, expiring proof bound to runner public key/certificate and selected pool/project scope |
+| GET /v2/runners/me | Runner | Returns only caller's own identity, pool, eligibility and capability snapshot |
+| POST /v2/runner/claims | Runner | Atomically claims one eligible queued attempt; returns signed assignment, lease and fencing token |
+| POST /v2/attempts/{attempt_id}/heartbeat | Runner | Current unexpired lease and claim generation required |
+| POST /v2/attempts/{attempt_id}/events | Runner | Typed bounded events; monotonic sequence and duplicate idempotency |
+| POST /v2/attempts/{attempt_id}/complete | Runner | Current lease holder only; immutable terminal transition after evidence validation |
+| POST /v2/attempts/{attempt_id}/fail | Runner | Classified infrastructure failure; retry creates a new attempt |
+| POST /v2/runners/me/drain | Runner / authorized operator | Idempotently stops new claims |
+| POST /v2/runners/me/revoke | Authorized operator | Revokes machine identity and immediately denies future claim/heartbeat/completion |
+| GET /v2/runs/{run_id} | CLI user | User status is scoped to current authorized project; cross-tenant IDs return non-enumerating 404 |
+| GET /v2/runs/{run_id}/receipt | CLI user | Receipt access is project-authorized; signed bytes are immutable |
+| GET /v2/me and GET /v2/projects | CLI user | Use the M1 identity/project selection contract; do not invent client-side organization/project authority |
+
+Every mutation carries correlation metadata and uses the stable M1 error envelope. Audit caller identity, tenant/project, run/attempt, policy version and outcome. Do not expose secrets, exception internals or unbounded guest-controlled strings.
+
 Freeze wire enums against existing canonical schemas. The conceptual lifecycle is:
 
     Runner: UNENROLLED -> ENROLLED -> ACTIVE <-> DRAINING -> REVOKED
@@ -170,7 +191,7 @@ The signer is outside the guest and signs only after host-side policy/evidence/t
 | 3 | Capability registration and strict eligibility | Real capability probe, trusted pin comparison, non-KVM and missing-artifact rejection |
 | 4 | Atomic claim and capacity | Concurrent claim test, one winner, no double assignment |
 | 5 | Lease, heartbeat and fencing | Expiry, stale generation, duplicate/out-of-order events and revoked-runner negatives |
-| 6 | Outbox-to-runner adapter | Restart/retry durability; spy proves no legacy executor call |
+| 6 | Outbox-to-runner adapter and admission load | Restart/retry durability; spy proves no legacy executor call; exercise the M1 15-user / 45-run-submission profile |
 | 7 | Recovery and cancellation | Cancel, crash, lease-expiry, drain/revoke and new-attempt behavior |
 | 8 | Source broker and integrity | Exact SHA, credential removal, manifest digest and hostile source-layout tests |
 | 9 | Firecracker host adapter | Pinned byte verification, KVM eligibility and fail-closed preflight |
@@ -196,6 +217,7 @@ If KVM/trust anchor is unavailable on Day 1, complete Days 1–8 and independent
 - Restart after DB commit redelivers durable outbox without duplicate run/attempt.
 - Missing eligible runner does not invoke legacy executor.
 - Capacity reservation cannot oversubscribe configured resources.
+- The M1 15-user / 45-run-submission load profile produces no duplicate run, attempt or outbox rows, no cross-tenant disclosure and no unbounded queue/worker oversubscription.
 
 ### Host, guest and source
 - No KVM, wrong architecture, wrong Firecracker/jailer, wrong kernel/rootfs or digest mismatch fails closed.
