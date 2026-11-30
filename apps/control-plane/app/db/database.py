@@ -90,6 +90,7 @@ _PRODUCTION_RLS_POLICIES = {
     ("audit_events", "tenant_isolation_audit_insert"),
     ("organization_memberships", "membership_user_select"),
     ("organization_memberships", "membership_user_isolation"),
+    ("organization_memberships", "membership_creator_owner_insert"),
 }
 
 
