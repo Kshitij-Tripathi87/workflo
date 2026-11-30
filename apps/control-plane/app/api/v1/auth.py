@@ -32,6 +32,7 @@ from app.db.models import (
     DeviceCode,
     OAuthToken,
     Organization,
+    OrganizationMembership,
     Project,
     User,
 )
@@ -640,7 +641,9 @@ async def signup(
     db.add(user)
     await db.flush()
 
-    # Link user to org
+    # Link user to org. A user who creates a NEW organization is its
+    # explicitly designated owner. This is not a legacy-membership backfill:
+    # existing users.org_id associations are never promoted by migration 002.
     user.org_id = org.id
 
     # Per-user project ownership: the user's own workspace project, bound
@@ -649,6 +652,17 @@ async def signup(
     db.add(project)
     await db.flush()
     user.project_id = project.id
+
+    # Create the creator's active owner membership in the same transaction as
+    # the organization, user, and default project so the first authenticated
+    # /v2 request has an explicit authorization record.
+    membership = OrganizationMembership(
+        organization_id=org.id,
+        user_id=user.id,
+        role="owner",
+        status="active",
+    )
+    db.add(membership)
     await db.commit()
 
     # Ensure the shared demo project + demo API key exist (idempotent)
