@@ -78,6 +78,9 @@ async def set_tenant_context(session: AsyncSession, project_id: str | None) -> N
 # The policy names are checked too: ENABLE ROW LEVEL SECURITY alone is not enough
 # if a required table has no policy and the effective behavior is not the intended
 # tenant contract.
+_PRODUCTION_REQUIRED_TRIGGERS = {("organizations", "organizations_creator_immutable")}
+
+
 _PRODUCTION_RLS_POLICIES = {
     ("projects", "tenant_isolation_projects"),
     ("api_keys", "tenant_isolation_api_keys"),
@@ -188,11 +191,25 @@ async def verify_production_database() -> dict:
             formatted = ", ".join(f"{table}/{policy}" for table, policy in missing_policies)
             raise RuntimeError("production database lacks required tenant RLS policies: " + formatted)
 
+        trigger_result = await conn.execute(text(
+            "SELECT c.relname, t.tgname "
+            "FROM pg_trigger AS t "
+            "JOIN pg_class AS c ON c.oid = t.tgrelid "
+            "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND NOT t.tgisinternal"
+        ))
+        present_triggers = {(str(row[0]), str(row[1])) for row in trigger_result.all()}
+        missing_triggers = sorted(_PRODUCTION_REQUIRED_TRIGGERS - present_triggers)
+        if missing_triggers:
+            formatted = ", ".join(f"{table}/{trigger}" for table, trigger in missing_triggers)
+            raise RuntimeError("production database lacks required immutable-data triggers: " + formatted)
+
     return {
         "status": "verified",
         "runtime_role": runtime_role,
         "rls_tables": sorted(required_tables),
         "rls_policies": len(_PRODUCTION_RLS_POLICIES),
+        "required_triggers": len(_PRODUCTION_REQUIRED_TRIGGERS),
     }
 
 
