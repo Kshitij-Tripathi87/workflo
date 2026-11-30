@@ -17,8 +17,8 @@ SELECT
     o.name AS organization_name,
     COUNT(u.id)::bigint AS linked_user_count,
     COALESCE(
-        ARRAY_AGG(u.id ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL),
-        ARRAY[]::varchar[]
+        ARRAY_AGG(u.id::text ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL),
+        ARRAY[]::text[]
     ) AS linked_user_ids,
     (
         SELECT COUNT(*)::bigint
