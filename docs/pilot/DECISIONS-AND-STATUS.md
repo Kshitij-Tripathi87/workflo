@@ -168,3 +168,43 @@ Validation:
   authentication, durable admission, atomic capacity and rollback, independent
   teardown and offline receipt acceptance remain **NOT PROVEN**. In particular,
   merely wiring an injected applier does not prove it enforced isolation.
+
+
+## PILOT-007 — Current source reconciliation for the 24-day BYOC SaaS pilot (2026-11-30)
+
+**Audited baseline:** `main` at `639199678e403bde7e3060efcb563c3113f4e160`.  
+**Plan:** `docs/pilot/PILOT-24-DAY-IMPLEMENTATION-PLAN.md` (1–24 December 2026).  
+**Evidence type:** remote source inspection and repository history; no local checkout or new local test run is claimed by this entry.
+
+### Current source findings
+
+- The committed tree now contains `apps/workflo-cli-go/`, including `go.mod`, `cmd/workflo`, a CLI package, `doctor`, and an offline `run --dry-run` preview. This supersedes the older 8a21d4b source note above that said no committed Go module existed.
+- The Go CLI on main remains a development client. The run preview is syntax-only: it does not resolve/verify a remote ref, submit a run, create a sandbox or verify a receipt.
+- Native OAuth device authentication is being developed in draft PR #78 (`pilot/native-go-auth-device-flow`). It is not included in the audited main baseline and must remain unmerged until the complete Go, control-plane integration, security and workflow checks pass. Even when accepted, device login alone does not implement run submission.
+- `POST /v1/runs` in `apps/control-plane/app/api/v1/runs.py` still uses the API-key principal (`require_api_key`). Preserve this V1 contract; a user-authenticated CLI path needs an additive versioned API and explicit membership/project authorization.
+- `apps/control-plane/app/services/dispatch_service.py::execute_payload` still calls `workflo_executor.SandboxExecutor`. The Firecracker host package under `worker/src/workflo_worker_host/` is not yet the strict dispatch target.
+- The host admission path deliberately refuses signed assignments until a trusted assignment-signature verifier is configured. This is fail-closed behavior, not a functioning signed-assignment path. The latest host-hardening record also identifies that path/digest mapping is not cryptographic verification and partial network/scratch rollback still needs stronger lifecycle accounting.
+- `apps/control-plane/app/db/models.py` has `Organization`, `Project` and `User`; the current `User` uses direct `org_id` and `project_id` foreign keys. There is no explicit multi-organization membership model in the audited source.
+- `apps/control-plane/app/api/v1/orgs.py` has organization export/delete behavior, but no membership/role lifecycle. The RLS SQL and `set_tenant_context` are project-scoped; the previous status entry reports that real PostgreSQL RLS was not exercised in that environment.
+- The previous PILOT-006 record reports worker unit/integration tests, but explicitly leaves real KVM boot, authenticated signed assignment, durable strict dispatch, independent teardown and offline MicroVM receipt acceptance unproven.
+
+### Workstream status at this baseline
+
+| Workstream | Status | What is required next |
+|---|---|---|
+| Go CLI foundation | IMPLEMENTED_UNVERIFIED / partial | Authenticated run lifecycle, exact remote SHA resolution, receipt verification |
+| Native OAuth device login | IN_PROGRESS in draft PR #78 | Complete CI and independent review; then authenticated API client integration |
+| User/org/project authorization | PARTIAL | Explicit memberships, role policy, migration/backfill, cross-org and project tests |
+| PostgreSQL RLS | IMPLEMENTED / NOT_ACCEPTED | Non-owner PostgreSQL integration and connection-pool context tests |
+| Run API and durable outbox | PARTIAL | Additive user-authenticated route; preserve V1; bind run to authorized project |
+| Runner control plane | NOT_IMPLEMENTED as a complete path | Separate runner identity, enroll, claim, lease, heartbeat, fence, cancel, complete |
+| Firecracker host | FOUNDATION / NOT_CONNECTED | Strict adapter, trusted assignment verification, actual artifact digest checks and recovery |
+| Real KVM | BLOCKED / NOT_RUN in the prior environment | Authorized KVM host and repeatable real-VM evidence |
+| Receipt/offline verification | COMPONENTS_EXIST / PILOT_PATH_NOT_PROVEN | Bind real host evidence and verify on a separate clean machine |
+| Dashboard/SDK | DEFERRED | Implement only a minimal API-backed surface after the execution path is real |
+
+### Decision
+
+Use the 24-day plan as the active pilot schedule. Do not attempt a full Go host rewrite, broad AI QA feature set, billing system or feature-complete dashboard during this window. The first trusted pilot remains one organization with explicit membership, one authorized project, one pinned Python/pytest profile, one customer-owned Linux/KVM runner and one independently verified signed receipt.
+
+A missing KVM host, trust anchor, source credential or PostgreSQL runtime role blocks only the gates that depend on it; it does not authorize substitution with Docker, namespaces, mocks or self-asserted evidence. The final state must be reported as PILOT_ACCEPTED, PILOT_BLOCKED_EXTERNAL, PILOT_INCOMPLETE_ENGINEERING or PILOT_REJECTED as defined by the 24-day plan.
