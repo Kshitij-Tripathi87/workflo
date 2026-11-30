@@ -266,7 +266,32 @@ func decodeError(op, requestID string, resp *http.Response) error {
 		out.Retryable = envelope.Error.Retryable
 		out.CorrelationID = envelope.Error.CorrelationID
 	} else {
-		out.Message = "control plane returned an unstructured error"
+		// FastAPI's default HTTPException shape is {"detail": ...}, while
+		// structured services use {"error": {...}}. Preserve safe string
+		// details so operators can distinguish a 409 idempotency conflict
+		// from an unrelated admission failure without dumping response bodies.
+		var fastAPI struct {
+			Detail any `json:"detail"`
+		}
+		if err := json.Unmarshal(raw, &fastAPI); err == nil {
+			switch detail := fastAPI.Detail.(type) {
+			case string:
+				out.Message = detail
+				if detail == "IDEMPOTENCY_CONFLICT" {
+					out.Code = detail
+				}
+			case map[string]any:
+				if code, ok := detail["error"].(string); ok {
+					out.Code = code
+				}
+				if description, ok := detail["error_description"].(string); ok {
+					out.Message = description
+				}
+			}
+		}
+		if out.Message == "" {
+			out.Message = "control plane returned an unstructured error"
+		}
 	}
 	return out
 }
