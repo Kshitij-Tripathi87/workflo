@@ -207,6 +207,25 @@ The MicroVM receipt must include the required eight teardown observations:
 
 Only trusted host-side verification may authorize signing. Missing, unknown or incomplete teardown evidence means no clean-trust result and no successful verification claim.
 
+
+### 3.7 BYOC deployment and evidence custody
+
+The pilot deployment boundary is:
+
+- **Workflo-hosted control plane:** user identity, organization membership, role checks, project/run metadata, durable admission/outbox, runner registry, status, audit metadata and receipt references. It does not execute customer test code.
+- **Customer-owned runner:** runs inside the customer's AWS account/private VPC or authorized Linux/KVM host. The customer owns, patches and pays for the host, KVM capacity, local storage, network egress and disposable test dependencies.
+- **Fresh Firecracker guest:** receives only the pinned source snapshot, approved profile, bounded test inputs and narrowly-scoped test credentials. It does not receive runner enrollment credentials, GitHub installation credentials, receipt-signing keys or Workflo control-plane secrets.
+- **Runner connection:** outbound authenticated TLS to the control plane; no inbound public listener is required for the pilot. Runner identity is distinct from user identity and is revocable.
+
+Source acquisition happens directly on the customer runner. Repository credentials are used only for fetch and are removed before guest execution. Workflo's control plane stores repository identity and immutable commit metadata, not source contents.
+
+**Evidence default:** keep raw stdout/stderr, full test reports and potentially source-bearing artifacts in the customer environment or customer-controlled object storage. Upload only bounded, redacted status/evidence metadata and cryptographic digests to the Workflo control plane by default. If a pilot requires raw artifact upload, it needs an explicit customer setting, an allowlisted artifact type/size, redaction checks and retention policy. A digest/reference is not a substitute for the customer retaining the underlying artifact needed for an offline evidence check.
+
+**Receipt signer:** the customer runner/host boundary must produce the host-observed attestation. Its signing key must be separate from guest and workload access, protected by an OS keystore or customer KMS where available, and enrolled to an explicit verifier trust anchor. The Workflo control plane must not sign claims about VM launch, policy enforcement or teardown that it did not independently observe. The verifier must display which runner key and trust anchor it accepted.
+
+A valid signature means the holder of the trusted runner key attested to the signed claims; it is not a mathematical proof that a compromised customer host cannot lie, nor proof that the tested software is defect-free. The receipt and report must disclose this trust boundary.
+
+
 Offline verification must work with network disabled on a separate clean machine and verify the signer trust anchor, canonical receipt, source/repository/full-SHA binding, policy/runtime/attempt binding, evidence hashes and lifecycle semantics.
 
 ---
