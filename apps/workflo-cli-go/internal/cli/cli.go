@@ -19,11 +19,13 @@ Usage: workflo <command>
 
 Commands:
   doctor       Report which readiness checks have not yet been performed
+  run          Preview a GitHub commit ID with --test --dry-run
   help         Show this help
   --version    Show development version and build platform
 
-The native run, authentication, runner and offline verification commands are
-not implemented. Use the existing Python CLI for its documented workflows.
+Run submission, authentication, runner and offline verification commands are
+not implemented. Run supports an offline syntax preview only. Use the existing
+Python CLI for its documented workflows.
 This development client is not evidence of Firecracker/KVM isolation.
 `
 
@@ -53,6 +55,9 @@ func Run(args []string, out, errOut io.Writer) int {
 			return 6
 		}
 		return 0
+	}
+	if args[0] == "run" {
+		return runPreview(args[1:], out, errOut)
 	}
 	if args[0] == "doctor" && (len(args) == 1 || len(args) == 2 && args[1] == "--json") {
 		report := doctorReport{
