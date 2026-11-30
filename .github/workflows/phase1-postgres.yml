@@ -1,0 +1,50 @@
+name: Phase 1 PostgreSQL Migration
+
+on:
+  push:
+    branches:
+      - pilot/phase1-authz-migration-idempotency
+    paths:
+      - "apps/control-plane/db/migrations/002_organization_memberships.sql"
+      - "scripts/db/test-organization-membership-migration.sql"
+      - ".github/workflows/phase1-postgres.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/control-plane/db/migrations/002_organization_memberships.sql"
+      - "scripts/db/test-organization-membership-migration.sql"
+      - ".github/workflows/phase1-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migration-upgrade-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workflo_phase1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d workflo_phase1_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Upgrade representative legacy schema and verify constraints/RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@localhost:5432/workflo_phase1_test" \
+            --set ON_ERROR_STOP=1 \
+            --file scripts/db/test-organization-membership-migration.sql
