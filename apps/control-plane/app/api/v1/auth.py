@@ -148,7 +148,9 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
     The project has a FIXED primary key ("default") shared by the demo key,
     so concurrent first-time seeding must converge on one row. On an
     IntegrityError (lost the race), roll back and adopt the winner's row.
+    Bind the fixed tenant before touching the RLS-protected projects table.
     """
+    await set_tenant_context(db, "default")
     project = await db.get(Project, "default")
     if project:
         return project
@@ -195,10 +197,13 @@ def build_access_token_claims(
 async def resolve_user_workspace(db: AsyncSession, user: User) -> Project:
     """Resolve the user's own workspace project (per-user project ownership).
 
-    Falls back to the shared demo project only if the user has no own
-    project (e.g. rows created before per-user projects existed).
+    The user identity is loaded by the authentication path; bind identity and
+    the database-stored project ID before the RLS-protected project lookup.
+    Falls back to the shared demo project only if no own workspace exists.
     """
+    await set_user_context(db, user.id)
     if user.project_id:
+        await set_tenant_context(db, user.project_id)
         project = await db.get(Project, user.project_id)
         if project:
             return project
@@ -210,7 +215,9 @@ async def get_or_create_demo_key(db: AsyncSession) -> str:
 
     The raw key is a deterministic constant, so returning DEMO_RAW_KEY after
     a lost seeding race is always correct: the winner's row verifies it.
+    Bind the demo project before querying or inserting its API key under RLS.
     """
+    await set_tenant_context(db, "default")
     stmt = select(ApiKey).where(ApiKey.label == DEMO_KEY_LABEL)
     existing = (await db.execute(stmt)).scalar_one_or_none()
     if existing:
