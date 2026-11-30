@@ -38,7 +38,9 @@ class Organization(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     projects: Mapped[list["Project"]] = relationship(back_populates="org", cascade="all, delete-orphan")
-    users: Mapped[list["User"]] = relationship(back_populates="org")
+    users: Mapped[list["User"]] = relationship(
+        back_populates="org", foreign_keys="User.org_id"
+    )
     memberships: Mapped[list["OrganizationMembership"]] = relationship(
         cascade="all, delete-orphan", back_populates="organization"
     )
@@ -338,7 +340,9 @@ class User(Base):
     project_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("projects.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
-    org: Mapped["Organization | None"] = relationship(back_populates="users")
+    org: Mapped["Organization | None"] = relationship(
+        back_populates="users", foreign_keys=[org_id]
+    )
     project: Mapped["Project | None"] = relationship()
     oauth_tokens: Mapped[list["OAuthToken"]] = relationship(back_populates="user")
     provisioned_keys: Mapped[list["ProvisionedKey"]] = relationship(back_populates="user")
