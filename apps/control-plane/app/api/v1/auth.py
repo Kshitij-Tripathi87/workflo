@@ -16,6 +16,7 @@ OAuth 2.0 Device Authorization Grant (RFC 8628) endpoints:
 """
 
 from datetime import datetime
+import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -24,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.database import get_db
+from app.db.database import get_db, set_tenant_context, set_user_context
 from app.core.config import settings
 from app.core.startup_guards import is_production
 from app.db.models import (
@@ -32,6 +33,7 @@ from app.db.models import (
     DeviceCode,
     OAuthToken,
     Organization,
+    OrganizationMembership,
     Project,
     User,
 )
@@ -146,7 +148,9 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
     The project has a FIXED primary key ("default") shared by the demo key,
     so concurrent first-time seeding must converge on one row. On an
     IntegrityError (lost the race), roll back and adopt the winner's row.
+    Bind the fixed tenant before touching the RLS-protected projects table.
     """
+    await set_tenant_context(db, "default")
     project = await db.get(Project, "default")
     if project:
         return project
@@ -159,6 +163,9 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        # rollback clears transaction-local settings; rebind before the RLS-
+        # protected lookup of the row created by the winning request.
+        await set_tenant_context(db, "default")
         project = await db.get(Project, "default")
     return project
 
@@ -193,10 +200,13 @@ def build_access_token_claims(
 async def resolve_user_workspace(db: AsyncSession, user: User) -> Project:
     """Resolve the user's own workspace project (per-user project ownership).
 
-    Falls back to the shared demo project only if the user has no own
-    project (e.g. rows created before per-user projects existed).
+    The user identity is loaded by the authentication path; bind identity and
+    the database-stored project ID before the RLS-protected project lookup.
+    Falls back to the shared demo project only if no own workspace exists.
     """
+    await set_user_context(db, user.id)
     if user.project_id:
+        await set_tenant_context(db, user.project_id)
         project = await db.get(Project, user.project_id)
         if project:
             return project
@@ -208,7 +218,9 @@ async def get_or_create_demo_key(db: AsyncSession) -> str:
 
     The raw key is a deterministic constant, so returning DEMO_RAW_KEY after
     a lost seeding race is always correct: the winner's row verifies it.
+    Bind the demo project before querying or inserting its API key under RLS.
     """
+    await set_tenant_context(db, "default")
     stmt = select(ApiKey).where(ApiKey.label == DEMO_KEY_LABEL)
     existing = (await db.execute(stmt)).scalar_one_or_none()
     if existing:
@@ -640,15 +652,36 @@ async def signup(
     db.add(user)
     await db.flush()
 
-    # Link user to org
+    # Link user to org. A user who creates a NEW organization is its
+    # explicitly designated owner. This is not a legacy-membership backfill:
+    # existing organizations keep created_by_user_id=NULL until reviewed.
     user.org_id = org.id
+    org.created_by_user_id = user.id
 
-    # Per-user project ownership: the user's own workspace project, bound
-    # to their identity. Everything this user runs lands in their project.
-    project = Project(org_id=org.id, name=f"Workspace for {email}")
+    # New projects are inserted under transaction-local tenant context. The
+    # generated ID is known before INSERT, so the existing project RLS policy
+    # can enforce the same tenant boundary as later reads/writes.
+    project = Project(
+        id=str(uuid.uuid4()),
+        org_id=org.id,
+        name=f"Workspace for {email}",
+    )
+    await set_user_context(db, user.id)
+    await set_tenant_context(db, project.id)
     db.add(project)
     await db.flush()
     user.project_id = project.id
+
+    # RLS permits only the authenticated creator to create their own active
+    # owner membership for an organization whose creator marker matches.
+    # This insert is part of the same transaction as organization creation.
+    membership = OrganizationMembership(
+        organization_id=org.id,
+        user_id=user.id,
+        role="owner",
+        status="active",
+    )
+    db.add(membership)
     await db.commit()
 
     # Ensure the shared demo project + demo API key exist (idempotent)
