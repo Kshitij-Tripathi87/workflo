@@ -973,8 +973,8 @@ Do not force every agent/model to ingest every repo document. Keep bounded logs 
 3. Inventory CLI, auth endpoints, API routes, outbox, DB models, Firecracker host, guest engine, schemas, receipt writer/verifier and CI.
 4. Re-run baseline tests for affected suites.
 5. Install pinned Go toolchain and verify go version, go env, gofmt, go test and go vet.
-6. Obtain authorized Linux x86_64 KVM host or record hard Gate B blocker.
-7. Locate/pin Firecracker, jailer, kernel and rootfs.
+6. Check for an already-authorized Linux x86_64 KVM host; if none exists, record Gate B as blocked and continue.
+7. Locate/pin Firecracker, jailer, kernel and rootfs where artifacts are available.
 8. Verify PostgreSQL/RLS test capability.
 9. Create synthetic fixture repository with passing and failing pytest.
 10. Record source-linked gaps.
@@ -1369,7 +1369,7 @@ Do not commit secrets, customer data, generated binaries, local DB files, VM ima
 
 # 18. Pilot acceptance criteria
 
-The pilot is ACCEPTED only when:
+The engineering pilot is PILOT_COMPLETE when all of these technical conditions pass. This is an evidence-based delivery status, not an owner approval checkpoint:
 
 1. Native Go CLI builds/runs without Python or Node execution runtime.
 2. User authentication succeeds and credentials are safely stored/redacted.
@@ -1392,7 +1392,7 @@ The pilot is ACCEPTED only when:
 19. Model/API charges are reconciled against cap.
 20. Complete evidence packet, test outputs, limitations and decision log are assembled automatically. No separate owner approval is required to complete the engineering work.
 
-If KVM, teardown, signer or offline verification is unavailable, that acceptance dimension and the full real-KVM pilot remain BLOCKED. The agent must still finish all other implementation and tests that do not depend on the unavailable resource, then report the exact remaining action. Do not stop the whole project to ask for permission.
+If KVM, teardown, signer or offline verification is unavailable, the affected criterion and the real-KVM pilot remain BLOCKED. Continue all other tasks that do not depend on the missing prerequisite and provide the exact evidence needed to close it. A separate owner approval is not a substitute for the missing environment.
 
 Not required for pilot acceptance: four language profiles, full team/membership admin, public package publishing, hosted fleet, complete dashboard, deep AI testing, broad security testing, autonomous remediation, public GA claims or a fixed calendar deadline.
 
