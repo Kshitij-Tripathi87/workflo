@@ -11,6 +11,7 @@ on:
       - "packages/sandbox-isolation/**"
       - "apps/sandbox-executor/**"
       - ".github/workflows/native-cli.yml"
+      - ".gitattributes"
   pull_request:
     paths:
       - "apps/workflo-cli-go/**"
