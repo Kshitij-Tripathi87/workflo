@@ -12,7 +12,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from app.db.database import async_session_factory
+from app.db import database
 from app.db.models import (
     DispatchOutbox,
     Organization,
@@ -65,7 +65,7 @@ def _install_identity(monkeypatch, scopes=None):
 
 def _seed_domain(role="developer", with_membership=True):
     async def seed():
-        async with async_session_factory() as db:
+        async with database.async_session_factory() as db:
             org_a = Organization(id=ORG_A, name="Phase 1 Org A")
             org_b = Organization(id=ORG_B, name="Phase 1 Org B")
             db.add_all([org_a, org_b])
