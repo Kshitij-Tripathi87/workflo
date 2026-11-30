@@ -47,6 +47,7 @@ var (
 		"temporarily_unavailable": true,
 	}
 )
+
 // OAuthError contains only a validated OAuth error code. Untrusted server
 // descriptions are deliberately discarded so they cannot inject terminal
 // control sequences or leak internal data into CLI diagnostics.
@@ -96,7 +97,7 @@ func NewClient(origin string, allowHTTPOnLoopback bool) (*Client, error) {
 			KeepAlive: 30 * time.Second,
 		}).DialContext,
 		TLSHandshakeTimeout:    5 * time.Second,
-		ResponseHeaderTimeout: 10 * time.Second,
+		ResponseHeaderTimeout:  10 * time.Second,
 		MaxResponseHeaderBytes: 8192,
 		DisableCompression:     true,
 		DisableKeepAlives:      true,
