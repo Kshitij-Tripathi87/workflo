@@ -16,6 +16,7 @@ OAuth 2.0 Device Authorization Grant (RFC 8628) endpoints:
 """
 
 from datetime import datetime
+import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -24,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.database import get_db
+from app.db.database import get_db, set_tenant_context, set_user_context
 from app.core.config import settings
 from app.core.startup_guards import is_production
 from app.db.models import (
@@ -643,19 +644,27 @@ async def signup(
 
     # Link user to org. A user who creates a NEW organization is its
     # explicitly designated owner. This is not a legacy-membership backfill:
-    # existing users.org_id associations are never promoted by migration 002.
+    # existing organizations keep created_by_user_id=NULL until reviewed.
     user.org_id = org.id
+    org.created_by_user_id = user.id
 
-    # Per-user project ownership: the user's own workspace project, bound
-    # to their identity. Everything this user runs lands in their project.
-    project = Project(org_id=org.id, name=f"Workspace for {email}")
+    # New projects are inserted under transaction-local tenant context. The
+    # generated ID is known before INSERT, so the existing project RLS policy
+    # can enforce the same tenant boundary as later reads/writes.
+    project = Project(
+        id=str(uuid.uuid4()),
+        org_id=org.id,
+        name=f"Workspace for {email}",
+    )
+    await set_user_context(db, user.id)
+    await set_tenant_context(db, project.id)
     db.add(project)
     await db.flush()
     user.project_id = project.id
 
-    # Create the creator's active owner membership in the same transaction as
-    # the organization, user, and default project so the first authenticated
-    # /v2 request has an explicit authorization record.
+    # RLS permits only the authenticated creator to create their own active
+    # owner membership for an organization whose creator marker matches.
+    # This insert is part of the same transaction as organization creation.
     membership = OrganizationMembership(
         organization_id=org.id,
         user_id=user.id,
