@@ -58,6 +58,9 @@ with tempfile.TemporaryDirectory(prefix="workflo-phase1-e2e-") as tmp:
     import app.db.models  # Register all ORM models with Base.metadata.
     from app.main import create_app
 
+    repo = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(repo / "apps" / "control-plane"))
+
     async def initialize_database() -> None:
         async with database.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
