@@ -384,7 +384,7 @@ jobs:
 
       - name: Job 13 — upload protected evidence even on failure
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: p4-model-acceptance-producer-${{ github.run_id }}
           path: artifacts/p4-${{ github.run_id }}/
@@ -447,7 +447,7 @@ jobs:
 
       - name: Upload final independently verified bundle even on failure
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: p4-model-acceptance-${{ github.run_id }}
           path: artifacts/p4-${{ github.run_id }}/
