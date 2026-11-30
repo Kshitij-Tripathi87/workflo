@@ -9,14 +9,21 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'workflo_phase1_migrator') THEN
         EXECUTE 'CREATE ROLE workflo_phase1_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'workflo_phase1_api') THEN
-        EXECUTE 'CREATE ROLE workflo_phase1_api NOLOGIN NOSUPERUSER NOBYPASSRLS';
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'workflo_runtime') THEN
+        EXECUTE 'CREATE ROLE workflo_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS';
     END IF;
 END
 $$;
 
 DROP SCHEMA IF EXISTS phase1_membership_test CASCADE;
 CREATE SCHEMA phase1_membership_test AUTHORIZATION workflo_phase1_migrator;
+GRANT USAGE ON SCHEMA phase1_membership_test TO workflo_runtime;
+-- Mirror the production deployment runbook: future tables created by the
+-- schema owner inherit runtime table privileges. RLS policies, not the lack
+-- of SQL privileges, constrain rows and allowed commands.
+ALTER DEFAULT PRIVILEGES FOR ROLE workflo_phase1_migrator
+    IN SCHEMA phase1_membership_test
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO workflo_runtime;
 SET search_path TO phase1_membership_test, public;
 
 -- Representative pre-migration schema and data. These legacy associations
@@ -138,15 +145,15 @@ BEGIN
 END
 $$;
 
-GRANT USAGE ON SCHEMA phase1_membership_test TO workflo_phase1_api;
-GRANT SELECT ON organizations TO workflo_phase1_api;
-GRANT SELECT, INSERT ON organization_memberships TO workflo_phase1_api;
+-- No manual post-migration GRANT is used here. The table privileges must
+-- be inherited from the schema-owner default privileges above, exactly as in
+-- the production deployment runbook.
 
 -- A non-owner, non-superuser, non-BYPASSRLS application role can create an
 -- owner membership only for itself and only for a newly-created org whose
 -- creator marker names that same user.
 BEGIN;
-SET LOCAL ROLE workflo_phase1_api;
+SET LOCAL ROLE workflo_runtime;
 SELECT set_config('app.current_user_id', 'user-new', true);
 INSERT INTO organization_memberships
     (id, organization_id, user_id, role, status, created_at)
@@ -199,24 +206,40 @@ BEGIN
 END
 $$;
 
-DO $$
-DECLARE visible_count BIGINT;
+DO $
+DECLARE visible_count BIGINT; affected BIGINT;
 BEGIN
     SELECT COUNT(*) INTO visible_count FROM organization_memberships;
     IF visible_count <> 1 THEN
         RAISE EXCEPTION 'new creator should see exactly one membership, saw %', visible_count;
     END IF;
-    IF has_table_privilege(current_user, 'organization_memberships', 'UPDATE')
-       OR has_table_privilege(current_user, 'organization_memberships', 'DELETE') THEN
-        RAISE EXCEPTION 'API role unexpectedly has membership UPDATE/DELETE privileges';
+    IF NOT has_table_privilege(current_user, 'organization_memberships', 'SELECT')
+       OR NOT has_table_privilege(current_user, 'organization_memberships', 'INSERT') THEN
+        RAISE EXCEPTION 'runtime role did not inherit SELECT/INSERT table privileges';
+    END IF;
+
+    -- The runbook grants table-level DML to the runtime role, but FORCE RLS
+    -- and the absence of UPDATE/DELETE policies must still deny row changes.
+    UPDATE organization_memberships SET role = 'admin'
+     WHERE organization_id = 'org-new' AND user_id = 'user-new';
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+        RAISE EXCEPTION 'RLS unexpectedly permitted membership UPDATE';
+    END IF;
+
+    DELETE FROM organization_memberships
+     WHERE organization_id = 'org-new' AND user_id = 'user-new';
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+        RAISE EXCEPTION 'RLS unexpectedly permitted membership DELETE';
     END IF;
 END
-$$;
+$;
 ROLLBACK;
 
 -- No identity context reveals no membership rows, including the legacy user.
 BEGIN;
-SET LOCAL ROLE workflo_phase1_api;
+SET LOCAL ROLE workflo_runtime;
 DO $$
 DECLARE visible_count BIGINT;
 BEGIN
@@ -233,7 +256,7 @@ DO $$
 DECLARE is_super BOOLEAN; can_bypass BOOLEAN;
 BEGIN
     SELECT rolsuper, rolbypassrls INTO is_super, can_bypass
-      FROM pg_roles WHERE rolname = 'workflo_phase1_api';
+      FROM pg_roles WHERE rolname = 'workflo_runtime';
     IF is_super OR can_bypass THEN
         RAISE EXCEPTION 'test API role must not be superuser or BYPASSRLS';
     END IF;
@@ -241,7 +264,7 @@ END
 $$;
 
 DROP SCHEMA phase1_membership_test CASCADE;
-DROP ROLE workflo_phase1_api;
+DROP ROLE workflo_runtime;
 DROP ROLE workflo_phase1_migrator;
 
 \echo 'PASS: migration 002 upgrades/reruns on a populated legacy schema, leaves legacy owners unmapped, and enforces creator-only owner provisioning under PostgreSQL RLS.'
