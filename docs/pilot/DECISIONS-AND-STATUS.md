@@ -95,3 +95,39 @@ Local results at this increment:
   SHA-256 matching PILOT-003. Its provenance is not an official release proof.
   Billing/actual model usage cannot be reconciled here; no additional paid
   model API call was initiated.
+
+## PILOT-005 — Explicit control-plane connectivity check (2026-11-30)
+
+Base for this increment: `cb71fda` on `arena/b7676bd0-workflo`. Scope:
+`apps/workflo-cli-go/**`, `.github/workflows/native-cli.yml` and this log.
+No Python API, existing Python CLI, schema, runner or receipt semantics changed.
+
+The native `doctor --control-plane <origin>` optionally checks the existing,
+unauthenticated `/v1/health` endpoint. It is not an authentication, admission,
+run capability, strict runner or isolation assessment. Configuration/credential
+and runner status remain `NOT_ASSESSED`, including after a successful probe. The
+command does not automatically connect or transmit credentials. Origins cannot
+contain userinfo, a query, fragment or path prefix. HTTPS certificate validation
+is mandatory; HTTP is accepted only for a numeric loopback address and with the
+explicit `--allow-insecure-loopback` development flag. The probe uses no ambient
+proxy, follows no redirects, caps response size, times out and reports generic
+errors without echoing endpoints or server content. It does not alter V1.
+
+Validation evidence:
+- `go test -race -count=1 ./...`: 21 named tests/fuzz tests and 33
+  subtests/seeds passed, exit 0; `go vet ./...` passed, exit 0. Tests
+  exercise malformed origins, userinfo, query strings, wrong/malformed/oversized
+  responses, redirection, untrusted TLS and cancellation; a 15-worker/45-request
+  local concurrency check also passed. These are test conditions, not a product
+  security or scale certification.
+- `python tests/integration_health.py /tmp/workflo-cli-integration`: passed,
+  45 concurrent native CLI health probes to the real FastAPI app over local
+  loopback, using synthetic settings and no application lifespan; the app's
+  runner and authentication were not exercised. CI runs this integration check.
+- `python -m pytest -q tests/test_health.py` in `apps/control-plane`:
+  2 passed, 1 warning, exit 0. Python integration script passes `ruff check`.
+- Linux amd64, macOS arm64 and Windows amd64 cross-builds passed; these do not
+  establish installation or execution on macOS/Windows.
+- Real Firecracker/KVM, PostgreSQL RLS, auth, run admission, provider privacy,
+  evidence and receipt acceptance remain **BLOCKED/NOT RUN**. `AVAILABLE`
+  means only the expected health response, not readiness or isolation proof.
