@@ -252,3 +252,25 @@ def test_v2_status_requires_read_scope(client, monkeypatch):
         headers={"Authorization": TOKEN},
     )
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "path,value",
+    [
+        (("execution_complete",), True),
+        (("source", "branch"), "main"),
+        (("profile", "agent"), "default"),
+    ],
+)
+def test_v2_rejects_undeclared_run_payload_fields(client, path, value):
+    payload = _body()
+    target = payload
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    response = client.post(
+        "/v2/runs",
+        json=payload,
+        headers={"Authorization": TOKEN, "Idempotency-Key": "phase1-strict-input"},
+    )
+    assert response.status_code == 422
