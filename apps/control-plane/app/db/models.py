@@ -31,7 +31,13 @@ class Organization(Base):
     # Set only when this application creates a new organization. Legacy
     # organizations remain NULL and require a reviewed owner mapping.
     created_by_user_id: Mapped[str | None] = mapped_column(
-        ForeignKey("users.id", deferrable=True, initially="DEFERRED"),
+        ForeignKey(
+            "users.id",
+            name="fk_organizations_created_by_user_id",
+            deferrable=True,
+            initially="DEFERRED",
+            use_alter=True,
+        ),
         nullable=True,
     )
     plan_tier: Mapped[str] = mapped_column(String(50), default="free")
