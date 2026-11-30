@@ -4,6 +4,9 @@ param(
     [switch]$CheckGitHubAccess,
     [switch]$RequireGitHubCli,
     [switch]$RequirePython,
+    [switch]$CheckGoDependencies,
+    [switch]$CheckDocker,
+    [switch]$CheckPostgres,
     [string]$Remote = "origin",
     [string]$ControlPlaneOrigin = ""
 )
@@ -261,7 +264,121 @@ if ($RequirePython) {
     Write-Warn "Python" "Not required for the Go-only check. Add -RequirePython before control-plane or migration work."
 }
 
-# 4. GitHub CLI is optional for read-only Git operations; require it only when the workflow needs gh.
+# 4. Optional Go dependency and service checks.
+if ($CheckGoDependencies) {
+    if (-not $goExe -or -not $repoRoot) {
+        Write-Fail "Go dependencies" "A valid Go installation and repository root are required."
+    } else {
+        $moduleRoot = Join-Path $repoRoot "apps/workflo-cli-go"
+        Push-Location $moduleRoot
+        try {
+            & $goExe mod download *> $null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Pass "Go module access" "Dependencies downloaded through the configured module proxy."
+                & $goExe mod verify *> $null
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Pass "Go module integrity" "All downloaded module content passed go mod verify."
+                } else {
+                    Write-Fail "Go module integrity" "go mod verify reported a checksum or cache problem."
+                }
+            } else {
+                Write-Fail "Go module access" "Could not download module dependencies. Check proxy/DNS/network access."
+            }
+        } finally {
+            Pop-Location
+        }
+    }
+} else {
+    Write-Warn "Go module access" "Not tested. Add -CheckGoDependencies to verify proxy access and module checksums."
+}
+
+if ($CheckDocker) {
+    $dockerExe = Get-ApplicationPath "docker"
+    if (-not $dockerExe) {
+        Write-Fail "Docker" "docker.exe is not on PATH."
+    } else {
+        $dockerVersion = (& $dockerExe version --format '{{.Server.Version}}' 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and $dockerVersion) {
+            Write-Pass "Docker Engine" ("Server version {0}" -f $dockerVersion)
+            & $dockerExe compose version *> $null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Pass "Docker Compose" "docker compose is available."
+            } else {
+                Write-Fail "Docker Compose" "Docker CLI is available but the Compose plugin is missing."
+            }
+        } else {
+            Write-Fail "Docker Engine" "Docker CLI is installed, but the engine is unreachable. Start Docker Desktop or the configured daemon."
+        }
+    }
+} else {
+    Write-Warn "Docker" "Not tested. Add -CheckDocker when using Docker to provision local test services."
+}
+
+if ($CheckPostgres) {
+    if (-not $env:WORKFLO_TEST_POSTGRES_URL) {
+        Write-Fail "PostgreSQL" "WORKFLO_TEST_POSTGRES_URL is not set. Supply an isolated test database URL; do not use production."
+    } else {
+        $postgresPython = Get-ApplicationPath "python"
+        $postgresPythonArgs = @()
+        if (-not $postgresPython) {
+            $postgresPython = Get-ApplicationPath "py"
+            if ($postgresPython) { $postgresPythonArgs = @("-3.11") }
+        }
+        if (-not $postgresPython) {
+            Write-Fail "PostgreSQL" "Python is required for the SQLAlchemy connection probe."
+        } else {
+            $postgresProbe = @'
+import asyncio
+import os
+from sqlalchemy.ext.asyncio import create_async_engine
+
+async def main():
+    url = os.environ.get("WORKFLO_TEST_POSTGRES_URL", "")
+    if not url:
+        raise RuntimeError("WORKFLO_TEST_POSTGRES_URL is unset")
+    engine = create_async_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={"timeout": 5},
+    )
+    try:
+        async with engine.connect() as connection:
+            row = (await connection.exec_driver_sql("""
+                SELECT r.rolsuper, r.rolbypassrls,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relname IN (
+                                 'projects', 'organization_memberships',
+                                 'test_runs', 'run_attempts'
+                             )
+                             AND pg_get_userbyid(c.relowner) = current_user
+                       )
+                FROM pg_roles r
+                WHERE r.rolname = current_user
+            """)).one()
+            if row[0] or row[1] or row[2]:
+                raise RuntimeError("Database role is superuser, BYPASSRLS or owns a protected table")
+    finally:
+        await engine.dispose()
+
+asyncio.run(main())
+'@
+            & $postgresPython @postgresPythonArgs -c $postgresProbe *> $null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Pass "PostgreSQL" "Connected through SQLAlchemy using a non-superuser, non-BYPASSRLS, non-owner role."
+            } else {
+                Write-Fail "PostgreSQL" "Connection failed, SQLAlchemy/asyncpg is unavailable, or the database role is privileged. The DSN and server response were not printed."
+            }
+        }
+    }
+} else {
+    Write-Warn "PostgreSQL" "Not tested. Add -CheckPostgres with WORKFLO_TEST_POSTGRES_URL set to an isolated test database."
+}
+
+# 5. GitHub CLI is optional for read-only Git operations; require it only when the workflow needs gh.
 $ghExe = Get-ApplicationPath "gh"
 if ($RequireGitHubCli -and -not $ghExe) {
     Write-Fail "GitHub CLI" "gh.exe is required but not on PATH."

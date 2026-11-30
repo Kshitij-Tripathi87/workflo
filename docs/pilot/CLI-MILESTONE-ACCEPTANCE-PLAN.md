@@ -44,11 +44,14 @@ Run the Windows preflight from the repository root:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
-.\scripts\dev\workflo-preflight.ps1 -RepairCurrentSessionPath -CheckGitHubAccess -RequirePython
+.\scripts\dev\workflo-preflight.ps1 -RepairCurrentSessionPath -CheckGitHubAccess -RequirePython -CheckGoDependencies
+
+# Optional local integration prerequisites, after the test venv and local services are ready:
+.\scripts\dev\workflo-preflight.ps1 -RepairCurrentSessionPath -CheckGitHubAccess -RequirePython -CheckGoDependencies -CheckDocker -CheckPostgres
 ```
 
 The script:
-- checks the Git checkout, active branch, commit and dirty working tree;
+- checks the Git checkout, active branch (including detached CI checkouts), commit and dirty working tree;
 - confirms apps/workflo-cli-go/go.mod and reads its required Go version;
 - finds an existing Go install in PATH or common Windows install locations;
 - checks that go.exe and gofmt.exe come from the same selected Go installation;
@@ -56,7 +59,12 @@ The script:
 - optionally adds the existing GOROOT\bin and Go executable install directory to the current process PATH;
 - checks Python 3.11+ and python -m pip when requested;
 - verifies configured Git remote access without printing the remote URL;
+- optionally downloads and verifies Go modules with -CheckGoDependencies;
+- optionally checks Docker Engine and Compose with -CheckDocker;
+- optionally connects to WORKFLO_TEST_POSTGRES_URL with SQLAlchemy and rejects a superuser, BYPASSRLS or table-owning role with -CheckPostgres;
 - optionally checks gh auth status and an unauthenticated HTTPS control-plane health endpoint.
+
+The PostgreSQL probe requires SQLAlchemy and asyncpg in the active Python environment. It must use a disposable test database, never a production DSN. It verifies connectivity and basic role posture; it does not prove migration correctness, RLS policy enforcement, or tenant isolation.
 
 It does not install tools, alter permanent user/system PATH, change Git credentials, print secrets, create credentials, or mutate repository files.
 
@@ -138,11 +146,10 @@ $env:Path = "$env:GOBIN;$env:Path"
 where.exe workflo
 workflo --help
 workflo --version
-workflo auth --help
 workflo doctor --json
 ```
 
-Once the submission/status implementation is present in the tested commit, add its command-help, JSON-output, exit-code and no-credential-leak cases to the same clean-install check.
+The current remote main branch exposes help/version/doctor and offline run preview. Do not execute auth, submit or status smoke tests against a checkout that does not include the OAuth and run implementation commits. Once those exact commits are present in the tested branch, add login/status/logout, submission/status JSON, exit-code and no-credential-leak cases to the clean-install check.
 
 ### Required CLI test cases
 
