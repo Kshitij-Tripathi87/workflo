@@ -51,15 +51,15 @@ with tempfile.TemporaryDirectory(prefix="workflo-phase1-e2e-") as tmp:
         }
     )
 
+    repo = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(repo / "apps" / "control-plane"))
+
     import asyncio
     import uvicorn
     from app.db.base import Base
     from app.db import database
     import app.db.models  # Register all ORM models with Base.metadata.
     from app.main import create_app
-
-    repo = Path(__file__).resolve().parents[3]
-    sys.path.insert(0, str(repo / "apps" / "control-plane"))
 
     async def initialize_database() -> None:
         async with database.engine.begin() as connection:
