@@ -115,7 +115,7 @@ def test_signup_creates_explicit_owner_membership(client):
     """A new organization creator receives owner membership atomically."""
     from sqlalchemy import select
     from app.db.database import async_session_factory
-    from app.db.models import OrganizationMembership, User
+    from app.db.models import Organization, OrganizationMembership, User
     import asyncio
 
     response = client.post(
@@ -129,6 +129,9 @@ def test_signup_creates_explicit_owner_membership(client):
         async with async_session_factory() as session:
             user = await session.get(User, payload["user_id"])
             assert user is not None
+            organization = await session.get(Organization, payload["org_id"])
+            assert organization is not None
+            assert organization.created_by_user_id == user.id
             memberships = (
                 await session.execute(
                     select(OrganizationMembership).where(
