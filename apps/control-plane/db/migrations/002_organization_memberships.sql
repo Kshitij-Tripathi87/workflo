@@ -9,25 +9,53 @@ BEGIN;
 ALTER TABLE organizations
     ADD COLUMN IF NOT EXISTS created_by_user_id VARCHAR(36);
 
-DO $$
+DO $
+DECLARE
+    constraint_is_deferred BOOLEAN;
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-          FROM pg_constraint
-         WHERE conrelid = 'organizations'::regclass
-           AND conname = 'fk_organizations_created_by_user_id'
-    ) THEN
+    SELECT condeferrable AND condeferred
+      INTO constraint_is_deferred
+      FROM pg_constraint
+     WHERE conrelid = 'organizations'::regclass
+       AND conname = 'fk_organizations_created_by_user_id';
+
+    IF constraint_is_deferred IS DISTINCT FROM TRUE THEN
+        ALTER TABLE organizations
+            DROP CONSTRAINT IF EXISTS fk_organizations_created_by_user_id;
         ALTER TABLE organizations
             ADD CONSTRAINT fk_organizations_created_by_user_id
             FOREIGN KEY (created_by_user_id)
             REFERENCES users(id)
-            ON DELETE SET NULL;
+            DEFERRABLE INITIALLY DEFERRED;
     END IF;
 END
-$$;
+$;
 
 CREATE INDEX IF NOT EXISTS ix_organizations_created_by_user_id
     ON organizations (created_by_user_id);
+
+-- The creator marker is immutable after INSERT. This is important because
+-- the runtime role has broad table privileges under the deployment runbook;
+-- without this trigger it could UPDATE a legacy NULL marker to its own user
+-- ID and then satisfy membership_creator_owner_insert.
+CREATE OR REPLACE FUNCTION enforce_organization_creator_immutable()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+    IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+        RAISE EXCEPTION 'organizations.created_by_user_id is immutable after creation'
+            USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+END
+$;
+
+DROP TRIGGER IF EXISTS organizations_creator_immutable ON organizations;
+CREATE TRIGGER organizations_creator_immutable
+    BEFORE UPDATE OF created_by_user_id ON organizations
+    FOR EACH ROW
+    EXECUTE FUNCTION enforce_organization_creator_immutable();
 
 CREATE TABLE IF NOT EXISTS organization_memberships (
     id VARCHAR(36) NOT NULL PRIMARY KEY,
