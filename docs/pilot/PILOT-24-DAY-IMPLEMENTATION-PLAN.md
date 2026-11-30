@@ -225,6 +225,8 @@ Source acquisition happens directly on the customer runner. Repository credentia
 
 A valid signature means the holder of the trusted runner key attested to the signed claims; it is not a mathematical proof that a compromised customer host cannot lie, nor proof that the tested software is defect-free. The receipt and report must disclose this trust boundary.
 
+Offline verification must work with network disabled on a separate clean machine and verify the signer trust anchor, canonical receipt, source/repository/full-SHA binding, policy/runtime/attempt binding, evidence hashes and lifecycle semantics.
+
 
 Offline verification must work with network disabled on a separate clean machine and verify the signer trust anchor, canonical receipt, source/repository/full-SHA binding, policy/runtime/attempt binding, evidence hashes and lifecycle semantics.
 
