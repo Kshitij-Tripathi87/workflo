@@ -19,7 +19,7 @@ This is the primary context document for the resource-constrained Workflo pilot.
 It is a **synthesized master brief**, not a blind concatenation of every Markdown file. A literal concatenation would preserve obsolete model assignments, conflicting historical plans, stale audit results and outdated product descriptions as if they were current instructions. This document instead:
 
 1. Preserves substantive requirements needed to build and accept the pilot.
-2. Identifies accepted architecture decisions and proposed decisions awaiting owner ratification.
+2. Identifies accepted architecture decisions and proposed decisions. The agent may use scoped pilot interpretations without repeated owner ratification.
 3. Separates current repository facts from historical status reports.
 4. Resolves the operating model for a small team and limited budget.
 5. Links to the original documents for deeper detail and traceability.
@@ -72,13 +72,13 @@ If a required external resource is genuinely unavailable (for example, no author
 
 ### 0.2 Source snapshot and Go CLI qualification
 
-The connected GitHub repository's default branch was verified as main at:
+The source audit for this document was performed against main at:
 
     8a21d4b9bd089bbfafc752b4e14d1561e827f473
 
-The user-reported local commit df243977a81b54fcac8b71ee5788729b5565328a could not be resolved through the connected GitHub repository during this consolidation. This document therefore uses the connected main snapshot above.
+The master brief was subsequently merged through PR #73. Its then-current main commit was 808d88a1b0b34315b1b4d89477ff91e1af38d237. Re-audit actual source before implementing any task; these SHAs describe the documentation baseline, not a guarantee that source has remained unchanged. The user-reported local commit df243977a81b54fcac8b71ee5788729b5565328a was not used as the audit base.
 
-The committed main tree contains the Python CLI, FastAPI control plane, Python Firecracker host/runner foundation, guest engine and schema packages. It does **not** contain a committed apps/workflo-cli-go module or Go module file. Earlier reports of a Go CLI refer to untracked working-tree state and cannot be recovered from the committed main tree. This document does not claim that code exists or has passed tests.
+The main tree at the audited base commit contains the Python CLI, FastAPI control plane, Python Firecracker host/runner foundation, guest engine and schema packages. It does **not** contain a committed apps/workflo-cli-go module or Go module file. Earlier reports of a Go CLI refer to untracked working-tree state and cannot be recovered from the committed main tree. This document does not claim that code exists or has passed tests.
 
 **Pilot decision:** stop waiting for an unavailable untracked archive as a prerequisite. Start from the committed repository and implement the minimal native Go CLI required by accepted ADR-0024, using the existing Python CLI as a behavior reference. This is the first committed-repository implementation of the accepted native CLI, not a rewrite of the existing Python product and not permission to create a competing second CLI. If the old untracked source later becomes available, compare it and selectively reuse compatible work.
 
@@ -245,7 +245,7 @@ The repository's product boundary document identifies these maintained surfaces:
 | apps/control-plane/ | FastAPI control plane, auth, run admission, dispatch and PostgreSQL integration | Preserve and extend additively |
 | worker/ | Python Firecracker/jailer host foundation | First host implementation/reference; audit and complete its real KVM path |
 | apps/worker-engine/ | Guest-side execution engine and adapters | Preserve and use for first deterministic profile |
-| packages/workflo-schema/ | Pydantic schema and JSON Schema exports | Initial canonical contract source, pending ADR-0015 ratification |
+| packages/workflo-schema/ | Pydantic schema and JSON Schema exports | Existing canonical contract source used for the pilot; ADR-0015 formal status remains Proposed |
 | packages/workflo-utils/ | Shared Python utilities | Preserve and reuse where appropriate |
 | packages/npm-workflo/ | Existing npm wrapper that creates a Python venv/installs wheels | Do not expand now; migrate to native binaries only after CLI behavior stabilizes |
 | apps/dashboard/ | Workflo Next.js dashboard shell | Audit only; feature expansion follows working execution path |
@@ -345,31 +345,31 @@ Inspect each workflow and execute its real commands. Do not assume a workflow is
 
 **Resource-saving interpretation:** do not migrate the entire Python host to Go at the same time as the first real Firecracker integration. Prove one working path using the existing Python host first. Then migrate host components incrementally without creating a second manager.
 
-## 4.3 Proposed ADRs needing owner ratification
+## 4.3 Proposed ADRs — pilot adoption without repeated approvals
 
-The ADR index records:
+The ADR index retains the following formal statuses. The single implementation agent does not need separate owner approval to use a scoped, backward-compatible pilot interpretation. It records the exact choice in the Pilot Decision Log and leaves the formal ADR status unchanged.
 
-| ADR | Subject | Status | Pilot treatment |
+| ADR | Subject | Formal status | Single-agent pilot handling |
 |---|---|---|---|
-| ADR-0015 | Canonical contracts home | Proposed | Ratify Python schema source and validated TS mirror before cross-language contract work |
-| ADR-0016 | Canonical JSON and evidence chain | Proposed | Ratify exact hashed representation before cross-language digests |
-| ADR-0017 | Run lifecycle and three outcomes | Proposed | Ratify lifecycle authority before new orchestration boundary |
-| ADR-0018 | Receipt V5 and isolated signer | Proposed | Ratify receipt/signing boundary before production trust claims |
-| ADR-0019 | Immutable execution policy bundle | Proposed | Ratify minimal admission policy requirements |
-| ADR-0020 | Event, finding and evidence contracts | Proposed | Ratify the event/evidence fields required by pilot |
-| ADR-0021 | Patch proposal/approval | Proposed | Not needed for first pilot; patch apply remains out of scope |
-| ADR-0022 | Firecracker/KVM boundary | Accepted | Binding |
-| ADR-0023 | Agent runtime/capability contracts | Proposed | Not needed for deterministic Core pilot; required before agentic DAG execution |
-| ADR-0024 | Native Go CLI and incremental Go runner | Accepted | Binding |
+| ADR-0015 | Canonical contracts home | Proposed | Use existing packages/workflo-schema and validate mirrors; log pilot decision |
+| ADR-0016 | Canonical JSON and evidence chain | Proposed | Reuse existing canonical implementation and golden vectors; add compatibility tests; do not invent a second digest scheme |
+| ADR-0017 | Run lifecycle and three outcomes | Proposed | Use existing lifecycle types and trusted transition authority; preserve V1 projection |
+| ADR-0018 | Receipt V5 and isolated signer | Proposed | Reuse V5 structures where valid; fail closed if production signer/teardown evidence is unavailable |
+| ADR-0019 | Immutable execution policy bundle | Proposed | Implement only the minimum immutable policy digest/admission required for the pilot |
+| ADR-0020 | Event, finding and evidence contracts | Proposed | Reuse typed event/evidence models and scope validators; add no chain-of-thought fields |
+| ADR-0021 | Patch proposal/approval | Proposed | Deferred; suggestions only, no patch application in pilot |
+| ADR-0022 | Firecracker/KVM boundary | Accepted | Binding; no strict fallback |
+| ADR-0023 | Agent runtime/capability contracts | Proposed | Deferred until deterministic Core pilot is accepted; agent cannot self-grant capabilities |
+| ADR-0024 | Native Go CLI and incremental Go runner | Accepted | Binding; Go CLI first, runner migration incremental |
 
-Do not ratify all proposed ADRs automatically. Ratify only the decisions required for the pilot. ADR-0021 and ADR-0023 can remain proposed while patching and multi-agent agentic planning remain deferred.
+Do not change the formal status of proposed ADRs merely to get implementation moving. Adopt only the scoped decisions needed for the pilot, record them, and continue. ADR-0021 and ADR-0023 remain deferred while patch application and agentic DAG execution stay out of scope.
 
 ## 4.4 Preserve compatibility
 
 - Keep /v1 API behavior stable for existing callers.
 - Add a versioned M1 API surface; do not change V1 semantics in place.
 - Keep receipt v1–v4 verification available.
-- Do not change canonical schema semantics without versioning, fixtures and approval.
+- Do not change canonical schema semantics without versioning, fixtures and compatibility tests. The single agent may implement a necessary versioned delta and record it in the Pilot Decision Log; no extra owner approval is required for an in-scope change.
 - Generate Go contract bindings or validate them against canonical Python schemas; do not create a second authority.
 - Keep the Python CLI and Python host until new behavior is proven and migration/rollback is accepted.
 
@@ -914,7 +914,7 @@ At any point:
 - one integration target;
 - no parallel production writes.
 
-Use a secondary model/reviewer only when it adds material confidence. Human review remains required for security-sensitive changes.
+Do not use a secondary model by default. The agent performs security-sensitive verification itself using dedicated tests, an independent verifier process, host-side evidence and offline verification. Record any residual limitation rather than waiting for a second AI reviewer.
 
 ## 10.2 Development loop
 
@@ -1108,7 +1108,7 @@ Exit: offline verifier accepts valid receipt and rejects required tamper/incompl
 
 15 users × 3 run submissions (45 total) is a wider admission/queueing target, not a promise of 45 simultaneous VMs. Measure actual queue/capacity.
 
-Exit: owner accepts pilot evidence packet or records exact blockers and residual risk.
+Exit: the agent assembles the evidence packet, records exact blockers/residual risks and marks PILOT_COMPLETE only when all technical acceptance checks pass. No per-stage owner acceptance is required.
 
 ---
 
@@ -1251,14 +1251,14 @@ No AI provider required for deterministic pilot. Later inference requires explic
 
 # 14. Budget and resource controls
 
-The repository sets a USD 7.50 model/API ceiling. It excludes compute, hardware, storage, CI, subscriptions, tax and other infrastructure costs.
+The repository sets a USD 7.50 model/API ceiling. It excludes compute, hardware, storage, CI, subscriptions, tax and other infrastructure costs. The agent is authorized to execute within this cap without requesting per-call approval.
 
 For the lean strategy:
 
-- Use one implementation model at a time.
-- Do not preserve old five-vendor allocations as mandatory spending.
-- Select least costly capable agent with required tools/quality.
-- Use independent model review only for meaningful risk, not routine changes.
+- Use one implementation agent for the complete pilot.
+- Do not preserve old five-vendor allocations or specialist model queues.
+- Select one capable agent based on repository/tool/test performance and keep it responsible for all workstreams.
+- Do not pay for independent model review; rely on automated tests and separate verification mechanisms/processes.
 - Prefer deterministic tests and existing free CI.
 - Working spend ceiling: USD 6.75; USD 0.75 remains owner-controlled reserve.
 - Provider prices/account discounts must be verified in billing console before paid work.
