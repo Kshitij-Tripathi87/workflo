@@ -1,102 +1,185 @@
 package cli
 
 import (
-	"encoding/json"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
-	"io"
-	"regexp"
+	"net/url"
 	"strings"
+
+	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/apiclient"
+	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/apperr"
 )
 
-var (
-	githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/([A-Za-z0-9_.-]{1,100})$`)
-	fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
-)
-
-type dryRunPlan struct {
-	Mode               string `json:"mode"`
-	Repository         string `json:"repository"`
-	Commit             string `json:"commit"`
-	Stage              string `json:"stage"`
-	Admission          string `json:"admission"`
-	SourceVerification string `json:"source_verification"`
-	PolicyVerification string `json:"policy_verification"`
-	Sandbox            string `json:"sandbox"`
-	Limitations        string `json:"limitations"`
+type runSource struct {
+	Provider   string `json:"provider"`
+	Repository string `json:"repository"`
+	Commit     string `json:"commit"`
+}
+type runPart struct {
+	ID      string `json:"id"`
+	Version string `json:"version,omitempty"`
+	Digest  string `json:"digest,omitempty"`
+}
+type runCreateRequest struct {
+	OrganizationID string    `json:"organization_id"`
+	ProjectID      string    `json:"project_id"`
+	Source         runSource `json:"source"`
+	Profile        runPart   `json:"profile"`
+	Policy         runPart   `json:"policy"`
+	RunnerPool     string    `json:"runner_pool,omitempty"`
+}
+type runResponse struct {
+	RunID          string    `json:"run_id"`
+	AttemptID      string    `json:"attempt_id,omitempty"`
+	ProjectID      string    `json:"project_id,omitempty"`
+	Status         string    `json:"status"`
+	LifecycleState string    `json:"lifecycle_state,omitempty"`
+	Source         runSource `json:"source,omitempty"`
+	Replayed       bool      `json:"replayed,omitempty"`
+	Attempt        any       `json:"attempt,omitempty"`
+	Summary        any       `json:"summary,omitempty"`
 }
 
-// runPreview accepts only an offline, local syntax preview. It does not
-// resolve references, access the repository, authorize a project or create a VM.
-func runPreview(args []string, out, errOut io.Writer) int {
-	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		_, err := fmt.Fprint(out, "Usage: workflo run --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run [--json]\n\nOffline syntax preview only; no sandbox is created and no request is submitted.\n")
-		if err != nil {
-			fmt.Fprintln(errOut, "error: could not write run help")
-			return 6
-		}
-		return 0
+func randomKey() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("generate idempotency key: %w", err)
 	}
-	seen := make(map[string]bool)
-	values := make(map[string]string)
-	valid := true
-	for i := 0; i < len(args); i++ {
-		flag := args[i]
-		if seen[flag] {
-			valid = false
-			break
-		}
-		seen[flag] = true
-		switch flag {
-		case "--repo", "--ref":
-			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
-				valid = false
-				break
-			}
-			i++
-			values[flag] = args[i]
-		case "--test", "--dry-run", "--json":
-		default:
-			valid = false
-		}
-		if !valid {
-			break
-		}
+	return "workflo-" + hex.EncodeToString(b[:]), nil
+}
+
+func validFullCommitSHA(value string) bool {
+	if len(value) != 40 || strings.ToLower(value) != value {
+		return false
 	}
-	repo := values["--repo"]
-	match := githubRepo.FindStringSubmatch(repo)
-	if len(match) != 3 {
-		valid = false
-	} else {
-		owner, name := match[1], strings.TrimSuffix(match[2], ".git")
-		if name == "" || name == "." || name == ".." || strings.HasSuffix(name, ".git") || strings.Contains(owner, "--") {
-			valid = false
-		} else {
-			repo = "https://github.com/" + owner + "/" + name
-		}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func (a *App) runRun(ctx context.Context, args []string) error {
+	fs := newFlagSet("run")
+	apiURL := fs.String("api-url", "", "control-plane base URL")
+	org := fs.String("organization", "", "organization ID")
+	project := fs.String("project", "", "project ID")
+	repo := fs.String("repo", "", "GitHub repository (owner/name)")
+	ref := fs.String("ref", "", "full lowercase commit SHA")
+	profile := fs.String("profile", "python-pytest@1", "run profile")
+	policy := fs.String("policy", "m1-default", "policy ID")
+	policyDigest := fs.String("policy-digest", "sha256:local", "policy digest")
+	runner := fs.String("runner-pool", "default-linux-x86_64", "runner pool")
+	key := fs.String("idempotency-key", "", "idempotency key; generated when omitted")
+	jsonOut := fs.Bool("json", false, "machine-readable output")
+	if help, err := parseFlags(fs, args); err != nil {
+		return err
+	} else if help {
+		fmt.Fprint(a.env.Stdout, commandHelp["run"])
+		return nil
 	}
-	sha := values["--ref"]
-	if !fullCommit.MatchString(sha) || sha == strings.Repeat("0", 40) || !seen["--test"] || !seen["--dry-run"] {
-		valid = false
+	if *org == "" || *project == "" || *repo == "" || *ref == "" {
+		return apperr.Usagef("--organization, --project, --repo and --ref are required")
 	}
-	if !valid {
-		fmt.Fprintln(errOut, "error: dry-run requires --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run; submission is not implemented")
-		return ConfigurationError
+	if !validFullCommitSHA(*ref) {
+		return apperr.Usagef("--ref must be a 40-character lowercase commit SHA")
 	}
-	plan := dryRunPlan{
-		Mode: "dry-run", Repository: repo, Commit: sha, Stage: "test",
-		Admission: "NOT_SUBMITTED", SourceVerification: "NOT_VERIFIED",
-		PolicyVerification: "NOT_VERIFIED", Sandbox: "NOT_CREATED",
-		Limitations: "Syntax preview only; repository access, commit existence, policy, profile and runner eligibility are not verified.",
+	prof := strings.SplitN(*profile, "@", 2)
+	if len(prof) != 2 || prof[0] != "python-pytest" || prof[1] == "" {
+		return apperr.Usagef("--profile must be python-pytest@VERSION")
 	}
-	var err error
-	if seen["--json"] {
-		err = json.NewEncoder(out).Encode(plan)
-	} else {
-		_, err = fmt.Fprintf(out, "Dry run — syntax preview only\nRepository: %s\nCommit: %s\nStage: %s\nAdmission: %s\nSource: %s\nPolicy: %s\nSandbox: %s\n%s\n", plan.Repository, plan.Commit, plan.Stage, plan.Admission, plan.SourceVerification, plan.PolicyVerification, plan.Sandbox, plan.Limitations)
-	}
+	store, err := a.openStore()
 	if err != nil {
-		fmt.Fprintln(errOut, "error: could not write dry-run preview")
-		return 6
+		return err
 	}
-	return 0
+	base, err := a.apiBaseURL(ctx, store, *apiURL)
+	if err != nil {
+		return err
+	}
+	oauthClient, err := a.oauthClient(base)
+	if err != nil {
+		return err
+	}
+	source := newTokenSource(store, oauthClient, a.env.now)
+	client, err := apiclient.New(apiclient.Options{BaseURL: base, TokenFunc: source.Token, HTTPClient: a.env.HTTPClient})
+	if err != nil {
+		return err
+	}
+	if *key == "" {
+		generated, err := randomKey()
+		if err != nil {
+			return err
+		}
+		*key = generated
+	}
+	var out runResponse
+	req := runCreateRequest{OrganizationID: *org, ProjectID: *project, Source: runSource{Provider: "github", Repository: *repo, Commit: *ref}, Profile: runPart{ID: prof[0], Version: prof[1]}, Policy: runPart{ID: *policy, Digest: *policyDigest}, RunnerPool: *runner}
+	if err := client.PostJSON(ctx, "/v2/runs", req, &out, *key); err != nil {
+		return err
+	}
+	if *jsonOut {
+		return a.printer(true).Emit(out)
+	}
+	a.printer(false).Printf("Run admitted: %s\nStatus: %s\n", out.RunID, out.Status)
+	if out.AttemptID != "" {
+		a.printer(false).Printf("Attempt: %s\n", out.AttemptID)
+	}
+	if out.Replayed {
+		a.printer(false).Println("Idempotent replay: existing run returned.")
+	}
+	return nil
+}
+
+func (a *App) runStatus(ctx context.Context, args []string) error {
+	fs := newFlagSet("run status")
+	apiURL := fs.String("api-url", "", "control-plane base URL")
+	org := fs.String("organization", "", "organization ID")
+	project := fs.String("project", "", "project ID")
+	jsonOut := fs.Bool("json", false, "machine-readable output")
+	if len(args) == 0 {
+		return apperr.Usagef("run status requires a run ID")
+	}
+	runID := args[0]
+	args = args[1:]
+	if help, err := parseFlags(fs, args); err != nil {
+		return err
+	} else if help {
+		fmt.Fprint(a.env.Stdout, commandHelp["status"])
+		return nil
+	}
+	if *org == "" || *project == "" {
+		return apperr.Usagef("--organization and --project are required")
+	}
+	store, err := a.openStore()
+	if err != nil {
+		return err
+	}
+	base, err := a.apiBaseURL(ctx, store, *apiURL)
+	if err != nil {
+		return err
+	}
+	oc, err := a.oauthClient(base)
+	if err != nil {
+		return err
+	}
+	ts := newTokenSource(store, oc, a.env.now)
+	client, err := apiclient.New(apiclient.Options{BaseURL: base, TokenFunc: ts.Token, HTTPClient: a.env.HTTPClient})
+	if err != nil {
+		return err
+	}
+	var out runResponse
+	query := url.Values{}
+	query.Set("organization_id", *org)
+	query.Set("project_id", *project)
+	path := fmt.Sprintf("/v2/runs/%s?%s", url.PathEscape(runID), query.Encode())
+	if err := client.GetJSON(ctx, path, &out); err != nil {
+		return err
+	}
+	if *jsonOut {
+		return a.printer(true).Emit(out)
+	}
+	a.printer(false).Printf("Run %s\nStatus: %s\n", out.RunID, out.Status)
+	if out.LifecycleState != "" {
+		a.printer(false).Printf("Lifecycle: %s\n", out.LifecycleState)
+	}
+	return nil
 }
