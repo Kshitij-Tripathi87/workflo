@@ -165,6 +165,7 @@ BEGIN
         NULL;
     END;
 
+    PERFORM set_config('app.current_user_id', 'user-legacy', true);
     BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
@@ -175,6 +176,7 @@ BEGIN
         NULL;
     END;
 
+    PERFORM set_config('app.current_user_id', 'user-new', true);
     BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
