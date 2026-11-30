@@ -35,17 +35,30 @@ function Write-Fail {
 }
 
 function Add-ProcessPath {
-    param([string]$Directory)
+    param(
+        [string]$Directory,
+        [switch]$AtEnd
+    )
     if (-not $Directory -or -not (Test-Path -LiteralPath $Directory -PathType Container)) {
         return $false
     }
 
     $resolved = [System.IO.Path]::GetFullPath($Directory).TrimEnd('\')
-    $present = @($env:Path -split ';' | Where-Object {
-        $_ -and ([System.IO.Path]::GetFullPath($_).TrimEnd('\') -ieq $resolved)
+    $remaining = @($env:Path -split ';' | Where-Object {
+        if (-not $_) { return $false }
+        try {
+            return ([System.IO.Path]::GetFullPath($_).TrimEnd('\') -ine $resolved)
+        } catch {
+            return $true
+        }
     })
-    if ($present.Count -eq 0) {
-        $env:Path = $resolved + ";" + $env:Path
+    # Reorder the selected directory even when already present, otherwise an
+    # older executable can continue to win resolution. GOBIN may be appended
+    # so it does not shadow the selected Go toolchain.
+    if ($AtEnd) {
+        $env:Path = (@($remaining) + @($resolved)) -join ';'
+    } else {
+        $env:Path = (@($resolved) + $remaining) -join ';'
     }
     return $true
 }
@@ -142,29 +155,64 @@ if ($repoRoot) {
     }
 }
 
-# 2. Go and gofmt. Search standard Windows install locations only if PATH lookup fails.
-$goExe = Get-ApplicationPath "go"
-$goCandidates = @()
-if ($env:GOROOT) {
-    $goCandidates += (Join-Path $env:GOROOT "bin")
+# 2. Go and gofmt. Prefer the exact version pinned by go.mod, even if
+# another Go installation currently appears first on PATH.
+$pathGoCommands = @(Get-Command "go" -All -CommandType Application -ErrorAction SilentlyContinue)
+$pathGoExecutables = @($pathGoCommands | ForEach-Object {
+    if ($_.Source) { $_.Source } else { $_.Path }
+} | Where-Object { $_ } | Select-Object -Unique)
+if ($pathGoExecutables.Count -gt 0) {
+    Write-Pass "Go PATH entries" ($pathGoExecutables -join "; ")
+} else {
+    Write-Warn "Go PATH entries" "go.exe is not currently discoverable through PATH."
 }
-$goCandidates += @(
+
+$goBinCandidates = @()
+if ($env:GOROOT) {
+    $goBinCandidates += (Join-Path $env:GOROOT "bin")
+}
+$goBinCandidates += @(
     "C:\Program Files\Go\bin",
     "C:\Go\bin",
     (Join-Path $env:LOCALAPPDATA "Programs\Go\bin"),
     (Join-Path $env:USERPROFILE "scoop\apps\go\current\bin")
 )
-if (-not $goExe) {
-    foreach ($candidate in $goCandidates) {
-        $candidateGo = Join-Path $candidate "go.exe"
-        if (Test-Path -LiteralPath $candidateGo -PathType Leaf) {
-            if ($RepairCurrentSessionPath -and (Add-ProcessPath $candidate)) {
-                Write-Pass "PATH repair" ("Added existing Go directory to this PowerShell process: {0}" -f $candidate)
-            }
-            $goExe = $candidateGo
+
+$goExeCandidates = @($pathGoExecutables)
+foreach ($candidateBin in $goBinCandidates) {
+    $goExeCandidates += (Join-Path $candidateBin "go.exe")
+}
+$goExeCandidates = @($goExeCandidates | Select-Object -Unique | Where-Object {
+    Test-Path -LiteralPath $_ -PathType Leaf
+})
+
+$goExe = $null
+$firstGoExe = $null
+$goVersionFindings = New-Object System.Collections.Generic.List[string]
+foreach ($candidateGoExe in $goExeCandidates) {
+    if (-not $firstGoExe) { $firstGoExe = $candidateGoExe }
+    $candidateVersionOutput = (& $candidateGoExe version 2>&1 | Out-String).Trim()
+    if ($candidateVersionOutput -match 'go([0-9]+\.[0-9]+\.[0-9]+)') {
+        $candidateVersion = $Matches[1]
+        $goVersionFindings.Add(("{0} => {1}" -f $candidateGoExe, $candidateVersion))
+        if ($candidateVersion -eq $script:RequiredGoVersion) {
+            $goExe = $candidateGoExe
             break
         }
     }
+}
+
+if ($goExe) {
+    $selectedGoDirectory = Split-Path -Parent $goExe
+    if ($RepairCurrentSessionPath) {
+        if (Add-ProcessPath $selectedGoDirectory) {
+            Write-Pass "PATH repair" ("Prioritized the pinned Go {0} installation for this PowerShell process: {1}" -f $script:RequiredGoVersion, $selectedGoDirectory)
+        }
+    } elseif ($pathGoExecutables.Count -eq 0 -or $pathGoExecutables[0] -ine $goExe) {
+        Write-Warn "Go PATH" ("Pinned Go {0} exists at {1}, but PATH has not been repaired. Re-run with -RepairCurrentSessionPath." -f $script:RequiredGoVersion, $goExe)
+    }
+} else {
+    $goExe = $firstGoExe
 }
 
 if (-not $goExe) {
@@ -176,7 +224,7 @@ if (-not $goExe) {
         if ($actualGoVersion -eq $script:RequiredGoVersion) {
             Write-Pass "Go version" $goVersionOutput
         } else {
-            Write-Fail "Go version" ("Found Go {0}; this module is pinned to Go {1}. Select the existing matching installation or use the repository's pinned CI toolchain." -f $actualGoVersion, $script:RequiredGoVersion)
+            Write-Fail "Go version" ("Found Go {0}; this module is pinned to Go {1}. Existing candidates checked: {2}. Select the matching installation or use the repository's pinned CI toolchain." -f $actualGoVersion, $script:RequiredGoVersion, ($goVersionFindings -join "; "))
         }
 
         $goRoot = (& $goExe env GOROOT 2>$null | Out-String).Trim()
@@ -184,10 +232,17 @@ if (-not $goExe) {
         $goBin = (& $goExe env GOBIN 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $goRoot) {
             $goBinDir = Join-Path $goRoot "bin"
-            if ($RepairCurrentSessionPath -and (Add-ProcessPath $goBinDir)) {
-                Write-Pass "PATH repair" ("Added GOROOT\bin to this PowerShell process: {0}" -f $goBinDir)
+            if ($RepairCurrentSessionPath) {
+                Add-ProcessPath $goBinDir | Out-Null
             }
             $expectedGofmt = Join-Path $goBinDir "gofmt.exe"
+            $gofmtCommands = @(Get-Command "gofmt" -All -CommandType Application -ErrorAction SilentlyContinue)
+            $gofmtPaths = @($gofmtCommands | ForEach-Object {
+                if ($_.Source) { $_.Source } else { $_.Path }
+            } | Where-Object { $_ } | Select-Object -Unique)
+            if ($gofmtPaths.Count -gt 0) {
+                Write-Pass "gofmt PATH entries" ($gofmtPaths -join "; ")
+            }
             $gofmtExe = Get-ApplicationPath "gofmt"
             if (-not $gofmtExe -and (Test-Path -LiteralPath $expectedGofmt -PathType Leaf)) {
                 $gofmtExe = $expectedGofmt
@@ -208,8 +263,8 @@ if (-not $goExe) {
                 $goBin = Join-Path $goPath "bin"
             }
             if ($goBin) {
-                if ($RepairCurrentSessionPath -and (Add-ProcessPath $goBin)) {
-                    Write-Pass "PATH repair" ("Added Go executable install directory to this PowerShell process: {0}" -f $goBin)
+                if ($RepairCurrentSessionPath) {
+                    Add-ProcessPath $goBin -AtEnd | Out-Null
                 }
                 Write-Pass "Go install directory" $goBin
             }
@@ -227,7 +282,6 @@ if (-not $goExe) {
         Write-Fail "Go version" "The located go.exe did not return a valid version."
     }
 }
-
 # 3. Python is needed for the FastAPI control-plane and migration test suite, not for the Go CLI binary.
 if ($RequirePython) {
     $pythonExe = Get-ApplicationPath "python"
