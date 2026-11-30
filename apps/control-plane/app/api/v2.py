@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.security import verify_bearer_token
 from app.db.database import get_db, set_user_context
-from app.db.models import TestRun
+from app.db.models import TestRun, User
 from app.services.authorization import authorize_project
 
 router = APIRouter(prefix="/v2", tags=["pilot-runs"])
@@ -91,6 +91,7 @@ async def create_run(
         )
 
     token, user = await verify_bearer_token(authorization, db)
+    user_id = str(user.id)
     if "workflo:runs:create" not in (token.scopes or []):
         raise HTTPException(status_code=403, detail="Missing required scope")
 
@@ -141,7 +142,10 @@ async def create_run(
         # local PostgreSQL GUCs, so restore identity and re-authorize the tenant
         # before reading the winning row.
         await db.rollback()
-        await set_user_context(db, user.id)
+        await set_user_context(db, user_id)
+        user = await db.get(User, user_id)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Authenticated user no longer exists")
         context = await authorize_project(
             db, user, body.organization_id, body.project_id, "run:create"
         )
