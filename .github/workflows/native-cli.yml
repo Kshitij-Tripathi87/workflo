@@ -54,6 +54,9 @@ jobs:
         run: |
           go build -o "${RUNNER_TEMP}/workflo-integration" ./cmd/workflo
           python tests/integration_health.py "${RUNNER_TEMP}/workflo-integration"
+      - name: Test native device login and /v2 run lifecycle end to end
+        run: |
+          python tests/integration_phase1_e2e.py "${RUNNER_TEMP}/workflo-integration"
       - name: Compile supported client targets
         shell: bash
         run: |
