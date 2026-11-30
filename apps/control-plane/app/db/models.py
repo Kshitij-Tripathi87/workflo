@@ -28,6 +28,9 @@ class Organization(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Set only when this application creates a new organization. Legacy
+    # organizations remain NULL and require a reviewed owner mapping.
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     plan_tier: Mapped[str] = mapped_column(String(50), default="free")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
