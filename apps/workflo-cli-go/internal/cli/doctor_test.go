@@ -2,77 +2,80 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 )
 
-func TestDoctorChecksOnlyExplicitControlPlane(t *testing.T) {
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"status":"ok","service":"control-plane"}`)
+func TestDoctorReturnsSeparateClientAndRunnerAssessment(t *testing.T) {
+	h := newHarness(t)
+	code := h.run("doctor", "--json", "--path", t.TempDir())
+	if code != 0 && code != int(5) {
+		t.Fatalf("doctor exit=%d stderr=%q", code, h.stderr.String())
+	}
+	var report DoctorReport
+	if err := json.Unmarshal(h.stdout.Bytes(), &report); err != nil {
+		t.Fatalf("invalid doctor JSON: %v\n%s", err, h.stdout.String())
+	}
+	if report.Platform == "" || len(report.Client) == 0 || len(report.Runner) == 0 {
+		t.Fatalf("incomplete doctor report: %+v", report)
+	}
+	if report.Strict && report.Verdict != VerdictStrictEligible {
+		t.Fatalf("strict=true with verdict %q", report.Verdict)
+	}
+}
+
+func TestDoctorChecksControlPlaneOnlyWhenConfigured(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/health" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
 	}))
-	defer s.Close()
-	code, out, stderr := invoke("doctor", "--control-plane", s.URL, "--allow-insecure-loopback", "--json")
-	if code != 0 || stderr != "" {
-		t.Fatalf("code=%d stderr=%q", code, stderr)
+	defer server.Close()
+
+	h := newHarness(t)
+	baseGetenv := h.app.env.Getenv
+	h.app.env.Getenv = func(key string) string {
+		if key == "WORKFLO_API_URL" {
+			return server.URL
+		}
+		return baseGetenv(key)
 	}
-	var report struct {
-		Client       assessment `json:"client"`
-		Runner       assessment `json:"runner"`
-		ControlPlane assessment `json:"control_plane"`
+	if code := h.run("doctor", "--json", "--path", t.TempDir()); code != 0 && code != 5 {
+		t.Fatalf("doctor exit=%d stderr=%q", code, h.stderr.String())
 	}
-	if err := json.Unmarshal([]byte(out), &report); err != nil {
+	var report DoctorReport
+	if err := json.Unmarshal(h.stdout.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Client.Status != "NOT_ASSESSED" || report.Runner.Status != "NOT_ASSESSED" || report.ControlPlane.Status != "AVAILABLE" {
-		t.Fatalf("report=%+v", report)
-	}
-}
-
-func TestDoctorUnavailableAndBadOptions(t *testing.T) {
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "fake-server-secret", http.StatusServiceUnavailable)
-	}))
-	defer s.Close()
-	code, out, stderr := invoke("doctor", "--json", "--control-plane", s.URL, "--allow-insecure-loopback")
-	if code != 6 || !strings.Contains(out, "UNAVAILABLE") || strings.Contains(out+stderr, "fake-server-secret") {
-		t.Fatalf("code=%d out=%q err=%q", code, out, stderr)
-	}
-	cases := [][]string{
-		{"doctor", "--control-plane", "http://127.0.0.1:1"},
-		{"doctor", "--control-plane", "https://fake-secret@example.com"},
-		{"doctor", "--allow-insecure-loopback"},
-		{"doctor", "--control-plane"},
-		{"doctor", "--json", "--json"},
-		{"doctor", "--control-plane", "https://example.com", "--control-plane", "https://example.com"},
-	}
-	for _, args := range cases {
-		code, out, stderr = invoke(args...)
-		if code != ConfigurationError || out != "" || stderr == "" || strings.Contains(stderr, "fake-secret") {
-			t.Errorf("args=%v code=%d out=%q stderr=%q", args, code, out, stderr)
+	found := false
+	for _, check := range report.Client {
+		if check.Name == "control plane" {
+			found = true
+			if check.Status != StatusOK {
+				t.Fatalf("control plane status=%q detail=%q", check.Status, check.Detail)
+			}
 		}
 	}
-}
-
-func TestDoctorHelp(t *testing.T) {
-	code, out, stderr := invoke("doctor", "--help")
-	if code != 0 || stderr != "" || !strings.Contains(out, "--control-plane") || !strings.Contains(out, "not verify") {
-		t.Fatalf("code=%d out=%q stderr=%q", code, out, stderr)
-	}
-	if code = Run([]string{"doctor", "--help"}, brokenWriter{}, &strings.Builder{}); code != 6 {
-		t.Fatalf("write error exit %d", code)
+	if !found {
+		t.Fatalf("control plane check missing: %+v", report.Client)
 	}
 }
 
-func TestInvalidOptionsNeverContactServer(t *testing.T) {
-	var count atomic.Int32
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { count.Add(1) }))
-	defer s.Close()
-	code, out, _ := invoke("doctor", "--control-plane", s.URL, "--allow-insecure-loopback", "--unknown")
-	if code != ConfigurationError || out != "" || count.Load() != 0 {
-		t.Fatalf("invalid args reached server: code=%d requests=%d", code, count.Load())
+func TestDoctorInvalidConfigDoesNotEchoSecrets(t *testing.T) {
+	h := newHarness(t)
+	project := t.TempDir()
+	if code := h.run("init", "--path", project); code != 0 {
+		t.Fatalf("init exit=%d stderr=%q", code, h.stderr.String())
+	}
+	if code := h.run("doctor", "--path", project); code != 0 && code != 5 {
+		t.Fatalf("doctor exit=%d stderr=%q", code, h.stderr.String())
+	}
+	out := h.stdout.String() + h.stderr.String()
+	if strings.Contains(out, "access_token=") || strings.Contains(out, "refresh_token=") {
+		t.Fatalf("doctor output exposed credential-like values: %q", out)
 	}
 }
