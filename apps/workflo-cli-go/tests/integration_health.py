@@ -1,8 +1,9 @@
-"""Exercise the native health probe against the real FastAPI app over TCP.
+"""Exercise the native doctor health probe against the real FastAPI app.
 
 Run with a previously built CLI binary as the first argument. This starts a
 short-lived, loopback-only development server without application lifespan or
-persistent storage. It does not test authentication, execution, or isolation.
+persistent storage. It verifies only control-plane reachability and keeps
+client readiness separate from runner/microVM readiness.
 """
 
 import json
@@ -46,32 +47,42 @@ with tempfile.TemporaryDirectory(prefix="workflo-health-integration-") as tmp:
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]})
     thread.start()
 
+    credentials_home = str(Path(tmp) / "credentials")
+
     def check(_):
         result = subprocess.run(
             [
                 binary,
                 "doctor",
-                "--control-plane",
-                origin,
-                "--allow-insecure-loopback",
                 "--json",
+                "--path",
+                tmp,
             ],
             capture_output=True,
             text=True,
             timeout=10,
-            env={},
+            env={
+                "WORKFLO_API_URL": origin,
+                "WORKFLO_HOME": credentials_home,
+                "HOME": tmp,
+            },
             check=True,
         )
         report = json.loads(result.stdout)
-        assert report["control_plane"]["status"] == "AVAILABLE", report
-        assert report["client"]["status"] == "NOT_ASSESSED", report
-        assert report["runner"]["status"] == "NOT_ASSESSED", report
+        control_plane = next(
+            check for check in report["client"] if check["name"] == "control plane"
+        )
+        assert control_plane["status"] == "OK", report
+        assert report["verdict"] == "CLIENT_READY", report
+        assert report["strict_capable"] is False, report
+        assert report["runner"], report
 
     try:
         with ThreadPoolExecutor(max_workers=15) as executor:
             list(executor.map(check, range(45)))
         print(
-            "PASS: 45 native health probes against real FastAPI; readiness not assessed"
+            "PASS: 45 native doctor probes against real FastAPI; client reachability "
+            "verified separately from strict runner readiness"
         )
     finally:
         server.should_exit = True
