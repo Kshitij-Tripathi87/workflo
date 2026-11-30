@@ -206,11 +206,11 @@ The report must include:
 
 Use an explicit, reviewed mapping file/table for owner assignments. Apply these deterministic rules:
 1. An organization may receive an owner membership only when a human-reviewed mapping names that exact organization_id and user_id, and the user is proven to belong to that organization.
-2. Do not infer the owner from User.org_id alone, row order, creation timestamps, email address, the first linked user or a one-user-only heuristic.
-3. Preserve each legacy user/org association as migration evidence. Until a role is approved, do not activate a privileged membership. Prefer an inactive/suspended state with a least-privilege placeholder role, or leave the membership uncreated and record the pending mapping; match the existing schema constraints and grant no access.
+2. Do not infer an owner or any active role from User.org_id alone, row order, creation timestamps, email address, the first linked user or a one-user-only heuristic.
+3. Do not create an active OrganizationMembership row from a legacy association alone. Preserve unreviewed links in the legacy columns and the read-only audit report. Create active membership rows only from an explicit, human-reviewed organization_id/user_id/role mapping. This is the cut-over rule: unreviewed legacy users cannot use the new V2 organization APIs until their memberships are approved and created.
 4. If an organization has no reviewed owner mapping, leave it explicitly without an active owner and block owner-only/destructive organization operations until reviewed.
 5. Duplicate organization/user rows, broken foreign keys and conflicting owner mappings must fail with a clear diagnostic, not be silently skipped or resolved by ordering.
-6. Keep a machine-readable report of applied owner mappings and source evidence in the migration evidence packet. Do not store secrets or unnecessary personal data.
+6. Keep a machine-readable report of applied membership mappings, approver/source evidence and pending legacy associations in the migration evidence packet. Do not store secrets or unnecessary personal data.
 
 - No arbitrary owner role backfill.
 - No destructive drop of legacy columns in the same migration.

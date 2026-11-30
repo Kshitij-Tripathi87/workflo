@@ -259,11 +259,12 @@ The locally reported migration maps every non-null User.org_id relationship to a
 
 Required remediation:
 1. Run apps/control-plane/db/audits/organization_membership_backfill_preflight.sql on a restored previous-schema database. It inventories the baseline organization/user/project relationships without writing or assigning owners. Extend it only after reviewing the exact previous production schema, including any explicit legacy creator/owner field.
-2. Obtain a reviewed organization_id -> owner_user_id mapping with source evidence for each assignment.
-3. Ensure unreviewed rows do not receive an active privileged membership; organizations without an approved owner remain explicitly unowned and owner-only/destructive actions stay blocked.
-4. Add ambiguous, duplicate, orphaned and conflicting-owner fixtures; they must fail closed or remain non-authorized.
-5. Prove upgrade from the previous production schema under the documented migration runner and test deterministic re-application.
-6. Run RLS/foreign-key tests using a PostgreSQL runtime role that is not table owner, superuser or BYPASSRLS.
+2. Obtain a reviewed organization_id/user_id/role mapping with source evidence and approver for every membership to be activated; designate the owner explicitly for each organization.
+3. Do not create active membership rows from User.org_id alone. Unreviewed legacy links remain in the legacy columns and audit report; those users cannot use new V2 organization APIs until an approved mapping creates their membership.
+4. Organizations without an approved owner remain explicitly unowned and owner-only/destructive actions stay blocked.
+5. Add ambiguous, duplicate, orphaned and conflicting-owner fixtures; they must fail closed or remain non-authorized.
+6. Prove upgrade from the previous production schema under the documented migration runner and test deterministic re-application.
+7. Run RLS/foreign-key tests using a PostgreSQL runtime role that is not table owner, superuser or BYPASSRLS.
 
 The user reports that disposable PostgreSQL and staging credentials are not currently accessible. Those dependent checks remain BLOCKED_EXTERNAL; no production migration acceptance is claimed.
 
