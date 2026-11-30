@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+func invoke(args ...string) (int, string, string) {
+	var stdout, stderr strings.Builder
+	code := Run(args, &stdout, &stderr)
+	return code, stdout.String(), stderr.String()
+}
+
 // The package-level Run function remains as a compatibility wrapper, but
 // production uses New(...).Run(...) to inject process dependencies.
 func TestCompatibilityRunnerUsesCurrentCommandTree(t *testing.T) {
