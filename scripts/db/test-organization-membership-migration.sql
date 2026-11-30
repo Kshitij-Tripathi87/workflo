@@ -206,7 +206,7 @@ BEGIN
 END
 $$;
 
-DO $
+DO $$
 DECLARE visible_count BIGINT; affected BIGINT;
 BEGIN
     SELECT COUNT(*) INTO visible_count FROM organization_memberships;
