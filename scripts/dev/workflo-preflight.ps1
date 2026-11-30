@@ -72,16 +72,15 @@ if (-not $gitExe) {
     Write-Fail "Git" "git.exe is not on PATH. Install Git for Windows or add its cmd directory to PATH."
     $repoRoot = $null
 } else {
-    $gitVersion = (& $gitExe --version 2>$null | Select-Object -First 1)
-    if ($LASTEXITCODE -eq 0) {
+    $gitVersion = (& $gitExe --version 2>$null | Out-String).Trim()
+    if ($gitVersion -match '^git version ') {
         Write-Pass "Git" $gitVersion
     } else {
-        Write-Fail "Git" "git.exe was found but could not execute."
+        Write-Fail "Git" "git.exe was found but did not return a usable version."
     }
 
-    $repoRoot = (& $gitExe rev-parse --show-toplevel 2>$null)
-    if ($LASTEXITCODE -eq 0 -and $repoRoot) {
-        $repoRoot = $repoRoot.Trim()
+    $repoRoot = (& $gitExe rev-parse --show-toplevel 2>$null | Out-String).Trim()
+    if ($repoRoot) {
         Write-Pass "Repository root" $repoRoot
     } else {
         $repoRoot = $null
@@ -106,15 +105,20 @@ if ($repoRoot) {
         Write-Fail "Go module" "apps/workflo-cli-go/go.mod is missing from this checkout."
     }
 
-    $branch = (& $gitExe -C $repoRoot branch --show-current 2>$null)
-    $head = (& $gitExe -C $repoRoot rev-parse --short=12 HEAD 2>$null)
-    $dirty = (& $gitExe -C $repoRoot status --porcelain 2>$null)
-    if ($LASTEXITCODE -eq 0) {
-        $dirtyCount = @($dirty | Where-Object { $_ }).Count
-        Write-Pass "Checkout identity" ("branch={0}; commit={1}; changed paths={2}" -f $branch.Trim(), $head.Trim(), $dirtyCount)
+    $branch = (& $gitExe -C $repoRoot branch --show-current 2>$null | Out-String).Trim()
+    $head = (& $gitExe -C $repoRoot rev-parse --short=12 HEAD 2>$null | Out-String).Trim()
+    $dirty = (& $gitExe -C $repoRoot status --porcelain 2>$null | Out-String)
+    if (-not $branch) {
+        $branch = "DETACHED"
+    }
+    if ($head) {
+        $dirtyCount = @($dirty -split "`r?`n" | Where-Object { $_ }).Count
+        Write-Pass "Checkout identity" ("branch={0}; commit={1}; changed paths={2}" -f $branch, $head, $dirtyCount)
         if ($dirtyCount -gt 0) {
             Write-Warn "Working tree" "There are local changes. Preserve them; this preflight does not clean, reset, stash or overwrite files."
         }
+    } else {
+        Write-Fail "Checkout identity" "Could not resolve the current commit."
     }
 
     $remoteUrl = (& $gitExe -C $repoRoot remote get-url $Remote 2>$null)
