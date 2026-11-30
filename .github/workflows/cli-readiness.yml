@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/workflo-cli-go/**"
       - "apps/control-plane/**"
+      - "scripts/db/**"
       - "scripts/dev/workflo-preflight.ps1"
       - ".github/workflows/cli-readiness.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - "apps/workflo-cli-go/**"
       - "apps/control-plane/**"
+      - "scripts/db/**"
       - "scripts/dev/workflo-preflight.ps1"
       - ".github/workflows/cli-readiness.yml"
 
