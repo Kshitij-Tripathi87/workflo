@@ -23,11 +23,11 @@ from app.db.models import (
     User,
 )
 
-USER_ID = "phase1-user-000000000000000000000000000"
-ORG_A = "phase1-org-a-000000000000000000000000000"
-ORG_B = "phase1-org-b-000000000000000000000000000"
-PROJECT_A = "phase1-project-a-00000000000000000000000"
-PROJECT_B = "phase1-project-b-00000000000000000000000"
+USER_ID = "00000000-0000-4000-8000-000000000001"
+ORG_A = "00000000-0000-4000-8000-000000000002"
+ORG_B = "00000000-0000-4000-8000-000000000003"
+PROJECT_A = "00000000-0000-4000-8000-000000000004"
+PROJECT_B = "00000000-0000-4000-8000-000000000005"
 TOKEN = "Bearer phase1-test-token"
 
 
@@ -89,7 +89,7 @@ def _seed_domain(role="developer", with_membership=True):
             if with_membership:
                 db.add(
                     OrganizationMembership(
-                        id="phase1-membership-000000000000000000",
+                        id="00000000-0000-4000-8000-000000000006",
                         organization_id=ORG_A,
                         user_id=USER_ID,
                         role=role,
