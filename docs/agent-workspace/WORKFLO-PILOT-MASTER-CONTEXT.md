@@ -31,16 +31,44 @@ Original documents remain unchanged except for the small instruction pointer in 
 
 Apply this precedence:
 
-1. **Human product owner:** scope, budget, architecture ratification, credentials, sensitive permissions, residual-risk decisions and final acceptance.
+1. **Human product owner:** sets the product goal and hard limits once. The owner has delegated day-to-day pilot engineering decisions and execution to one autonomous implementation agent; routine step-by-step approvals are not required.
 2. **Accepted ADRs:** currently ADR-0022 and ADR-0024 are the most relevant accepted implementation decisions.
 3. **Product boundaries and security invariants:** define maintained, supporting, legacy and out-of-scope repository paths.
 4. **This Pilot Master Context:** governs the lean pilot staffing and implementation strategy. It supersedes the old five-model assignment for this pilot only.
-5. **Canonical schemas and approved versioned contracts:** define wire compatibility. Proposed ADRs remain proposed until ratified.
+5. **Canonical schemas and versioned contracts:** define wire compatibility. For proposed ADRs, the agent may adopt the narrowest safe pilot interpretation and record it as a Pilot Decision without changing the formal ADR status or waiting for a separate approval.
 6. **Detailed specifications:** CLI, M1 API, runner, receipt, KVM and quality documents provide detail within the boundaries above.
 7. **Current source code and tests:** final truth about what exists and what works. Documentation is not implementation evidence.
 8. **Historical blueprints, old agent workplans and old audit snapshots:** background only unless expressly re-adopted.
 
 This brief supersedes the fixed rule that Claude Sonnet 5.5 must be the sole implementer and the mandatory five-model allocation **for this pilot execution strategy**. It does not supersede accepted isolation requirements, secret handling, compatibility, testing or release gates.
+
+### 0.1.1 Standing authorization — do not request routine approvals
+
+The owner has given a standing instruction to execute the pilot, not merely prepare plans. Treat this as authorization to proceed through all in-scope engineering stages without asking the owner to approve each task, phase, file edit, technical choice, test run, repair, or documentation update.
+
+The single implementation agent is authorized to:
+
+- Read the relevant repository, all required source files and historical agent plans.
+- Consolidate and execute the work previously split across architecture, CLI, API, runner, security, privacy, distribution, dashboard QA and release-verification agents.
+- Make ordinary implementation and integration decisions within this master brief and the accepted ADRs.
+- Resolve proposed-ADR details for the pilot using the safest backward-compatible interpretation; record the decision, rationale and tests in the pilot decision log. Do not pause for a separate owner ratification at every contract stage.
+- Create/edit/delete ordinary task-owned source, test and documentation files when necessary; add focused regression and adversarial tests.
+- Install standard development dependencies, run local commands and tests, run existing CI checks, diagnose failures and make bounded fixes.
+- Continue from one phase to the next automatically when its objective is met. Do not stop after producing another plan or ask “shall I proceed?”.
+- Perform all verification work previously assigned to specialist agents. No second model or mandatory external review agent is required.
+- Create and use a task branch, make commits on that branch, push the branch, and create/update a PR as the normal delivery path. Keep work off main until it is ready for integration.
+
+**No approval gates between normal engineering stages.** The agent must not ask for permission to inspect, implement, run tests, fix a reproducible defect, update the plan, choose a conservative technical option, or proceed to the next in-scope task. Report progress and decisions; do the work.
+
+The agent must still respect hard product and safety boundaries. It must not:
+- Exceed the USD 7.50 model/API ceiling or consume the USD 0.75 reserve.
+- Invent access to a KVM host, private repository, signing key, cloud account or secret. Use only credentials and infrastructure already available to the authorized workflow.
+- Publish a public release, deploy to production, alter production data, rotate/delete production credentials, change GitHub/repository administration, change paid subscriptions, or perform destructive external operations.
+- Weaken Firecracker/KVM, privacy, source-custody, tenant-isolation, receipt or mandatory test requirements to make a gate green.
+- Merge to main without a separate explicit merge instruction. This does not stop implementation or PR work; it only keeps integration reviewable.
+
+If a required external resource is genuinely unavailable (for example, no authorized /dev/kvm host), record the exact blocker, complete all work that can be completed safely, and continue with other non-blocked tasks. Do not turn a missing prerequisite into an approval question or a false pass.
+
 
 ### 0.2 Source snapshot and Go CLI qualification
 
@@ -60,24 +88,21 @@ The committed main tree contains the Python CLI, FastAPI control plane, Python F
 
 ## 1.1 What we are optimizing
 
-The constraint is maximum pilot progress per unit of engineering effort, model usage, infrastructure cost and debugging time—not maximum model count.
+Optimize for the first reproducible end-to-end proof with the least coordination overhead. The owner does not want five specialist agents, multiple implementation workstreams, or a plan that pauses at every stage for approval.
 
-The former operating model used five models: one implementer and four specialized verifiers. That creates repeated repository ingestion, context transfer, review coordination and model-specific task overhead. It is not required to build the first pilot.
+**One agent does the entire pilot.** The chosen agent is the single technical owner across architecture, implementation, CLI, control plane, runner, source acquisition, security, privacy, integration, testing, bug fixing, evidence, dashboard QA when reached, packaging groundwork and release-readiness reporting.
 
-The new pilot strategy is:
+The former specialist responsibilities are consolidated as follows:
 
-- One active implementation agent at a time.
-- Select that agent by demonstrated capability and tool access, not by a fixed model name.
-- The human owner controls scope, credentials, architecture decisions and acceptance.
-- Automated tests and CI provide the default feedback loop.
-- Use one targeted independent reviewer only for meaningful security, privacy, tenancy, cryptographic or isolation risk.
-- No five-model choreography, parallel production implementations or unnecessary repo-wide rereading.
-- Build one complete end-to-end pilot workflow through short runnable increments.
-- Test after every meaningful change; repair failures before expanding scope.
-- Keep the integration branch runnable.
-- Do not build deferred enterprise features while the trust workflow is incomplete.
+| Former responsibility | Now performed by the single pilot agent |
+|---|---|
+| GPT-6 Luna / architecture integration | Inspect architecture, make coherent design choices, resolve conflicts, maintain decision log and integrate the system |
+| DeepSeek / CLI-runner lifecycle and real KVM verification | Implement and test CLI, runner, claim/lease, lifecycle, Firecracker integration and real-host tests |
+| GLM / API contracts, connectors and distribution | Implement API compatibility, golden contracts, source connector, CLI output/errors and packaging tests |
+| MiniMax / security, privacy and adversarial QA | Implement controls, threat-led tests, privacy/secret checks, adversarial fixtures and regression tests |
+| Gemini / dashboard, browser and accessibility QA | When the core path is proven, implement the bounded dashboard workflow and run browser, accessibility and responsive checks |
 
-A model is suitable for implementation only if it can inspect source, edit files, run terminal commands, interpret failures, make bounded changes and report evidence. If the current agent cannot do those things, select another capable agent. Do not spend time defending an ineffective model assignment.
+There are no separate agent queues or required specialist handoffs. The agent does not wait for another model to approve its work. It verifies through deterministic tests, security checks, independent verifier binaries/processes, real KVM evidence and offline receipt verification.
 
 ## 1.2 “Build the full thing in one go” — precise interpretation
 
@@ -96,38 +121,56 @@ Build the **full pilot product path** as one integrated effort:
       -> signed receipt
       -> offline verification
 
-“One go” does not mean a giant untested code dump or a simultaneous rewrite of every subsystem. It means one coherent vertical product path, delivered in small increments with a runnable system at every stage.
+“One go” does not mean a giant untested code dump or a simultaneous rewrite of every subsystem. It means one agent owns the complete outcome and implements it through short, tested increments. The agent must continue automatically from one increment to the next; it must not return a plan and wait for approval.
 
 The pilot is complete when this path works on real KVM and its receipt verifies independently. It is not complete because an isolated CLI, API, dashboard or sandbox component works.
 
-## 1.3 Agent selection and authority
+## 1.3 Agent capability and autonomy
 
-The implementation agent can be any available model or coding agent that passes the capability test:
+Choose one capable coding agent for the full effort. It must be able to inspect the repo, edit all in-scope Workflo paths, use shell tools, run the relevant language toolchains, install normal development dependencies, operate Git branches/PRs and interpret test failures.
 
-- Has access to the correct Workflo checkout and relevant Git history.
-- Can inspect source and existing tests.
-- Can edit files and run shell commands.
-- Can install or use the required Go toolchain.
-- Can run Python, Go and Node checks relevant to the repo.
-- Can follow this master brief and the accepted ADRs.
-- Reports exact commands, results and limitations.
-- Does not fabricate source, tests or evidence.
+The same agent owns:
+- system design and integration;
+- every in-scope production implementation;
+- test authoring and execution;
+- API/schema/contract compatibility;
+- CLI/runner/guest/control-plane work;
+- security/privacy and adversarial verification;
+- dashboard/browser/accessibility work after its dependency gates;
+- bug triage, repair and regression;
+- evidence collection, receipt verification and release-readiness report.
 
-Use one active production writer at a time. A secondary agent/reviewer is optional and should be invoked only when the primary agent needs a second view or the change crosses a sensitive boundary. Human review remains required for production signing, tenant isolation, source custody, network isolation and real KVM acceptance.
+Do not assign a second model by default. Do not ask the owner to choose a model for every phase. Do not stop because the former agent roster has no member assigned to a task. The active agent absorbs that responsibility.
 
-The implementation agent may add focused tests alongside production code. It must not approve its own security, cryptographic, privacy, KVM or release claims.
+The agent is not allowed to invent test results or call mocks real KVM. “Independent verification” means the verifier is a distinct executable/process or evidence path where required—not that a second AI model must be called.
 
-## 1.4 Working discipline
+## 1.4 Autonomous engineering loop
 
-- One active implementation task and one product branch/worktree at a time.
-- Start from an agreed immutable base SHA.
-- Preserve the existing Python CLI and host until the replacement/migration has parity and evidence.
+For every task the agent must:
+
+1. Inspect the relevant implementation and tests.
+2. Write or identify a failing acceptance/regression test.
+3. Implement the smallest complete change.
+4. Run focused tests and affected integration suites.
+5. Run security/negative tests where relevant.
+6. Fix failures and repeat the exact failing tests.
+7. Inspect the diff, API/schema impact and generated artifacts.
+8. Update the work log, decision log and next task.
+9. Continue to the next dependency-ready task without asking the owner.
+
+The agent should ask no routine questions. When choices are ambiguous, choose the smallest backward-compatible implementation that preserves accepted ADRs, fails closed at security boundaries and is easy to reverse. Record the assumption and continue.
+
+## 1.5 Working discipline
+
+- One active implementation agent and one product branch/worktree.
+- Start from the latest main SHA and record it.
+- Preserve Python CLI/host until replacements have parity and evidence.
 - No concurrent production writers.
 - No unnecessary Git worktree complexity.
-- No large speculative rewrites.
-- No mass-formatting or unrelated cleanup.
-- No commit to main, merge or deployment without explicit owner instruction.
-- No source, secrets, customer artifacts or signing keys in model context.
+- No large speculative rewrites or unrelated formatting.
+- Commit and push work to the task branch and maintain a PR as the reviewable delivery path.
+- Do not merge to main, deploy, publish or alter production resources unless separately instructed.
+- Never place secrets, customer data, signing keys or credential stores in model context.
 
 ---
 
@@ -669,7 +712,7 @@ Verifier must reject tampered bytes, wrong keys, missing evidence, cross-run art
 
 Current architecture proposes Python Pydantic models under packages/workflo-schema as canonical source, with generated JSON Schema and validated TypeScript mirror.
 
-ADR-0015 remains Proposed in the ADR index. Owner must ratify the authority before new Go bindings or lifecycle/receipt semantics become stable. Once approved:
+ADR-0015 remains Proposed in the formal ADR index. For this pilot, the agent uses packages/workflo-schema as the existing contract source, generates/validates mirrors, and records that choice in the Pilot Decision Log. The agent does not change the formal ADR status, and does not stop for a separate ratification request. If source evidence contradicts this choice, preserve existing behavior and document the narrowest compatible alternative. The implementation rules are:
 
 - Python remains authored source.
 - JSON Schema exports are generated.
@@ -688,7 +731,7 @@ ADR-0017 proposes:
 
 Failure terminals include INFRASTRUCTURE_FAILED, EXECUTION_FAILED, TEARDOWN_FAILED, ATTESTATION_FAILED and REJECTED.
 
-Cancellation is a request while active and must lead through teardown and verification. Cancellation request is not proof that the VM stopped. Pre-provisioning cancellation semantics remain an owner decision; do not invent state edges.
+Cancellation is a request while active and must lead through teardown and verification. Cancellation request is not proof that the VM stopped. For pre-provisioning cancellation, preserve the existing supported behavior; if none exists, reject or mark unsupported rather than inventing a new lifecycle edge. Record that implementation choice in the Pilot Decision Log and continue.
 
 Only trusted control-plane/orchestrator/host authorities advance lifecycle. Guest messages are observations, not state authority.
 
@@ -944,19 +987,19 @@ Exit: repo build/tests work, Go toolchain works, KVM prerequisites available or 
 
 **Goal:** settle only interfaces needed for one pilot run.
 
-1. Reconcile RunSpec, source, policy, lifecycle, events, evidence and receipt models.
-2. Ratify pilot-required proposed ADRs.
+1. Reconcile RunSpec, source, policy, lifecycle, events, evidence and receipt models against current code.
+2. Record pilot-specific decisions for any proposed ADR needed by this vertical path; preserve the formal ADR status unless separately changed through the repo's ADR process.
 3. Preserve existing V1 wire behavior.
-4. Freeze additive user /v2/runs submission/status/cancel.
-5. Freeze runner enrollment/claim/heartbeat/completion semantics.
-6. Freeze host/guest message protocol and typed operation list.
-7. Freeze launch CLI commands, JSON, errors and exit codes.
-8. Freeze Python/pytest profile and runtime identity.
-9. Freeze evidence and receipt claims that can actually be demonstrated.
+4. Define additive user /v2/runs submission/status/cancel semantics.
+5. Define runner enrollment/claim/heartbeat/completion semantics.
+6. Define host/guest message protocol and typed operation list.
+7. Define launch CLI commands, JSON, errors and exit codes.
+8. Pin the Python/pytest profile and runtime identity.
+9. Limit receipt claims to evidence the implementation can actually produce.
 
-Deliverable: versioned contract diff, golden request/response fixtures, lifecycle/error mapping and owner decision record.
+Deliverable: versioned contract diff, golden request/response fixtures, lifecycle/error mapping and Pilot Decision Log. The agent owns these decisions and proceeds without a per-stage approval.
 
-Exit: no implementation consumes guessed field, endpoint or state transition.
+Exit: no implementation consumes guessed fields, endpoints or state transitions.
 
 ## Stage 2 — Native Go CLI walking skeleton
 
@@ -996,16 +1039,16 @@ Exit: Go CLI authenticates safely and server enforces project scope.
 
 ## Stage 4 — Versioned run API and durable admission
 
-Add only approved operations needed for pilot. Proposed M1 API:
+Add only the operations needed for the pilot, following the additive M1 contract. The agent may settle the exact minimal request/response details and document them in the Pilot Decision Log. Proposed M1 API:
 
 - POST /v2/runs
 - GET /v2/runs/{run_id}
 - POST /v2/runs/{run_id}/cancel
-- runner enrollment/claim endpoints per approved protocol
+- runner enrollment/claim endpoints per the versioned pilot protocol
 
 Inspect route registration before implementation. Preserve /v1.
 
-Implement bearer user principal, server-derived project authorization, full source SHA validation, approved profile/policy resolution, required idempotency, transactional Run/Attempt/Outbox, status, cancellation, error envelope and PostgreSQL/RLS tests.
+Implement bearer user principal, server-derived project authorization, full source SHA validation, registered profile/policy resolution, required idempotency, transactional Run/Attempt/Outbox, status, cancellation, error envelope and PostgreSQL/RLS tests.
 
 Exit: valid request creates exactly one durable run intent; unauthorized/altered requests are rejected; no runner starts before admission.
 
@@ -1169,7 +1212,7 @@ Every test result records one class:
 - LOCAL_INTEGRATION_TESTED — real local services but no real KVM boundary.
 - REAL_KVM_TESTED — actual Firecracker/KVM host and guest.
 - OFFLINE_VERIFIED — separate clean process/machine, network disabled.
-- ACCEPTED — human owner accepted required evidence.
+- PILOT_COMPLETE — all technical acceptance checks pass and the evidence packet is assembled; product launch/release decisions remain separate.
 
 Never promote a lower class into a higher class by wording.
 
@@ -1236,7 +1279,7 @@ If no KVM host exists, develop and test software honestly but mark Gate B/M1 BLO
 |---|---|---|
 | Go CLI absent from committed main | No native implementation available | Build minimal Go CLI required by ADR-0024; preserve Python CLI |
 | Historical docs disagree | Agents may follow stale instructions | This brief governs pilot staffing; accepted ADRs still control architecture |
-| ADR-0015–0021 proposed | Contract may be unratified | Ratify only pilot-required decisions before dependent code |
+| ADR-0015–0021 proposed | Some formal decisions are not ratified | Adopt narrow, backward-compatible pilot decisions in a Pilot Decision Log; do not change formal ADR status or block routine implementation |
 | V1 dispatch uses development executor | Durable intent is not KVM execution | Add approved versioned runner bridge; preserve V1 |
 | Runner APIs absent/incomplete | No authenticated customer runner handoff | Implement only approved M1 protocol |
 | No KVM host | Real isolation cannot be proven | Block Gate B; secure authorized host |
@@ -1251,7 +1294,7 @@ Stop when:
 
 - code conflicts with accepted ADR;
 - implementation widens host capability or secret scope;
-- schema/receipt/lifecycle semantics are unclear;
+- schema/receipt/lifecycle semantics are unclear: choose a backward-compatible fail-closed interpretation, record the decision and continue; block only the affected capability if no safe implementation exists;
 - a mandatory test is being softened to pass;
 - KVM unavailable but simulated acceptance is proposed;
 - source/credentials leave approved boundary;
@@ -1259,7 +1302,7 @@ Stop when:
 - test result cannot be reproduced;
 - paid call cannot be metered or breaches budget.
 
-Escalate to human owner; do not improvise architecture.
+Do not ask routine approval questions. Record the unresolved choice, choose the safest reversible option and continue. If an essential external prerequisite is unavailable, report it as BLOCKED and continue all unrelated work.
 
 ---
 
@@ -1270,7 +1313,9 @@ Keep the task record compact:
     Task ID:
     Objective:
     Base SHA:
-    Active implementation agent/model:
+    Single active implementation agent/model:
+    Former specialist duties absorbed (architecture / CLI / API / runner / security / dashboard QA):
+    Pilot Decision Log entries added:
     Allowed paths:
     No-touch paths:
     Relevant ADR/contract:
@@ -1302,7 +1347,7 @@ Use statuses:
 
 “Done” is not an acceptable status without an acceptance result.
 
-Do not commit secrets, customer data, generated binaries, local DB files, VM images, caches or temporary source archives. No main merge, release publish, deployment or production operation without explicit owner authorization.
+Do not commit secrets, customer data, generated binaries, local DB files, VM images, caches or temporary source archives. The agent may commit/push its task branch and create/update the PR without step-by-step approval. Do not merge to main, publish a release, deploy or alter production systems under this standing engineering mandate.
 
 ---
 
@@ -1311,13 +1356,13 @@ Do not commit secrets, customer data, generated binaries, local DB files, VM ima
 1. **Freeze checkout:** fetch main, record exact SHA and git status. Use committed repository as source of truth; do not wait for untracked Go files.
 2. **Baseline tests:** inspect actual workflow commands; run CLI, control-plane, worker, schema and relevant contract suites; record pass/fail/skip counts.
 3. **Install Go:** install pinned toolchain; verify compiler, formatter, vet and test commands.
-4. **Contract freeze:** review M1 API proposal; ratify pilot-required ADRs; preserve V1; create golden fixtures.
+4. **Contract freeze:** review M1 API proposal; make and log the minimal backward-compatible pilot decisions; preserve V1; create golden fixtures. Do not wait for owner approval.
 5. **Build native CLI:** create minimal Go module in apps/workflo-cli-go; keep Python CLI unchanged.
-6. **Connect auth and run admission:** implement only approved /v2 user flows and durable idempotent Run/Attempt/Outbox.
+6. **Connect auth and run admission:** implement the minimal versioned /v2 user flow and durable idempotent Run/Attempt/Outbox; document contract decisions as you go.
 7. **Connect one runner:** reuse existing Python host under worker; add minimum enrollment/claim/lease/heartbeat path.
 8. **Prove real KVM:** pin Firecracker/jailer/kernel/rootfs; run passing and failing pytest fixture in fresh microVM; verify boundaries and teardown. If no host, report blocker.
 9. **Complete evidence/receipt:** validate manifest, teardown, signer and offline verification; run tamper tests.
-10. **Pilot acceptance:** clean environment, complete end-to-end run, record limitations, owner accepts or marks BLOCKED.
+10. **Pilot completion:** clean environment, complete end-to-end run, record limitations and produce the evidence packet. Mark PILOT_COMPLETE when all technical checks pass; otherwise mark the exact blocker. Do not pause for an approval meeting.
 11. **Expand later:** runner Go migration, other languages, deep/security AI, dashboard, package publishing and team features only after first trust path is proven.
 
 ---
@@ -1343,11 +1388,11 @@ The pilot is ACCEPTED only when:
 15. Offline verification succeeds on separate clean process/machine.
 16. Tampered evidence, wrong key and incomplete teardown are rejected.
 17. V1 and legacy receipt compatibility tests remain green.
-18. No unresolved critical/high security/privacy finding remains without owner disposition.
+18. No unresolved critical/high security/privacy finding remains; any unresolved item is explicitly BLOCKED and cannot be represented as safe.
 19. Model/API charges are reconciled against cap.
-20. Human owner accepts evidence packet.
+20. Complete evidence packet, test outputs, limitations and decision log are assembled automatically. No separate owner approval is required to complete the engineering work.
 
-If KVM, teardown, signer or offline verification is unavailable, milestone is BLOCKED. Useful completed components may still be reported individually.
+If KVM, teardown, signer or offline verification is unavailable, that acceptance dimension and the full real-KVM pilot remain BLOCKED. The agent must still finish all other implementation and tests that do not depend on the unavailable resource, then report the exact remaining action. Do not stop the whole project to ask for permission.
 
 Not required for pilot acceptance: four language profiles, full team/membership admin, public package publishing, hosted fleet, complete dashboard, deep AI testing, broad security testing, autonomous remediation, public GA claims or a fixed calendar deadline.
 
@@ -1429,14 +1474,16 @@ This section maps the source repository material used to create this master brie
 - docs/release/ — later release/deployment runbooks.
 - docs/business/, docs/blog/ and docs/voice-agent/ — business, content and voice work; not required pilot context.
 
-Historical blueprint and business documents may inform future phases, but they are not required input for every pilot implementation task. Re-open a specific source only when it becomes part of an approved follow-up.
+Historical blueprint and business documents may inform future phases, but they are not required input for every pilot task. Re-open a specific source when it becomes relevant; the single implementation agent decides when that context is needed without seeking a new approval.
 
 ---
 
 # 20. Final operating instruction
 
-Build one complete trusted workflow. Keep one capable implementation agent active. Reuse existing Python backend, worker and guest foundations wherever they satisfy accepted contracts. Add the native Go CLI as required by ADR-0024. Do not migrate runner, dashboard, inference stack and all language profiles simultaneously.
+Build one complete trusted workflow using one autonomous implementation agent. The agent performs all former specialist-agent responsibilities itself: architecture, implementation, CLI, API, runner, source integration, security/privacy engineering, adversarial QA, browser/dashboard QA when scheduled, integration, regression, evidence and release-readiness reporting. Use existing Python backend, worker and guest foundations wherever they satisfy accepted contracts. Add the native Go CLI as required by ADR-0024. Do not migrate runner, dashboard, inference stack and all language profiles simultaneously.
 
-Every increment must compile, run focused tests and preserve prior behavior. Every security boundary must be tested. Every skipped or unavailable gate stays visible. The pilot is accepted only when a pinned source revision runs inside a real Firecracker/KVM microVM, the host independently verifies teardown, the receipt is signed from validated evidence, and an offline verifier accepts the result.
+The owner has already authorized the normal engineering work. Do not ask for approval at each phase, task, code change, test run, bug fix or technical decision. Choose safe, compatible defaults, record assumptions in the Pilot Decision Log, and proceed. Only genuine external blockers or actions outside this mandate are reported as blocked; they must not stop unrelated work.
 
-**Optimize for the first reproducible end-to-end proof—not the number of files, models, plans or parallel workstreams.**
+Every increment must compile, run focused tests and preserve prior behavior. Every security boundary must be tested. Every skipped or unavailable gate stays visible. The pilot is technically complete only when a pinned source revision runs inside a real Firecracker/KVM microVM, the host independently verifies teardown, the receipt is signed from validated evidence, and an offline verifier accepts the result. No second AI model is required; independence comes from the verifier process, host-side evidence and clean offline verification.
+
+**Optimize for delivery of the first reproducible end-to-end proof—not the number of models, approval checkpoints, plans or parallel workstreams.**
