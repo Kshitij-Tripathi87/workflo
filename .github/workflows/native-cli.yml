@@ -47,6 +47,8 @@ jobs:
             done <<< "$files"
             exit 1
           fi
+      - name: Check module tidy
+        run: go mod tidy -diff
       - name: Test and vet
         run: |
           go test -race -count=1 ./...

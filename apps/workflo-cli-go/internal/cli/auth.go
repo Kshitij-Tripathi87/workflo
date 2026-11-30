@@ -51,7 +51,7 @@ Refresh credentials are stored only in the native OS credential vault.
 
 func runAuth(args []string, out, errOut io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, authHelp)
+		fmt.Fprint(out, authHelp)
 		return 0
 	}
 	switch args[0] {
