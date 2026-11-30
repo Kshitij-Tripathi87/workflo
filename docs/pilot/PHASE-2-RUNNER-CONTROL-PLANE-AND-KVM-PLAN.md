@@ -140,16 +140,15 @@ Run only the pinned Python/pytest profile:
 
 ## 6. Teardown, receipt and outcome semantics
 
-After execution:
-1. request graceful shutdown;
-2. force terminate within a bounded deadline if needed;
-3. independently observe VMM process exit and VM stop;
-4. verify cgroups removed;
-5. verify network namespace/device/rules removed;
-6. verify disk/workspace destruction;
-7. verify sockets/listeners closed;
-8. verify capabilities/short-lived credentials expired or revoked;
-9. verify process scope empty.
+After execution, collect these eight independent host-side observations:
+1. VMM process exited.
+2. VM stopped.
+3. cgroups removed.
+4. network namespace/device/rules removed.
+5. disk/workspace destroyed.
+6. sockets/listeners closed.
+7. capabilities expired or revoked.
+8. process scope empty.
 
 The canonical MicroVM teardown record must include all required observations. Missing, unknown, timed-out or failed checks prevent VERIFIED_CLEAN. The guest cannot claim its own teardown.
 
