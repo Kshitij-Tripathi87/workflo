@@ -124,7 +124,7 @@ def test_v2_positive_submission_is_admitted_without_execution(client, monkeypatc
     assert data["source"]["commit"] == "a" * 40
 
     async def verify_no_execution_work():
-        async with async_session_factory() as db:
+        async with database.async_session_factory() as db:
             run = await db.get(TestRun, data["run_id"])
             assert run is not None
             outbox_count = await db.scalar(select(func.count()).select_from(DispatchOutbox))
