@@ -107,6 +107,18 @@ BEGIN
         RAISE EXCEPTION 'missing organization creator foreign key';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_trigger t
+        JOIN pg_class c ON c.oid = t.tgrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = current_schema()
+          AND c.relname = 'organizations'
+          AND t.tgname = 'organizations_creator_immutable'
+          AND NOT t.tgisinternal
+    ) THEN
+        RAISE EXCEPTION 'missing immutable organization creator trigger';
+    END IF;
+
     SELECT created_by_user_id INTO creator_id
       FROM organizations WHERE id = 'org-legacy';
     IF creator_id IS NOT NULL THEN
@@ -120,15 +132,16 @@ BEGIN
 END
 $$;
 
--- Only a new organization created after the migration receives a creator
--- marker. The legacy user/org association remains untouched.
+-- A new organization is inserted with its creator marker already set.
+-- The deferred FK permits insertion of its user row later in this transaction.
+BEGIN;
 INSERT INTO organizations(id, name, created_by_user_id)
-VALUES ('org-new', 'New Org', NULL);
+VALUES ('org-new', 'New Org', 'user-new');
 INSERT INTO projects(id, org_id)
 VALUES ('project-new', 'org-new');
 INSERT INTO users(id, org_id, project_id)
 VALUES ('user-new', 'org-new', 'project-new');
-UPDATE organizations SET created_by_user_id = 'user-new' WHERE id = 'org-new';
+COMMIT;
 
 -- Explicit FK and uniqueness behavior, exercised against the migrated schema.
 DO $$
@@ -173,6 +186,15 @@ BEGIN
     END;
 
     PERFORM set_config('app.current_user_id', 'user-legacy', true);
+    BEGIN
+        UPDATE organizations
+           SET created_by_user_id = 'user-legacy'
+         WHERE id = 'org-legacy';
+        RAISE EXCEPTION 'runtime role unexpectedly mutated a legacy creator marker';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
     BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
