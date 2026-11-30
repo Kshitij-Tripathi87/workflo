@@ -208,3 +208,14 @@ Validation:
 Use the 24-day plan as the active pilot schedule. Do not attempt a full Go host rewrite, broad AI QA feature set, billing system or feature-complete dashboard during this window. The first trusted pilot remains one organization with explicit membership, one authorized project, one pinned Python/pytest profile, one customer-owned Linux/KVM runner and one independently verified signed receipt.
 
 A missing KVM host, trust anchor, source credential or PostgreSQL runtime role blocks only the gates that depend on it; it does not authorize substitution with Docker, namespaces, mocks or self-asserted evidence. The final state must be reported as PILOT_ACCEPTED, PILOT_BLOCKED_EXTERNAL, PILOT_INCOMPLETE_ENGINEERING or PILOT_REJECTED as defined by the 24-day plan.
+
+
+## PILOT-008 — CLI stabilization and environment readiness (2026-11-30)
+
+The next implementation increment is limited to the authenticated CLI-to-control-plane workflow: environment readiness, Go validation, membership migration, API authorization/idempotency and end-to-end CLI status. Runner and sandbox development are blocked until the CLI freeze checklist passes.
+
+The detailed acceptance sequence is in docs/pilot/CLI-MILESTONE-ACCEPTANCE-PLAN.md. A Windows-first preflight script, scripts/dev/workflo-preflight.ps1, checks the repository identity, Go/gofmt PATH resolution, pinned toolchain, Python interpreter, optional GitHub CLI, Git remote access and optional control-plane health. It can add discovered existing Go directories to the current PowerShell process only; it never installs software or modifies persistent PATH.
+
+Source reconciliation is mandatory. At the remote Go branch inspected for this decision, the native run operation is only an offline --dry-run syntax preview; authenticated submission/status implementation reported from a local checkout must be pushed or otherwise supplied as an exact commit before its tests can be reviewed. The described control-plane migration file apps/control-plane/db/migrations/002_organization_memberships.sql was not present in the inspected remote baseline. The current control-plane bootstrap uses SQLAlchemy create_all() and the separate RLS policy file; this is not a substitute for a pre-migration upgrade test.
+
+The milestone status remains IMPLEMENTED_UNVERIFIED based on the owner's report; no new submission/status or production migration behavior is claimed by this plan. V1 compatibility remains required. No strict BYOC execution may route through the legacy SandboxExecutor.

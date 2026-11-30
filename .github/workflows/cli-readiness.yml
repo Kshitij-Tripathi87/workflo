@@ -1,0 +1,97 @@
+name: CLI Readiness
+
+on:
+  pull_request:
+    paths:
+      - "apps/workflo-cli-go/**"
+      - "apps/control-plane/**"
+      - "scripts/dev/workflo-preflight.ps1"
+      - ".github/workflows/cli-readiness.yml"
+  push:
+    branches: [main, "pilot/**", "arena/**"]
+    paths:
+      - "apps/workflo-cli-go/**"
+      - "apps/control-plane/**"
+      - "scripts/dev/workflo-preflight.ps1"
+      - ".github/workflows/cli-readiness.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-clean-install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: apps/workflo-cli-go/go.mod
+          cache: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Verify Windows PATH and repository access
+        shell: pwsh
+        run: |
+          .\scripts\dev\workflo-preflight.ps1 -RepairCurrentSessionPath -CheckGitHubAccess -RequirePython
+
+      - name: Check formatting and module integrity
+        shell: pwsh
+        working-directory: apps/workflo-cli-go
+        run: |
+          $formatted = gofmt -l cmd internal
+          if ($formatted) {
+            Write-Error ("Files require gofmt: " + ($formatted -join ", "))
+          }
+          go mod tidy -diff
+          go mod verify
+
+      - name: Test, vet and build on Windows
+        shell: pwsh
+        working-directory: apps/workflo-cli-go
+        run: |
+          go test -count=1 ./...
+          go vet ./...
+          go build -o "$env:RUNNER_TEMP\workflo-build.exe" ./cmd/workflo
+
+      - name: Install into a clean GOBIN and smoke-test PATH
+        shell: pwsh
+        working-directory: apps/workflo-cli-go
+        run: |
+          $env:GOBIN = Join-Path $env:RUNNER_TEMP "workflo-clean-bin"
+          New-Item -ItemType Directory -Force -Path $env:GOBIN | Out-Null
+          go install ./cmd/workflo
+          $env:PATH = "$env:GOBIN;$env:PATH"
+
+          $resolved = (Get-Command workflo -CommandType Application).Source
+          if (-not $resolved.StartsWith($env:GOBIN, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "The resolved workflo executable is not from the clean GOBIN directory."
+          }
+
+          workflo --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "workflo --help failed." }
+
+          workflo --version
+          if ($LASTEXITCODE -ne 0) { throw "workflo --version failed." }
+
+          workflo auth --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "workflo auth --help failed." }
+
+          $doctorText = workflo doctor --json
+          if ($LASTEXITCODE -ne 0) { throw "workflo doctor --json failed." }
+          $doctor = $doctorText | ConvertFrom-Json
+          if ($doctor.client.status -ne "NOT_ASSESSED" -or $doctor.runner.status -ne "NOT_ASSESSED") {
+            throw "Doctor must remain explicit about unassessed client and runner readiness."
+          }
+
+          $previewText = workflo run --repo https://github.com/acme/project --ref 0123456789abcdef0123456789abcdef01234567 --test --dry-run --json
+          if ($LASTEXITCODE -ne 0) { throw "The offline run preview smoke test failed." }
+          $preview = $previewText | ConvertFrom-Json
+          if ($preview.admission -ne "NOT_SUBMITTED" -or $preview.sandbox -ne "NOT_CREATED") {
+            throw "The preview must not claim run admission or sandbox execution."
+          }
