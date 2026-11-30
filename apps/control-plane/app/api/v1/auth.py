@@ -638,25 +638,32 @@ async def signup(
     # DEK — a stolen DB dump cannot be brute-forced without the KEK.
     password_hash = hash_password(password)
 
-    org = Organization(name=f"Org for {email}")
+    # Generate both identities before INSERT so the organization creator
+    # marker is immutable from birth. Its FK is DEFERRABLE INITIALLY DEFERRED,
+    # allowing the organization row to be inserted before the user row in this
+    # same transaction without an intermediate NULL-to-owner UPDATE.
+    org_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    org = Organization(
+        id=org_id,
+        name=f"Org for {email}",
+        created_by_user_id=user_id,
+    )
     db.add(org)
     await db.flush()
 
     protected_hash = await envelope.protect(db, org.id, password_hash)
 
-    # Create user + default organization (own transaction)
+    # Create the user in the same transaction. The deferred creator FK is
+    # checked at commit, after this row exists and points back to the new org.
     user = User(
+        id=user_id,
         email=email,
         password_hash=protected_hash,
+        org_id=org.id,
     )
     db.add(user)
     await db.flush()
-
-    # Link user to org. A user who creates a NEW organization is its
-    # explicitly designated owner. This is not a legacy-membership backfill:
-    # existing organizations keep created_by_user_id=NULL until reviewed.
-    user.org_id = org.id
-    org.created_by_user_id = user.id
 
     # New projects are inserted under transaction-local tenant context. The
     # generated ID is known before INSERT, so the existing project RLS policy
