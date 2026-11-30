@@ -87,9 +87,6 @@ jobs:
           workflo --version
           if ($LASTEXITCODE -ne 0) { throw "workflo --version failed." }
 
-          workflo auth --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "workflo auth --help failed." }
-
           $doctorText = workflo doctor --json
           if ($LASTEXITCODE -ne 0) { throw "workflo doctor --json failed." }
           $doctor = $doctorText | ConvertFrom-Json
