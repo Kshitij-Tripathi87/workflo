@@ -12,7 +12,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -26,7 +26,11 @@ router = APIRouter(prefix="/v2", tags=["pilot-runs"])
 _SHA1 = re.compile(r"^[0-9a-f]{40}$")
 
 
-class SourceInput(BaseModel):
+class StrictRunInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SourceInput(StrictRunInput):
     provider: str = Field(pattern="^github$")
     repository: str = Field(min_length=1, max_length=255)
     commit: str
@@ -39,17 +43,17 @@ class SourceInput(BaseModel):
         return value
 
 
-class ProfileInput(BaseModel):
+class ProfileInput(StrictRunInput):
     id: str = Field(pattern="^python-pytest$")
     version: str = Field(min_length=1, max_length=32)
 
 
-class PolicyInput(BaseModel):
+class PolicyInput(StrictRunInput):
     id: str = Field(min_length=1, max_length=128)
     digest: str = Field(min_length=8, max_length=128)
 
 
-class RunCreate(BaseModel):
+class RunCreate(StrictRunInput):
     organization_id: str = Field(min_length=1, max_length=64)
     project_id: str = Field(min_length=1, max_length=64)
     source: SourceInput
