@@ -55,3 +55,79 @@ Implement and test a versioned CLI/API contract, safe client configuration and
 transport, authentication, idempotent admission and the customer-runner bridge.
 Native run and verification must stay explicitly unavailable until implemented.
 Real KVM remains mandatory; no development runtime may stand in for it.
+
+## PILOT-004 — Offline native run preview (2026-11-30)
+
+Base: `75fab21364a452965316ffd4b398c6a5a2a278f1` on
+`arena/b7676bd0-workflo`. The scope of this increment is
+`apps/workflo-cli-go/**` and this log; the Python CLI, APIs, contracts, runner,
+policy and receipt implementations are unchanged.
+
+The native client accepts only an offline `run --dry-run --test` syntax preview
+with a GitHub HTTPS URL and a nonzero, full 40-character lowercase SHA. It does
+not execute Git or any project commands, make network calls, submit to an API,
+validate repository permissions or commit existence, select an approved test
+profile, validate policy, authorize a runner or create a sandbox. The preview
+reports these limitations explicitly. No API, lifecycle or canonical schema
+contract is implied by the local output. All non-dry-run and unsupported options
+fail closed. Proposed ADR status remains unchanged.
+
+Local results at this increment:
+
+- `go test -race -count=1 -v ./...` in `apps/workflo-cli-go`: 9 named tests,
+  14 negative-input subcases and 3 fuzz seeds passed; exit 0.
+- `go vet ./...` and `gofmt` check: exit 0.
+- `GOMAXPROCS=2 go test ./internal/cli -run '^$' -fuzz
+  '^FuzzDryRunNeverEchoesInvalidArguments$' -fuzztime=10s -parallel=2`:
+  9,556 executions in the final run, exit 0. This is a bounded local fuzz run,
+  not comprehensive security acceptance.
+- CGO-disabled Linux amd64, macOS arm64 and Windows amd64 cross-builds passed;
+  Linux ELF contained no interpreter header. Cross-compilation is not an install
+  or execution test on those platforms.
+- Linux binary smoke test ran in an empty temporary directory with `PATH` set
+  to a nonexistent location; preview statuses and redacted rejection of a
+  synthetic credential-bearing URL were checked, exit 0.
+- No `/dev/kvm`, Firecracker or PostgreSQL client detected locally; real KVM,
+  real sandbox execution, BYOK hosted privacy, production PostgreSQL/RLS and
+  independent receipt acceptance are **BLOCKED/NOT RUN**. No provider call was
+  made. This is not a complete CLI, enterprise acceptance or a released pilot.
+- Local Go 1.25.5 was again installed from the third-party `go-bin` wheel with
+  SHA-256 matching PILOT-003. Its provenance is not an official release proof.
+  Billing/actual model usage cannot be reconciled here; no additional paid
+  model API call was initiated.
+
+## PILOT-005 — Explicit control-plane connectivity check (2026-11-30)
+
+Base for this increment: `cb71fda` on `arena/b7676bd0-workflo`. Scope:
+`apps/workflo-cli-go/**`, `.github/workflows/native-cli.yml` and this log.
+No Python API, existing Python CLI, schema, runner or receipt semantics changed.
+
+The native `doctor --control-plane <origin>` optionally checks the existing,
+unauthenticated `/v1/health` endpoint. It is not an authentication, admission,
+run capability, strict runner or isolation assessment. Configuration/credential
+and runner status remain `NOT_ASSESSED`, including after a successful probe. The
+command does not automatically connect or transmit credentials. Origins cannot
+contain userinfo, a query, fragment or path prefix. HTTPS certificate validation
+is mandatory; HTTP is accepted only for a numeric loopback address and with the
+explicit `--allow-insecure-loopback` development flag. The probe uses no ambient
+proxy, follows no redirects, caps response size, times out and reports generic
+errors without echoing endpoints or server content. It does not alter V1.
+
+Validation evidence:
+- `go test -race -count=1 ./...`: 21 named tests/fuzz tests and 33
+  subtests/seeds passed, exit 0; `go vet ./...` passed, exit 0. Tests
+  exercise malformed origins, userinfo, query strings, wrong/malformed/oversized
+  responses, redirection, untrusted TLS and cancellation; a 15-worker/45-request
+  local concurrency check also passed. These are test conditions, not a product
+  security or scale certification.
+- `python tests/integration_health.py /tmp/workflo-cli-integration`: passed,
+  45 concurrent native CLI health probes to the real FastAPI app over local
+  loopback, using synthetic settings and no application lifespan; the app's
+  runner and authentication were not exercised. CI runs this integration check.
+- `python -m pytest -q tests/test_health.py` in `apps/control-plane`:
+  2 passed, 1 warning, exit 0. Python integration script passes `ruff check`.
+- Linux amd64, macOS arm64 and Windows amd64 cross-builds passed; these do not
+  establish installation or execution on macOS/Windows.
+- Real Firecracker/KVM, PostgreSQL RLS, auth, run admission, provider privacy,
+  evidence and receipt acceptance remain **BLOCKED/NOT RUN**. `AVAILABLE`
+  means only the expected health response, not readiness or isolation proof.
