@@ -21,6 +21,7 @@ on:
       - "packages/sandbox-isolation/**"
       - "apps/sandbox-executor/**"
       - ".github/workflows/native-cli.yml"
+      - ".gitattributes"
 
 permissions:
   contents: read
