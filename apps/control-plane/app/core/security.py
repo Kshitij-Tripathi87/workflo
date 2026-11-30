@@ -143,6 +143,8 @@ async def verify_bearer_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
         )
+    from app.db.database import set_user_context
+    await set_user_context(db, user.id)
     return record, user
 
 

@@ -15,8 +15,20 @@ Usage:
     workflo keygen
 """
 
-from workflo_cli.main import cli
-
 __all__ = ["cli"]
 
 __version__ = "1.1.1"
+
+
+def __getattr__(name: str):
+    """Load the command tree only when callers request it.
+
+    Keeping package metadata and small utilities importable without importing
+    the entire CLI avoids coupling focused tests to optional runtime packages.
+    The console entry point still receives the same ``workflo_cli:cli`` object.
+    """
+    if name == "cli":
+        from workflo_cli.main import cli
+
+        return cli
+    raise AttributeError(name)

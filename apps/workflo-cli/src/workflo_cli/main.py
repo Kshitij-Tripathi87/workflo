@@ -59,6 +59,7 @@ from workflo_cli.security_gate import security_gate
 
 # Exit-code contract (Phase 7)
 from workflo_cli.exit_codes import classify_run_outcome
+from workflo_cli.ref_resolution import RefResolutionError, resolve_ref
 
 # LLM config (deep-tier)
 from workflo_cli.llm_config import (
@@ -77,7 +78,7 @@ MAX_COMMIT_SHA_LEN = 64
 # Config file recognized keys (CLI flag names, not Python identifiers)
 _CONFIG_KEYS = {
     "repo", "path", "test", "deep_test", "aggressive_test", "security", "web", "publish",
-    "start_command", "port", "commit_sha", "output", "worker_image",
+    "start_command", "port", "commit_sha", "ref", "instruction", "output", "worker_image",
     "deep_worker_image", "web_worker_image", "timeout", "memory", "cpu",
     "pubkey", "force", "dry_run", "via_api", "api_key",
 }
@@ -89,8 +90,10 @@ _CONFIG_KEYS = {
 # unmounted post-run), and it lets us validate integration against local
 # test repos without standing up a git HTTP server.
 _REPO_URL_RE = re.compile(r"^(https?://|git@|git://|ssh://|file://).+", re.IGNORECASE)
-# Commit SHA must be hex (allow full SHA, short SHA, or branch-like refs).
+# Legacy local/dev runs may use a ref or short SHA. Strict M1 admission must
+# use a complete SHA-1 object ID; that check is applied by the API boundary.
 _COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{1,64}$|^[A-Za-z0-9._/\-]{1,200}$")
+_FULL_SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _validate_repo_url(url: str) -> str:
@@ -707,7 +710,10 @@ def run(
             "branch/tag to the immutable SHA before the run)"
         )
     if git_ref:
-        commit_sha = _validate_commit_sha(git_ref)
+        try:
+            commit_sha = resolve_ref(git_ref, repo_url=repo)
+        except RefResolutionError as exc:
+            raise click.BadParameter(str(exc), param_hint="--ref") from exc
 
     # Instruction (agent mission): bounded free text. It reaches the hosted
     # model as redacted text via the planner — never any source code.
@@ -1085,6 +1091,16 @@ def run(
             click.echo(f"Plan written to {output_path}", err=True)
         click.echo(plan_json)
         sys.exit(0)
+
+    # Strict remote admission must never silently accept an abbreviated SHA.
+    # The legacy local/dev executor remains compatible with refs and short SHAs,
+    # but the control-plane path is an immutable M1 boundary.
+    if via_api and commit_sha and not _FULL_SHA1_RE.fullmatch(commit_sha):
+        raise click.BadParameter(
+            "--via-api does not accept abbreviated or uppercase commit IDs; use exactly 40 "
+            "lowercase hexadecimal characters",
+            param_hint="--commit-sha",
+        )
 
     # --- 6. Via-API run: round-trip through the frozen REST contract ---
     if via_api:

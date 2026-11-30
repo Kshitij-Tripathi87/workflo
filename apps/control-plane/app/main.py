@@ -21,6 +21,7 @@ from app.api.v1.key_provisioning import router as key_provisioning_router
 from app.api.v1.inference import router as inference_router
 from app.api.v1.voice import router as voice_router
 from app.api.v1.orgs import router as orgs_router
+from app.api.v2 import router as pilot_v2_router
 from app.api.oauth import router as oauth_router
 from app.db.database import init_db, get_db, verify_production_database
 from app.db.queue import run_queue
@@ -117,6 +118,7 @@ def create_app() -> FastAPI:
     app.include_router(key_provisioning_router, prefix="/v1", tags=["key-provisioning"])
     app.include_router(inference_router, prefix="/v1", tags=["inference"])
     app.include_router(voice_router, prefix="/v1", tags=["voice"])
+    app.include_router(pilot_v2_router)
     # Standard OAuth endpoints (RFC 8628/6749/7009) at root level for
     # cortex-auth client compatibility.
     app.include_router(oauth_router)

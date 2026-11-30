@@ -33,6 +33,38 @@ class Organization(Base):
 
     projects: Mapped[list["Project"]] = relationship(back_populates="org", cascade="all, delete-orphan")
     users: Mapped[list["User"]] = relationship(back_populates="org")
+    memberships: Mapped[list["OrganizationMembership"]] = relationship(
+        cascade="all, delete-orphan", back_populates="organization"
+    )
+
+
+class OrganizationMembership(Base):
+    """Explicit organization membership used for tenant authorization.
+
+    Legacy ``User.org_id`` remains for compatibility, but it is not used as
+    proof of access by versioned user APIs. Membership state and role are
+    resolved server-side for every request.
+    """
+
+    __tablename__ = "organization_memberships"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="viewer")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    organization: Mapped["Organization"] = relationship(back_populates="memberships")
+    user: Mapped["User"] = relationship(back_populates="memberships")
+
+    __table_args__ = (
+        UniqueConstraint("organization_id", "user_id", name="uq_org_membership_user"),
+    )
 
 
 class Project(Base):
@@ -305,6 +337,9 @@ class User(Base):
     oauth_tokens: Mapped[list["OAuthToken"]] = relationship(back_populates="user")
     provisioned_keys: Mapped[list["ProvisionedKey"]] = relationship(back_populates="user")
     device_codes: Mapped[list["DeviceCode"]] = relationship(back_populates="user")
+    memberships: Mapped[list["OrganizationMembership"]] = relationship(
+        cascade="all, delete-orphan", back_populates="user"
+    )
 
 
 class RunAttempt(Base):
