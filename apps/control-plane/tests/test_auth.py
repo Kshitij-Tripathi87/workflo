@@ -109,3 +109,36 @@ def test_demo_token_issuance_is_disabled_in_production(client, monkeypatch):
     resp = client.post("/v1/auth/demo-token")
     assert resp.status_code == 404
     assert "disabled" in resp.json()["detail"]
+
+
+def test_signup_creates_explicit_owner_membership(client):
+    """A new organization creator receives owner membership atomically."""
+    from sqlalchemy import select
+    from app.db.database import async_session_factory
+    from app.db.models import OrganizationMembership, User
+    import asyncio
+
+    response = client.post(
+        "/v1/auth/signup",
+        data={"email": "phase1-owner@example.invalid", "password": "Strong-test-password-123!"},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+
+    async def _check():
+        async with async_session_factory() as session:
+            user = await session.get(User, payload["user_id"])
+            assert user is not None
+            memberships = (
+                await session.execute(
+                    select(OrganizationMembership).where(
+                        OrganizationMembership.user_id == user.id,
+                        OrganizationMembership.organization_id == payload["org_id"],
+                    )
+                )
+            ).scalars().all()
+            assert len(memberships) == 1
+            assert memberships[0].role == "owner"
+            assert memberships[0].status == "active"
+
+    asyncio.run(_check())
