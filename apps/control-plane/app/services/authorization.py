@@ -47,6 +47,14 @@ async def authorize_project(
     if permission not in ROLE_PERMISSIONS.get(membership.role, frozenset()):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient organization permission")
 
+    # The membership check establishes the organization boundary. Bind the
+    # caller-selected project ID before the RLS-protected project lookup, then
+    # verify that the row belongs to the already-authorized organization.
+    # An ID in this GUC is not sufficient to grant access on its own: the
+    # organization predicate below remains mandatory.
+    from app.db.database import set_tenant_context
+    await set_tenant_context(db, project_id)
+
     project = (
         await db.execute(
             select(Project).where(Project.id == project_id, Project.org_id == organization_id)
@@ -54,8 +62,4 @@ async def authorize_project(
     ).scalar_one_or_none()
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    # Bind the selected tenant only after membership and project authorization
-    # succeed. This prevents client-supplied selectors from granting RLS access.
-    from app.db.database import set_tenant_context
-    await set_tenant_context(db, project.id)
     return AuthorizedContext(user=user, membership=membership, project=project)
