@@ -234,7 +234,7 @@ BEGIN
         RAISE EXCEPTION 'RLS unexpectedly permitted membership DELETE';
     END IF;
 END
-$;
+$$;
 ROLLBACK;
 
 -- No identity context reveals no membership rows, including the legacy user.
