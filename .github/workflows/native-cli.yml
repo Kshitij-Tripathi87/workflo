@@ -43,6 +43,32 @@ jobs:
         run: |
           go test -race -count=1 ./...
           go vet ./...
+      - name: Install into an isolated GOBIN and smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GOBIN="${RUNNER_TEMP}/workflo-clean-gobin"
+          mkdir -p "$GOBIN"
+          go install ./cmd/workflo
+          "$GOBIN/workflo" --help >/dev/null
+          "$GOBIN/workflo" --version
+          set +e
+          "$GOBIN/workflo" doctor --json --path "${RUNNER_TEMP}/workflo-doctor-smoke" > "${RUNNER_TEMP}/workflo-doctor.json"
+          doctor_status=$?
+          set -e
+          if [[ "$doctor_status" -ne 0 && "$doctor_status" -ne 5 ]]; then
+            cat "${RUNNER_TEMP}/workflo-doctor.json"
+            exit "$doctor_status"
+          fi
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path(os.environ["RUNNER_TEMP"], "workflo-doctor.json").read_text())
+          assert report["strict_capable"] is False, report
+          assert report["verdict"] == "RUNNER_DEV_ONLY", report
+          assert report["client"] and report["runner"], report
+          print("PASS: isolated Linux install and honest doctor readiness")
+          PY
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
