@@ -103,8 +103,10 @@ BEGIN
          WHERE conrelid = 'organizations'::regclass
            AND conname = 'fk_organizations_created_by_user_id'
            AND contype = 'f'
+           AND condeferrable
+           AND condeferred
     ) THEN
-        RAISE EXCEPTION 'missing organization creator foreign key';
+        RAISE EXCEPTION 'organization creator FK must be DEFERRABLE INITIALLY DEFERRED';
     END IF;
 
     IF NOT EXISTS (
