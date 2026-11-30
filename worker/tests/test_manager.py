@@ -102,7 +102,7 @@ def _manager(
         probes=probes,
         scratch_dir=str(tmp_path / "scratch") if tmp_path else "/tmp/wf-scratch",
         vsock_dir=str(tmp_path / "vsock") if tmp_path else "/tmp/wf-vsock",
-        apply_network=apply_network,
+        apply_network=apply_network if apply_network is not None else lambda ruleset: None,
         receive_guest_message=receive or _guest_ready_frames(assignment),
         send_guest_message=send or default_send,
         create_scratch_disk=fake_create_scratch,
@@ -531,3 +531,85 @@ def test_shutdown_send_failure_is_recorded_and_raised(
         manager.request_graceful_shutdown(handle, deadline_seconds=30)
     events = manager.collect_host_lifecycle_evidence(handle)
     assert any(e.get("event") == "shutdown_send_failed" for e in events)
+
+
+def test_missing_network_applier_refuses_before_any_allocation(
+    make_assignment, make_pinned, make_capabilities, tmp_path
+):
+    client = FakeFirecrackerClient()
+    manager = _manager(client, make_assignment(), make_pinned=make_pinned,
+                       make_capabilities=make_capabilities, tmp_path=tmp_path)
+    manager._apply_network = None
+    with pytest.raises(ProvisionError, match="no network applier"):
+        manager.provision_sandbox(make_assignment())
+    assert not client.started
+    assert not (tmp_path / "scratch").exists()
+
+
+def test_missing_transport_refuses_before_applying_network(
+    make_assignment, make_pinned, make_capabilities, tmp_path
+):
+    client = FakeFirecrackerClient()
+    applied = []
+    manager = _manager(client, make_assignment(), make_pinned=make_pinned,
+                       make_capabilities=make_capabilities, tmp_path=tmp_path,
+                       apply_network=lambda rules: applied.append(rules))
+    manager._receive_guest_message = None
+    with pytest.raises(ProvisionError, match="readiness verification path"):
+        manager.provision_sandbox(make_assignment())
+    assert not applied
+    assert not client.started
+
+
+def test_signature_string_is_not_authentication(
+    make_assignment, make_pinned, make_capabilities, tmp_path
+):
+    assignment = make_assignment(signature="not-a-verified-signature")
+    client = FakeFirecrackerClient()
+    applied = []
+    manager = _manager(client, assignment, make_pinned=make_pinned,
+                       make_capabilities=make_capabilities, require_signed=True,
+                       apply_network=lambda rules: applied.append(rules), tmp_path=tmp_path)
+    with pytest.raises(ProvisionError, match="signature verification is not configured"):
+        manager.provision_sandbox(assignment)
+    assert not applied and not client.started
+
+
+@pytest.mark.parametrize("removal_fails", [False, True])
+def test_scratch_allocation_failure_attempts_network_rollback(
+    make_assignment, make_pinned, make_capabilities, tmp_path, removal_fails
+):
+    assignment = make_assignment()
+    client = FakeFirecrackerClient()
+    removed = []
+    manager = _manager(client, assignment, make_pinned=make_pinned,
+                       make_capabilities=make_capabilities, tmp_path=tmp_path)
+    def fail_allocate(path, mib):
+        raise OSError("allocation failure")
+    def remove(sandbox_id):
+        removed.append(sandbox_id)
+        if removal_fails:
+            raise OSError("rollback failure")
+    manager._create_scratch_disk = fail_allocate
+    manager._remove_network = remove
+    with pytest.raises(ProvisionError, match="scratch disk allocation failed") as exc:
+        manager.provision_sandbox(assignment)
+    assert removed == [assignment.sandbox_id]
+    assert ("egress table removal also failed" in str(exc.value)) is removal_fails
+    assert not client.started
+
+
+def test_image_path_mismatch_never_reaches_network_or_vmm(
+    make_assignment, make_pinned, make_capabilities, tmp_path
+):
+    assignment = make_assignment()
+    altered_image = assignment.guest_image.model_copy(update={"kernel_path": "/tmp/unapproved-kernel"})
+    altered = assignment.model_copy(update={"guest_image": altered_image})
+    client = FakeFirecrackerClient()
+    applied = []
+    manager = _manager(client, altered, make_pinned=make_pinned,
+                       make_capabilities=make_capabilities, tmp_path=tmp_path,
+                       apply_network=lambda rules: applied.append(rules))
+    with pytest.raises(ProvisionError, match="guest kernel"):
+        manager.provision_sandbox(altered)
+    assert not applied and not client.started

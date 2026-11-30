@@ -107,3 +107,32 @@ def test_full_probe_never_raises():
     caps = probe_capabilities()
     assert caps.kvm_available in (True, False)
     assert (caps.kvm_unavailable_reason is None) is caps.kvm_available
+
+
+def test_versions_require_complete_release_tokens(make_assignment, make_pinned, make_capabilities):
+    for pin in ("", "v1", "1.7.0", "v1.7", "v1.7.0 "):
+        blockers = check_eligibility(make_capabilities(), make_assignment(), make_pinned(firecracker_version=pin))
+        assert any("Firecracker version mismatch" in b for b in blockers), pin
+    for reported in ("Firecracker v1.7.0-evil", "Firecracker v1.7.01", "malicious v1.7.0", "v1.7.0 extra"):
+        blockers = check_eligibility(make_capabilities(firecracker_version=reported), make_assignment(), make_pinned())
+        assert any("Firecracker version mismatch" in b for b in blockers), reported
+
+
+def test_runtime_executable_paths_must_match_pins(make_assignment, make_pinned, make_capabilities):
+    for caps in (make_capabilities(firecracker_path=None), make_capabilities(jailer_path="/tmp/jailer")):
+        assert any("path does not match" in b for b in check_eligibility(caps, make_assignment(), make_pinned()))
+    assert any("path does not match" in b for b in check_eligibility(
+        make_capabilities(firecracker_path="firecracker"), make_assignment(), make_pinned(firecracker_path="firecracker")))
+
+
+def test_image_digest_and_path_must_match_both_allowlists(make_assignment, make_pinned, make_capabilities):
+    assignment = make_assignment()
+    image = assignment.guest_image
+    for pinned, caps in (
+        (make_pinned(guest_images={}), make_capabilities()),
+        (make_pinned(), make_capabilities(guest_images={image.kernel_sha256: "/tmp/other", image.rootfs_sha256: image.rootfs_path})),
+        (make_pinned(guest_images={image.kernel_sha256: "/tmp/other", image.rootfs_sha256: image.rootfs_path}), make_capabilities()),
+    ):
+        assert any("guest kernel" in b for b in check_eligibility(caps, assignment, pinned))
+    changed = assignment.model_copy(update={"guest_image": image.model_copy(update={"rootfs_path": "/tmp/other"})})
+    assert any("guest rootfs" in b for b in check_eligibility(make_capabilities(), changed, make_pinned()))

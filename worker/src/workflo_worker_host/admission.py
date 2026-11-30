@@ -10,6 +10,7 @@ microVM boundary (ADR-0022), and a failed admission check is never silent.
 from __future__ import annotations
 
 import platform
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -161,10 +162,15 @@ def probe_capabilities(
 
 
 def _pin_version_matches(reported: str | None, pinned: str) -> bool:
-    if not reported:
-        return False
-    # Firecracker prints e.g. "Firecracker v1.7.0"; jailer similar.
-    return pinned in reported
+    """Compare complete version tokens, not arbitrary substrings.
+
+    Accept bare versions or the conventional Firecracker/jailer prefix. This
+    is only a version check; it does not authenticate the executable.
+    """
+    pattern = r"(?:(?:Firecracker|Jailer) )?(v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+    expected = re.fullmatch(pattern, pinned or "")
+    observed = re.fullmatch(pattern, reported or "")
+    return bool(expected and observed and expected.group(1) == observed.group(1))
 
 
 def check_eligibility(
@@ -193,6 +199,12 @@ def check_eligibility(
             f"jailer version mismatch: reported {caps.jailer_version!r}, "
             f"pinned {pinned.jailer_version!r}"
         )
+    for name, reported_path, pinned_path in (
+        ("Firecracker", caps.firecracker_path, pinned.firecracker_path),
+        ("jailer", caps.jailer_path, pinned.jailer_path),
+    ):
+        if not pinned_path or not Path(pinned_path).is_absolute() or reported_path != pinned_path:
+            blockers.append(f"{name} path does not match the configured absolute pin")
     if not caps.healthy:
         blockers.append("host health check failed")
 
@@ -212,18 +224,17 @@ def check_eligibility(
             f"have {caps.available_disk_mib} MiB"
         )
 
-    kernel_digest_ok = assignment.guest_image.kernel_sha256 in caps.guest_images
-    rootfs_digest_ok = assignment.guest_image.rootfs_sha256 in caps.guest_images
-    if not kernel_digest_ok:
-        blockers.append(
-            f"guest kernel {assignment.guest_image.kernel_sha256} is not in the "
-            "approved image allowlist"
-        )
-    if not rootfs_digest_ok:
-        blockers.append(
-            f"guest rootfs {assignment.guest_image.rootfs_sha256} is not in the "
-            "approved image allowlist"
-        )
+    # The path consumed by the VM must match both the release allowlist and
+    # the host's capability report. These comparisons are not file hashing.
+    for kind, digest, path in (
+        ("kernel", assignment.guest_image.kernel_sha256, assignment.guest_image.kernel_path),
+        ("rootfs", assignment.guest_image.rootfs_sha256, assignment.guest_image.rootfs_path),
+    ):
+        if (not Path(path).is_absolute() or pinned.guest_images.get(digest) != path
+                or caps.guest_images.get(digest) != path):
+            blockers.append(
+                f"guest {kind} {digest} and path do not match the approved image allowlist"
+            )
     return blockers
 
 
