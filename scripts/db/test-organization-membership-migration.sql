@@ -19,8 +19,8 @@ DROP SCHEMA IF EXISTS phase1_membership_test CASCADE;
 CREATE SCHEMA phase1_membership_test AUTHORIZATION workflo_phase1_migrator;
 SET search_path TO phase1_membership_test, public;
 
--- Immediately pre-migration schema, intentionally without the creator marker
--- or membership table.
+-- Representative pre-migration schema and data. These legacy associations
+-- exist BEFORE migration 002 is applied and must not be promoted.
 SET ROLE workflo_phase1_migrator;
 CREATE TABLE organizations (
     id VARCHAR(36) PRIMARY KEY,
@@ -35,9 +35,13 @@ CREATE TABLE projects (
     id VARCHAR(36) PRIMARY KEY,
     org_id VARCHAR(36)
 );
+INSERT INTO organizations(id, name) VALUES ('org-legacy', 'Legacy Org');
+INSERT INTO projects(id, org_id) VALUES ('project-legacy', 'org-legacy');
+INSERT INTO users(id, org_id, project_id)
+VALUES ('user-legacy', 'org-legacy', 'project-legacy');
 RESET ROLE;
 
--- The migration must upgrade this schema and be safe to run again.
+-- Upgrade the real pre-migration schema and prove the DDL is repeatable.
 SET ROLE workflo_phase1_migrator;
 \ir ../../apps/control-plane/db/migrations/002_organization_memberships.sql
 \ir ../../apps/control-plane/db/migrations/002_organization_memberships.sql
@@ -48,6 +52,8 @@ DECLARE
     rls_enabled BOOLEAN;
     rls_forced BOOLEAN;
     membership_policy_count BIGINT;
+    membership_count BIGINT;
+    creator_id TEXT;
 BEGIN
     SELECT relrowsecurity, relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -94,36 +100,41 @@ BEGIN
         RAISE EXCEPTION 'missing organization creator foreign key';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns
-         WHERE table_schema = current_schema()
-           AND table_name = 'organizations'
-           AND column_name = 'created_by_user_id'
-    ) THEN
-        RAISE EXCEPTION 'migration did not add organizations.created_by_user_id';
+    SELECT created_by_user_id INTO creator_id
+      FROM organizations WHERE id = 'org-legacy';
+    IF creator_id IS NOT NULL THEN
+        RAISE EXCEPTION 'legacy organization unexpectedly received creator %', creator_id;
+    END IF;
+
+    SELECT COUNT(*) INTO membership_count FROM organization_memberships;
+    IF membership_count <> 0 THEN
+        RAISE EXCEPTION 'migration unexpectedly backfilled % legacy memberships', membership_count;
     END IF;
 END
 $$;
 
--- Seed both a new organization (creator marked) and a legacy organization
--- (creator NULL). Migration itself must not create any membership.
+-- Only a new organization created after the migration receives a creator
+-- marker. The legacy user/org association remains untouched.
 INSERT INTO organizations(id, name, created_by_user_id)
-VALUES ('org-new', 'New Org', NULL), ('org-legacy', 'Legacy Org', NULL);
+VALUES ('org-new', 'New Org', NULL);
 INSERT INTO projects(id, org_id)
-VALUES ('project-new', 'org-new'), ('project-legacy', 'org-legacy');
+VALUES ('project-new', 'org-new');
 INSERT INTO users(id, org_id, project_id)
-VALUES
-    ('user-a', 'org-new', 'project-new'),
-    ('user-b', 'org-legacy', 'project-legacy');
-UPDATE organizations SET created_by_user_id = 'user-a' WHERE id = 'org-new';
+VALUES ('user-new', 'org-new', 'project-new');
+UPDATE organizations SET created_by_user_id = 'user-new' WHERE id = 'org-new';
 
+-- Explicit FK and uniqueness behavior, exercised against the migrated schema.
 DO $$
-DECLARE membership_count BIGINT;
 BEGIN
-    SELECT COUNT(*) INTO membership_count FROM organization_memberships;
-    IF membership_count <> 0 THEN
-        RAISE EXCEPTION 'migration unexpectedly backfilled % memberships', membership_count;
-    END IF;
+    BEGIN
+        INSERT INTO organization_memberships
+            (id, organization_id, user_id, role, status, created_at)
+        VALUES
+            ('membership-invalid-org', 'missing-org', 'user-new', 'owner', 'active', CURRENT_TIMESTAMP);
+        RAISE EXCEPTION 'invalid organization foreign key unexpectedly succeeded';
+    EXCEPTION WHEN foreign_key_violation THEN
+        NULL;
+    END;
 END
 $$;
 
@@ -132,15 +143,15 @@ GRANT SELECT ON organizations TO workflo_phase1_api;
 GRANT SELECT, INSERT ON organization_memberships TO workflo_phase1_api;
 
 -- A non-owner, non-superuser, non-BYPASSRLS application role can create an
--- owner membership only for itself and only for an organization whose
--- created_by_user_id marker names that same user.
+-- owner membership only for itself and only for a newly-created org whose
+-- creator marker names that same user.
 BEGIN;
 SET LOCAL ROLE workflo_phase1_api;
-SELECT set_config('app.current_user_id', 'user-a', true);
+SELECT set_config('app.current_user_id', 'user-new', true);
 INSERT INTO organization_memberships
     (id, organization_id, user_id, role, status, created_at)
 VALUES
-    ('membership-a', 'org-new', 'user-a', 'owner', 'active', CURRENT_TIMESTAMP);
+    ('membership-new', 'org-new', 'user-new', 'owner', 'active', CURRENT_TIMESTAMP);
 
 DO $$
 BEGIN
@@ -148,7 +159,7 @@ BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
         VALUES
-            ('membership-b-forbidden', 'org-new', 'user-b', 'owner', 'active', CURRENT_TIMESTAMP);
+            ('membership-other-user-forbidden', 'org-new', 'user-legacy', 'owner', 'active', CURRENT_TIMESTAMP);
         RAISE EXCEPTION 'creator unexpectedly inserted a membership for another user';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
@@ -158,8 +169,8 @@ BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
         VALUES
-            ('membership-a-legacy-forbidden', 'org-legacy', 'user-a', 'owner', 'active', CURRENT_TIMESTAMP);
-        RAISE EXCEPTION 'creator unexpectedly inserted owner membership into a legacy organization';
+            ('membership-legacy-forbidden', 'org-legacy', 'user-legacy', 'owner', 'active', CURRENT_TIMESTAMP);
+        RAISE EXCEPTION 'legacy user unexpectedly self-promoted to owner';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
@@ -168,9 +179,19 @@ BEGIN
         INSERT INTO organization_memberships
             (id, organization_id, user_id, role, status, created_at)
         VALUES
-            ('membership-a-viewer-forbidden', 'org-new', 'user-a', 'viewer', 'active', CURRENT_TIMESTAMP);
+            ('membership-non-owner-forbidden', 'org-new', 'user-new', 'viewer', 'active', CURRENT_TIMESTAMP);
         RAISE EXCEPTION 'creator unexpectedly inserted a non-owner role';
     EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO organization_memberships
+            (id, organization_id, user_id, role, status, created_at)
+        VALUES
+            ('membership-duplicate', 'org-new', 'user-new', 'owner', 'active', CURRENT_TIMESTAMP);
+        RAISE EXCEPTION 'duplicate organization/user membership unexpectedly succeeded';
+    EXCEPTION WHEN unique_violation THEN
         NULL;
     END;
 END
@@ -181,7 +202,7 @@ DECLARE visible_count BIGINT;
 BEGIN
     SELECT COUNT(*) INTO visible_count FROM organization_memberships;
     IF visible_count <> 1 THEN
-        RAISE EXCEPTION 'user-a should see exactly one membership, saw %', visible_count;
+        RAISE EXCEPTION 'new creator should see exactly one membership, saw %', visible_count;
     END IF;
     IF has_table_privilege(current_user, 'organization_memberships', 'UPDATE')
        OR has_table_privilege(current_user, 'organization_memberships', 'DELETE') THEN
@@ -191,7 +212,7 @@ END
 $$;
 ROLLBACK;
 
--- No identity context reveals no membership rows.
+-- No identity context reveals no membership rows, including the legacy user.
 BEGIN;
 SET LOCAL ROLE workflo_phase1_api;
 DO $$
@@ -221,4 +242,4 @@ DROP SCHEMA phase1_membership_test CASCADE;
 DROP ROLE workflo_phase1_api;
 DROP ROLE workflo_phase1_migrator;
 
-\echo 'PASS: migration 002 upgrades and reruns safely; leaves legacy orgs unmapped; constrains creator-only owner bootstrap; and enforces membership RLS.'
+\echo 'PASS: migration 002 upgrades/reruns on a populated legacy schema, leaves legacy owners unmapped, and enforces creator-only owner provisioning under PostgreSQL RLS.'
