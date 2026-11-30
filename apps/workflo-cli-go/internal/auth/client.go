@@ -29,90 +29,9 @@ var (
 	ErrNetwork         = errors.New("authorization server request failed")
 	ErrInvalidResponse = errors.New("invalid authorization server response")
 	ErrDeviceExpired   = errors.New("device authorization expired")
-	clientIDPattern    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}// Package auth implements the native Workflo OAuth device flow.
-package auth
-
-import (
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net"
-	"net/http"
-	"net/url"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
-)
-
-const (
-	DeviceGrantType  = "urn:ietf:params:oauth:grant-type:device_code"
-	RefreshGrantType = "refresh_token"
-	maxOriginBytes   = 2048
-	maxResponseBytes = 16 * 1024
-	maxDeviceTTL     = 30 * time.Minute
-	maxAccessTTL     = 24 * time.Hour
-)
-
-var (
-)
-	scopePattern       = regexp.MustCompile(`^[A-Za-z0-9:._-]{1,128}// Package auth implements the native Workflo OAuth device flow.
-package auth
-
-import (
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net"
-	"net/http"
-	"net/url"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
-)
-
-const (
-	DeviceGrantType  = "urn:ietf:params:oauth:grant-type:device_code"
-	RefreshGrantType = "refresh_token"
-	maxOriginBytes   = 2048
-	maxResponseBytes = 16 * 1024
-	maxDeviceTTL     = 30 * time.Minute
-	maxAccessTTL     = 24 * time.Hour
-)
-
-var (
-)
-	userCodePattern    = regexp.MustCompile(`^[A-Za-z0-9-]{4,32}// Package auth implements the native Workflo OAuth device flow.
-package auth
-
-import (
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net"
-	"net/http"
-	"net/url"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
-)
-
-const (
-	DeviceGrantType  = "urn:ietf:params:oauth:grant-type:device_code"
-	RefreshGrantType = "refresh_token"
-	maxOriginBytes   = 2048
-	maxResponseBytes = 16 * 1024
-	maxDeviceTTL     = 30 * time.Minute
-	maxAccessTTL     = 24 * time.Hour
-)
-
-var (
-)
+	clientIDPattern    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+	scopePattern       = regexp.MustCompile(`^[A-Za-z0-9:._-]{1,128}$`)
+	userCodePattern    = regexp.MustCompile(`^[A-Za-z0-9-]{4,32}$`)
 	allowedOAuthErrors = map[string]bool{
 		"authorization_pending":   true,
 		"slow_down":               true,
@@ -128,7 +47,6 @@ var (
 		"temporarily_unavailable": true,
 	}
 )
-
 // OAuthError contains only a validated OAuth error code. Untrusted server
 // descriptions are deliberately discarded so they cannot inject terminal
 // control sequences or leak internal data into CLI diagnostics.
