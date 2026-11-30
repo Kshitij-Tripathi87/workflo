@@ -163,6 +163,9 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        # rollback clears transaction-local settings; rebind before the RLS-
+        # protected lookup of the row created by the winning request.
+        await set_tenant_context(db, "default")
         project = await db.get(Project, "default")
     return project
 
