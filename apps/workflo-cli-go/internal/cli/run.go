@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/apiclient"
@@ -41,12 +42,20 @@ type runResponse struct {
 	Summary        any       `json:"summary,omitempty"`
 }
 
-func randomKey() string {
+func randomKey() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "workflo-retry-key-fallback"
+		return "", fmt.Errorf("generate idempotency key: %w", err)
 	}
-	return "workflo-" + hex.EncodeToString(b[:])
+	return "workflo-" + hex.EncodeToString(b[:]), nil
+}
+
+func validFullCommitSHA(value string) bool {
+	if len(value) != 40 || strings.ToLower(value) != value {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }
 
 func (a *App) runRun(ctx context.Context, args []string) error {
@@ -71,7 +80,7 @@ func (a *App) runRun(ctx context.Context, args []string) error {
 	if *org == "" || *project == "" || *repo == "" || *ref == "" {
 		return apperr.Usagef("--organization, --project, --repo and --ref are required")
 	}
-	if len(*ref) != 40 || strings.ToLower(*ref) != *ref {
+	if !validFullCommitSHA(*ref) {
 		return apperr.Usagef("--ref must be a 40-character lowercase commit SHA")
 	}
 	prof := strings.SplitN(*profile, "@", 2)
@@ -96,7 +105,11 @@ func (a *App) runRun(ctx context.Context, args []string) error {
 		return err
 	}
 	if *key == "" {
-		*key = randomKey()
+		generated, err := randomKey()
+		if err != nil {
+			return err
+		}
+		*key = generated
 	}
 	var out runResponse
 	req := runCreateRequest{OrganizationID: *org, ProjectID: *project, Source: runSource{Provider: "github", Repository: *repo, Commit: *ref}, Profile: runPart{ID: prof[0], Version: prof[1]}, Policy: runPart{ID: *policy, Digest: *policyDigest}, RunnerPool: *runner}
@@ -154,7 +167,10 @@ func (a *App) runStatus(ctx context.Context, args []string) error {
 		return err
 	}
 	var out runResponse
-	path := fmt.Sprintf("/v2/runs/%s?organization_id=%s&project_id=%s", runID, *org, *project)
+	query := url.Values{}
+	query.Set("organization_id", *org)
+	query.Set("project_id", *project)
+	path := fmt.Sprintf("/v2/runs/%s?%s", url.PathEscape(runID), query.Encode())
 	if err := client.GetJSON(ctx, path, &out); err != nil {
 		return err
 	}
