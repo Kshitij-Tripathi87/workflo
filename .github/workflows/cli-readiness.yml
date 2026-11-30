@@ -44,20 +44,27 @@ jobs:
         shell: pwsh
         working-directory: apps/workflo-cli-go
         run: |
-          $formatted = gofmt -l cmd internal
-          if ($formatted) {
-            Write-Error ("Files require gofmt: " + ($formatted -join ", "))
+          $formatted = @(gofmt -l cmd internal)
+          if ($LASTEXITCODE -ne 0) { throw "gofmt could not inspect the Go source tree." }
+          if ($formatted.Count -gt 0) {
+            foreach ($file in $formatted) { gofmt -d $file }
+            throw ("Files require gofmt: " + ($formatted -join ", "))
           }
           go mod tidy -diff
+          if ($LASTEXITCODE -ne 0) { throw "go mod tidy -diff failed." }
           go mod verify
+          if ($LASTEXITCODE -ne 0) { throw "go mod verify failed." }
 
       - name: Test, vet and build on Windows
         shell: pwsh
         working-directory: apps/workflo-cli-go
         run: |
           go test -count=1 ./...
+          if ($LASTEXITCODE -ne 0) { throw "go test failed." }
           go vet ./...
+          if ($LASTEXITCODE -ne 0) { throw "go vet failed." }
           go build -o "$env:RUNNER_TEMP\workflo-build.exe" ./cmd/workflo
+          if ($LASTEXITCODE -ne 0) { throw "go build failed." }
 
       - name: Install into a clean GOBIN and smoke-test PATH
         shell: pwsh
@@ -66,6 +73,7 @@ jobs:
           $env:GOBIN = Join-Path $env:RUNNER_TEMP "workflo-clean-bin"
           New-Item -ItemType Directory -Force -Path $env:GOBIN | Out-Null
           go install ./cmd/workflo
+          if ($LASTEXITCODE -ne 0) { throw "go install failed." }
           $env:PATH = "$env:GOBIN;$env:PATH"
 
           $resolved = (Get-Command workflo -CommandType Application).Source

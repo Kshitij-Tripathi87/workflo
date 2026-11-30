@@ -184,15 +184,19 @@ if (-not $goExe) {
             if ($RepairCurrentSessionPath -and (Add-ProcessPath $goBinDir)) {
                 Write-Pass "PATH repair" ("Added GOROOT\bin to this PowerShell process: {0}" -f $goBinDir)
             }
+            $expectedGofmt = Join-Path $goBinDir "gofmt.exe"
             $gofmtExe = Get-ApplicationPath "gofmt"
-            if (-not $gofmtExe) {
-                $candidateGofmt = Join-Path $goBinDir "gofmt.exe"
-                if (Test-Path -LiteralPath $candidateGofmt -PathType Leaf) {
-                    $gofmtExe = $candidateGofmt
-                }
+            if (-not $gofmtExe -and (Test-Path -LiteralPath $expectedGofmt -PathType Leaf)) {
+                $gofmtExe = $expectedGofmt
             }
             if ($gofmtExe) {
-                Write-Pass "gofmt" ("Available at {0}" -f $gofmtExe)
+                $resolvedGofmt = [System.IO.Path]::GetFullPath($gofmtExe)
+                $expectedGofmtPath = [System.IO.Path]::GetFullPath($expectedGofmt)
+                if ($resolvedGofmt -ieq $expectedGofmtPath) {
+                    Write-Pass "gofmt" ("Matches selected Go installation at {0}" -f $gofmtExe)
+                } else {
+                    Write-Fail "gofmt" ("PATH resolves to {0}, but selected go.exe expects {1}. Reorder PATH and rerun with -RepairCurrentSessionPath." -f $gofmtExe, $expectedGofmt)
+                }
             } else {
                 Write-Fail "gofmt" "gofmt.exe was not found in PATH or the selected GOROOT\bin directory."
             }

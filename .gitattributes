@@ -1,0 +1,4 @@
+# Keep Go source and module metadata stable on Windows and Unix checkouts.
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
