@@ -73,7 +73,15 @@ with tempfile.TemporaryDirectory(prefix="workflo-health-integration-") as tmp:
             check for check in report["client"] if check["name"] == "control plane"
         )
         assert control_plane["status"] == "OK", report
-        assert report["verdict"] == "CLIENT_READY", report
+        # GitHub Linux runners are clients on a Linux kernel, so doctor
+        # correctly reports RUNNER_DEV_ONLY when KVM/Firecracker are absent.
+        # Windows/macOS client hosts report CLIENT_READY. Neither is strict.
+        expected_verdict = (
+            "RUNNER_DEV_ONLY"
+            if report["platform"].startswith("linux/")
+            else "CLIENT_READY"
+        )
+        assert report["verdict"] == expected_verdict, report
         assert report["strict_capable"] is False, report
         assert report["runner"], report
 
