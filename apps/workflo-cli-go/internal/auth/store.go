@@ -12,14 +12,14 @@ import (
 )
 
 const (
-	keyringService = "com.cortexstudio.workflo-cli"
-	activeSessionKey = "active-session"
+	keyringService         = "com.cortexstudio.workflo-cli"
+	activeSessionKey       = "active-session"
 	sessionIDPatternLength = 32
 )
 
 var (
-	ErrNoSession = errors.New("no local Workflo authentication session")
-	ErrInvalidSession = errors.New("stored authentication session is incomplete or invalid")
+	ErrNoSession       = errors.New("no local Workflo authentication session")
+	ErrInvalidSession  = errors.New("stored authentication session is incomplete or invalid")
 	ErrCredentialStore = errors.New("OS credential store operation failed")
 )
 
@@ -60,8 +60,8 @@ func (s *KeyringStore) Save(session Session) error {
 	}
 	prefix := "session:" + id + ":"
 	values := map[string]string{
-		prefix + "base_url":      session.BaseURL,
-		prefix + "refresh_token": session.RefreshToken,
+		prefix + "base_url":       session.BaseURL,
+		prefix + "refresh_token":  session.RefreshToken,
 		prefix + "allow_insecure": fmt.Sprintf("%t", session.AllowInsecure),
 	}
 	for key, value := range values {

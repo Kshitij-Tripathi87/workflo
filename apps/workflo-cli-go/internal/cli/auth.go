@@ -17,7 +17,7 @@ import (
 
 const (
 	workfloOAuthClientID = "workflo_cli"
-	AuthenticationError = 6
+	AuthenticationError  = 6
 )
 
 var workfloOAuthScopes = []string{
