@@ -9,7 +9,7 @@ BEGIN;
 ALTER TABLE organizations
     ADD COLUMN IF NOT EXISTS created_by_user_id VARCHAR(36);
 
-DO $
+DO $$
 DECLARE
     constraint_is_deferred BOOLEAN;
 BEGIN
@@ -29,7 +29,7 @@ BEGIN
             DEFERRABLE INITIALLY DEFERRED;
     END IF;
 END
-$;
+$$;
 
 CREATE INDEX IF NOT EXISTS ix_organizations_created_by_user_id
     ON organizations (created_by_user_id);
@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS ix_organizations_created_by_user_id
 CREATE OR REPLACE FUNCTION enforce_organization_creator_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
     IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
         RAISE EXCEPTION 'organizations.created_by_user_id is immutable after creation'
@@ -49,7 +49,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END
-$;
+$$;
 
 DROP TRIGGER IF EXISTS organizations_creator_immutable ON organizations;
 CREATE TRIGGER organizations_creator_immutable
