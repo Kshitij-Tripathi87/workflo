@@ -125,6 +125,43 @@ Do not equate a seat with authorization.
 
 A paid seat grants none of the latter permissions by itself. Billing is deferred, but the data and service boundaries must not make seat status an authorization shortcut.
 
+
+### 3.4.1 Request context and RLS ordering
+
+The current OAuth JWT and `OAuthToken` row contain `organization_id` and
+`workspace_id` snapshots. Once a user can belong to multiple organizations,
+these values may represent only the default/initial context. They are **not**
+authorization proof and must not override current database membership state.
+
+For every user-authenticated organization/project request:
+1. Validate the bearer token and resolve its subject to an active user.
+2. Query the user's active `OrganizationMembership` for the requested
+   organization; resolve the role server-side.
+3. For a project selector, verify that the project belongs to that organization
+   and that the role permits the requested action.
+4. Only after authorization, bind transaction-local database context.
+5. Execute resource queries with project-level context; do not reuse a context
+   across requests or transactions.
+
+The existing `app.current_project_id` remains the narrow context for runs,
+attempts, results, artifacts, API keys and project-specific operations. Add
+`app.current_user_id` for membership-row visibility and
+`app.current_org_id` for authorized organization/project discovery. Project
+RLS may permit project listing under a verified current-organization context,
+while execution data remains project-scoped. Both settings must use
+transaction-local `set_config(..., true)`, be reset automatically at
+transaction end, and be tested with a small pooled connection pool across
+alternating users and organizations.
+
+Update `_PRODUCTION_RLS_POLICIES`, startup verification and the PostgreSQL
+integration suite when the new policies are introduced. The application must
+not set any of these GUCs directly from a client-supplied ID before validating
+membership. The runtime PostgreSQL role remains non-owner, non-superuser and
+non-BYPASSRLS. Membership writes are allowed only through a role-checked
+service; a client cannot grant itself a membership or role by setting request
+context.
+
+
 ### 3.5 Source, secrets and BYOK
 
 For this pilot:
