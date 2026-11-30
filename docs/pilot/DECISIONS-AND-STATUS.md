@@ -131,3 +131,40 @@ Validation evidence:
 - Real Firecracker/KVM, PostgreSQL RLS, auth, run admission, provider privacy,
   evidence and receipt acceptance remain **BLOCKED/NOT RUN**. `AVAILABLE`
   means only the expected health response, not readiness or isolation proof.
+
+## PILOT-006 — Worker admission fail-closed hardening (2026-11-30)
+
+Base: `3e0111da40c28004666193c4de7070d266c3a06e` on
+`arena/454f311d-workflo`. Scope: worker admission, sandbox-manager preflight,
+related worker tests, and this status log. No API/schema/CLI contract changed.
+
+- Version comparison now requires complete release tokens, and executable paths
+  must match the configured absolute pins. Both the capability report and the
+  pinned image allowlist must map each assignment digest to its exact absolute
+  image path. These are configuration checks, **not** cryptographic binary or
+  image verification; they cannot prevent artifact replacement or TOCTOU.
+- The manager refuses a missing network applier and checks guest transports
+  before applying network state. A failed scratch allocation attempts network
+  removal and reports failure, but partial scratch residue is not independently
+  accounted for. Apply errors may also leave partial network state. These still
+  require a transactional lifecycle and host-side recovery/quarantine.
+- Strict signed-assignment mode now rejects even a nonempty signature, because
+  this provisioning path has no trusted signature verifier. This is an
+  intentional availability restriction, not an implementation of signed
+  admission. `require_signed_assignment=False` remains a development/testing
+  bypass; it must not be used for customer runs.
+- Corrected the gated KVM test's image map to use the canonical `sha256:`
+  digest keys; its self-supplied pins are not release provenance.
+
+Validation:
+- `.venv/bin/pytest -q worker/tests`: 143 passed, 3 skipped, exit 0.
+  Fakes do not establish real isolation or network enforcement.
+- `.venv/bin/pytest -q packages/workflo-schema/tests`: initial run had 306
+  passed and 6 failed due to missing `sandbox-isolation`; after installing it,
+  312 passed, 3 warnings, exit 0. Local dependencies were not lockfile-pinned.
+- Focused admission/manager suite repeated three times: 40 passed each run,
+  exit 0. `git diff --check`: exit 0. No model/provider API calls were made.
+- Real KVM boot, immutable signed artifact checks, secure assignment
+  authentication, durable admission, atomic capacity and rollback, independent
+  teardown and offline receipt acceptance remain **NOT PROVEN**. In particular,
+  merely wiring an injected applier does not prove it enforced isolation.

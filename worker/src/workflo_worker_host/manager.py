@@ -456,11 +456,16 @@ class SandboxManager:
 
     def provision_sandbox(self, assignment: SandboxAssignmentV1) -> SandboxHandle:
         """Fail-closed provisioning, in the brief's §3.1 order."""
-        if self._require_signed and not assignment.signature:
-            raise ProvisionError(
-                "refusing an unsigned assignment (production requires "
-                "authenticated execution assignments)"
-            )
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            # A nonempty signature is not verification. Until a trusted key
+            # directory and attempt-bound verifier are wired into this path,
+            # production admission must remain unavailable.
+            raise ProvisionError("assignment signature verification is not configured")
         blockers = check_eligibility(self._caps, assignment, self._pinned)
         if blockers:
             raise ProvisionError(
@@ -471,24 +476,7 @@ class SandboxManager:
         if sandbox_id in self._sandboxes:
             raise ProvisionError(f"sandbox {sandbox_id} already exists")
 
-        # Network first: an unenforceable policy means NO VM (fail closed).
-        verdict = apply_ruleset_or_block(
-            self._apply_network or (lambda ruleset: None),
-            sandbox_id,
-            assignment.network_policy,
-        )
-        if not verdict.enforced:
-            raise ProvisionError(
-                f"egress policy could not be enforced: {verdict.reason}"
-            )
-        # Only claim enforcement when a REAL applier was wired; the noop
-        # (tests / no-network deployments) applied nothing, and the netns
-        # teardown probe must not be asked to remove a table that never
-        # existed.
-        network_applied = self._apply_network is not None and verdict.enforced
-
-        # A VM with no capability-delivery / readiness transport would be a
-        # black box: refuse before allocating anything (fail closed).
+        # Check required seams before applying any host state.
         if self._send_guest_message is None:
             raise ProvisionError(
                 "no guest transport configured; refusing to provision without "
@@ -499,17 +487,40 @@ class SandboxManager:
                 "no guest transport configured; refusing to provision without "
                 "a readiness verification path"
             )
+        if self._apply_network is None:
+            raise ProvisionError("egress policy could not be enforced: no network applier configured")
+
+        # An absent applier is never equivalent to default-deny enforcement.
+        verdict = apply_ruleset_or_block(
+            self._apply_network, sandbox_id, assignment.network_policy
+        )
+        if not verdict.enforced:
+            raise ProvisionError(
+                f"egress policy could not be enforced: {verdict.reason}"
+            )
+        network_applied = True
 
         scratch_path = f"{self._scratch_dir}/{sandbox_id}.img"
         from pathlib import Path as _Path
 
-        _Path(scratch_path).parent.mkdir(parents=True, exist_ok=True)
         try:
+            _Path(scratch_path).parent.mkdir(parents=True, exist_ok=True)
             self._create_scratch_disk(scratch_path, assignment.resource_limits.disk_mib)
-        except OSError as exc:
-            raise ProvisionError(
-                f"scratch disk allocation failed: {type(exc).__name__}: {exc}"
-            ) from exc
+        except Exception as exc:  # noqa: BLE001 — partial provisioning is terminal
+            # Do not unlink an uncertain scratch path: it may have existed
+            # before this attempt. Report any network rollback failure.
+            if self._remove_network is None:
+                rollback = "egress table was applied but no removal transport is configured"
+            else:
+                try:
+                    self._remove_network(sandbox_id)
+                    rollback = None
+                except Exception as net_exc:  # noqa: BLE001
+                    rollback = f"egress table removal also failed: {type(net_exc).__name__}: {net_exc}"
+            detail = f"scratch disk allocation failed: {type(exc).__name__}: {exc}"
+            if rollback:
+                detail += f"; {rollback}"
+            raise ProvisionError(detail) from exc
 
         guest_cid = _derive_guest_cid(sandbox_id)
         vsock_path = vsock_uds_path(self._vsock_dir, sandbox_id)

@@ -133,8 +133,8 @@ def test_slice_end_to_end_on_kvm(tmp_path):
     rootfs_digest = "sha256:" + sha256_hex(open(rootfs_path, "rb").read())
     caps = WorkerCapabilities(**{**caps.__dict__})
     caps.guest_images = {
-        kernel_digest.removeprefix("sha256:"): kernel_path,
-        rootfs_digest.removeprefix("sha256:"): rootfs_path,
+        kernel_digest: kernel_path,
+        rootfs_digest: rootfs_path,
     }
 
     from workflo_worker_host.admission import PinnedRuntime
