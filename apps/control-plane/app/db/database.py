@@ -35,6 +35,20 @@ async def get_db():
         yield session
 
 
+async def set_user_context(session: AsyncSession, user_id: str | None) -> None:
+    """Bind the authenticated user to a PostgreSQL transaction for membership RLS."""
+    if not settings.rls_enabled:
+        return
+    bind = session.bind
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+    from sqlalchemy import text
+    await session.execute(
+        text("SELECT set_config('app.current_user_id', :uid, true)"),
+        {"uid": user_id or ""},
+    )
+
+
 async def set_tenant_context(session: AsyncSession, project_id: str | None) -> None:
     """Bind the RLS tenant GUC to this session's transaction (Postgres only).
 
@@ -74,6 +88,9 @@ _PRODUCTION_RLS_POLICIES = {
     ("artifacts", "tenant_isolation_artifacts"),
     ("audit_events", "tenant_isolation_audit_select"),
     ("audit_events", "tenant_isolation_audit_insert"),
+    ("organization_memberships", "membership_user_select"),
+    ("organization_memberships", "membership_user_isolation"),
+    ("organization_memberships", "membership_creator_owner_insert"),
 }
 
 
@@ -136,14 +153,14 @@ async def verify_production_database() -> dict:
             "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
             "WHERE n.nspname = current_schema() AND c.relkind = 'r' "
             "AND c.relname IN "
-            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events')"
+            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships')"
         ))
         table_rows = {
             str(row[0]): (bool(row[1]), bool(row[2]), str(row[3]))
             for row in table_result.all()
         }
         required_tables = {
-            "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events"
+            "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events", "organization_memberships"
         }
         missing_tables = sorted(required_tables - set(table_rows))
         invalid_tables = sorted(
