@@ -168,3 +168,68 @@ Validation:
   authentication, durable admission, atomic capacity and rollback, independent
   teardown and offline receipt acceptance remain **NOT PROVEN**. In particular,
   merely wiring an injected applier does not prove it enforced isolation.
+
+## PILOT-007 — Owner approval: single implementer, plan, setup (2026-11-30)
+
+Owner decisions (checkpoint C0):
+
+- **Implementation ownership:** the Codex CLI agent described in
+  `docs/pilot/EXECUTION-RUNBOOK.md` is the single implementation agent (all
+  production code, tests, fixes, evidence). This supersedes the DeepSeek
+  assignment (local AGENTS.md) and the Sonnet assignment (agent-workspace
+  runbooks). No second agent makes competing production-code changes.
+- **Independent reviewer:** ChatGPT (GPT-6), review-only (sensitive diffs,
+  test results, evidence). Self-review is never independent approval.
+- **Installs approved:** Go, pnpm, PostgreSQL 16, Python 3.11/3.12 via uv,
+  using repository-defined versions/lockfiles.
+- **Nested virtualization:** not approved; `.wslconfig` unchanged.
+- **Real KVM host:** tracked prerequisite (`docs/pilot/KVM-TEST-HOST-REQUIREMENTS.md`);
+  Gate B and M1 remain BLOCKED until available.
+- **Clean worktree:** approved; existing checkout preserved untouched.
+- **Runbook correction:** "nine checkpoints, C0 to C8".
+- Only setup and baseline-verification tasks are authorized until the next
+  checkpoint (C1, then C2).
+
+Documentation alignment (P0-02): AGENTS.md (outside the Turborepo-managed
+block), `WORKFLO-PILOT-MASTER-CONTEXT.md`, the master plan and 32 historical
+staffing documents under `docs/agent-workspace/`, `agent-workspace/` and
+`docs/agent-workplans/README.md` now state or point to PILOT-007. Banners mark
+model assignments historical; technical requirements remain in force.
+
+## PILOT-008 — P1 baseline verification results (2026-12-01)
+
+Base `639199678e403bde7e3060efcb563c3113f4e160`, worktree branch
+`impl/p0-baseline`. Evidence: `docs/pilot/evidence/P1-baseline/` (SHA256SUMS).
+Reports: `docs/pilot/baseline/`. Evidence class: MOCK_TESTED /
+LOCAL_INTEGRATION_TESTED only. Not independently reviewed; not REAL_KVM.
+
+- Toolchains: Go 1.25.5 (checksum OK), PostgreSQL 16.16 from source
+  (checksum OK), pnpm 9.12.0, CPython 3.11.18/3.12.16 via uv 0.13.8.
+- All reported counts reproduced exactly: schema export 24; schema 312
+  passed; Python CLI 148; control plane 185 passed + 1 skipped; worker-engine
+  204; gateway smoke 2; worker 143 passed + 3 KVM/nft skips; Go 21 tests + 33
+  subtests, gofmt/vet clean, three CGO-free cross-builds.
+- Sandbox note: local sockets are blocked in the agent sandbox; socket-using
+  suites were rerun with sockets permitted (same commands).
+- **RLS:** real PostgreSQL (non-owner, NOSUPERUSER, NOBYPASSRLS runtime role):
+  SQL-level isolation holds on all 7 RLS tables. The repository RLS test
+  **fails** (stale policy count 8→9) and is **never run in CI**; a diagnostic
+  run exposed **BL-02**: `ApiKeyService.create_key` commit-then-refresh loses
+  tenant context, so API-key creation fails under production FORCE RLS.
+- **Security spot-check:** SEC-01 (High) OAuth refresh scans all tokens with
+  PBKDF2-100k each (unauthenticated DoS); SEC-02 OAuth path stores token
+  hashes unsealed; SEC-03 no refresh-reuse family revocation; SEC-05 guards
+  depend on `ENVIRONMENT` value; SEC-04 eight tables without RLS.
+- TypeScript: `pnpm check` exit 0 and dashboard lint/build pass, **but CI-09
+  (High) false-green confirmed**: vitest failures exit 0 in `@workflo/db`,
+  `events` and `executor` (embedded-postgres global setup); one executor
+  adversarial test failed in the run and passed on rerun (flaky).
+- CI audit: both `continue-on-error` uses are compensated; Postgres RLS gate
+  missing; no dependency/secret/SBOM scanning; one unpinned action.
+- Script audit: `scripts/baseline.sh` is a placeholder; master plan wording
+  for `provision_firecracker.sh` (already SHA-pinned) and
+  `build_runtime_image.sh` (bwrap image) corrected.
+- Draft interface definitions for C2: `docs/pilot/contracts/M1-INTERFACE-DRAFT.md`
+  (not approved; nothing consumes it).
+- BLOCKED here: dev golden runs (need root/bwrap privileges), real KVM.
+- No production code changed. Fixes await task contracts after C1.
