@@ -1,6 +1,6 @@
 # P1-10 — Component Disposition Matrix
 
-**Base:** `639199678e403bde7e3060efcb563c3113f4e160` · **Status:** PROPOSED for checkpoint C1 — owner decides; nothing here authorizes production changes.  
+**Base:** `639199678e403bde7e3060efcb563c3113f4e160` · **Status:** Component dispositions and ordering accepted by the owner in the conditional C1 review, with the two classifications below. Final baseline/evidence acceptance remains pending; nothing here authorizes production changes.
 **Inputs:** `BASELINE-REPORT.md`, `RLS-VALIDATION.md`, `SECURITY-SPOT-CHECK.md`, `CI-AUDIT.md`, `SCRIPT-AUDIT.md`, `PRODUCT_BOUNDARIES.md`, ADR-0022/0024, dependency scan of `pyproject.toml`/`package.json` and workflow references (§5).
 
 ## 1. Disposition vocabulary
@@ -45,9 +45,9 @@ No directory is moved, renamed or deleted by any disposition (AGENTS.md rule 3).
 | npm wrapper | `packages/npm-workflo` | Postinstall creates Python venv | **REWRITE** | ADR-0024: native binaries, no Python | `workflo-npm.yml` | Platform-binary shim (P12.4) |
 | Dashboard | `apps/dashboard` | lint/build pass | **FREEZE** until M1 | ADR-0024 §10 gate | — | P15.5 on generated OpenAPI types |
 | AI integration | `workflo-ai-integration` | Worker-engine dependency | **FREEZE** | Model path deferred | `worker-engine` | Consolidate in P15.6 |
-| Agent CLI | `apps/agent-cli` (`workflo-agent`) | Tested only by `cli.yml`; no dependents | **FREEZE**; ownership **[DECISION]** | Interactive goal-based agent CLI overlapping the native CLI; not in product boundaries | none | Owner decides: Workflo legacy vs adjacent; candidate for RETIRE (later) |
+| Agent CLI | `apps/agent-cli` (`workflo-agent`) | Tested only by `cli.yml`; no dependents | **FREEZE** | Historical Workflo agent-CLI prototype; owner classification accepted in conditional C1 review | none | No new features; keep existing tests/CI working; never a second canonical CLI. Retirement needs a separate ownership/dependency review |
 | Architecture review CLI | `apps/validation-cli` (`validate-phase2`) | Used by `validate.yml` | **FREEZE** | Internal tooling; may send repo context to a configured model endpoint | none | Privacy review of `validate.yml` data flow |
-| DataHub client | `packages/workflo-datahub` | No CI, no dependents | **FREEZE**; ownership **[DECISION]** | Cortex/DataHub-oriented, outside pilot scope | none | Owner decides classification; candidate for RETIRE (later) |
+| DataHub client | `packages/workflo-datahub` | No CI, no dependents | **NO-TOUCH** | Adjacent DataHub/Cortex integration, outside Workflo Trust MVP; owner classification accepted in conditional C1 review | none | Preserve files; no pilot work, movement or deletion. Ownership changes require a separate product decision |
 | Go runner | `apps/workflo-runner-go` | absent | **NEW** (post-pilot) | ADR-0024 incremental migration | — | P15.2, only after Python-host Gate B |
 | Go protocol bindings | `packages/workflo-protocol-go` | absent | **NEW** | Generated/validated from canonical schemas | Go CLI | P4.5 after C2 |
 | Guest image pipeline | (new) | absent | **NEW** | No reproducible Firecracker kernel/rootfs build exists | `worker/` | P8.2 |
@@ -101,8 +101,8 @@ For each package, its distribution name was searched in every `pyproject.toml`/`
 3. **P2/C2:** interface approval before any `/v2`, runner, or Go protocol work.
 4. **P7/P8:** worker hardening; real-KVM acceptance remains BLOCKED on D-10.
 
-## 7. Decisions requested at C1
+## 7. C1 disposition decisions and remaining checkpoint
 
-1. Accept or amend each disposition above.
-2. Classify `apps/agent-cli` and `packages/workflo-datahub` (Workflo legacy vs adjacent; future retirement).
-3. Confirm the ordering in §6, in particular that the CI-09 harness fix and the PostgreSQL CI gate precede any Tier 3 security fix (so the fixes are protected by working tests).
+1. The owner accepted the proposed dispositions, with `apps/agent-cli` classified FREEZE and `packages/workflo-datahub` classified NO-TOUCH as recorded above.
+2. The owner accepted the ordering in §6: CI-09, mandatory PostgreSQL integration, then dependency/secret scanning, before sensitive production fixes under their own approvals and independent review.
+3. Final C1 closure still requires the command/exit-code evidence correction, manifest verification, documentation PR CI inspection and explicit owner acceptance of the baseline evidence. Disposition acceptance alone does not authorize P3 or P5.

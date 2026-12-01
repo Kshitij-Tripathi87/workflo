@@ -1,0 +1,23 @@
+Using Python 3.11.18 environment at: <repo>/.worktrees/.toolchains/c1-replay/venv
+Resolved 50 packages in 652ms
+   Building workflo-utils @ file://<worktree>/packages/workflo-utils
+   Building sandbox-isolation @ file://<worktree>/packages/sandbox-isolation
+   Building workflo-schema @ file://<worktree>/packages/workflo-schema
+   Building workflo-executor @ file://<worktree>/apps/sandbox-executor
+   Building workflo-control-plane @ file://<worktree>/apps/control-plane
+      Built workflo-executor @ file://<worktree>/apps/sandbox-executor
+      Built workflo-utils @ file://<worktree>/packages/workflo-utils
+      Built sandbox-isolation @ file://<worktree>/packages/sandbox-isolation
+      Built workflo-schema @ file://<worktree>/packages/workflo-schema
+      Built workflo-control-plane @ file://<worktree>/apps/control-plane
+Prepared 5 packages in 5.16s
+Uninstalled 5 packages in 232ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 5 packages in 129ms
+ ~ sandbox-isolation==1.1.1 (from file://<worktree>/packages/sandbox-isolation)
+ ~ workflo-control-plane==0.1.0 (from file://<worktree>/apps/control-plane)
+ ~ workflo-executor==1.1.1 (from file://<worktree>/apps/sandbox-executor)
+ ~ workflo-schema==1.1.1 (from file://<worktree>/packages/workflo-schema)
+ ~ workflo-utils==0.2.0 (from file://<worktree>/packages/workflo-utils)

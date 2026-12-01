@@ -262,3 +262,29 @@ Documentation and evidence only; no production code changed.
 Reviewer source-confirmed BL-02, SEC-01, SEC-02 and SEC-05 (source-level, not
 security acceptance). GitHub reported no Actions runs for the branch push;
 CI verification is not established by the push. C1 remains open.
+
+## PILOT-010 — Conditional C1 disposition decisions and evidence correction (2026-12-01)
+
+The owner accepted the proposed component dispositions and foundation-first
+ordering, with two explicit classifications: `apps/agent-cli` is a historical
+Workflo prototype under FREEZE (existing tests/CI maintained; no second canonical
+CLI), and `packages/workflo-datahub` is an adjacent DataHub/Cortex integration
+under NO-TOUCH (preserve files; no pilot work, movement or deletion). Retirement
+or ownership changes require separate decisions.
+
+The remaining C1 command/exit-code evidence correction is documented in
+`docs/pilot/evidence/P1-baseline/REPORT.md` and `commands.log`, with fresh replay
+outputs rather than inferred historical exit codes. The replay reproduces
+CI-09's Vitest false green and the real-PostgreSQL policy-count/API-key failures.
+Setup failures are retained, not hidden. No production implementation is changed.
+
+Documentation PR #98 already targets `main` from `impl/p0-baseline`; it is not
+merged. Applicable PR CI results for the correction are recorded on the PR.
+The original checkout and its local AGENTS.md remain preserved; only the clean
+branch worktree governs this task. Reconciliation with `main` waits until the
+documentation PR is merged and a controlled update is authorized.
+
+Final C1 baseline/evidence acceptance is **PENDING**, separate from the accepted
+component dispositions. No P3 or P5 production implementation is authorized.
+C2 architecture/contract ratification and Tier 3 approvals remain outstanding;
+real-KVM acceptance remains blocked pending an authorized host.

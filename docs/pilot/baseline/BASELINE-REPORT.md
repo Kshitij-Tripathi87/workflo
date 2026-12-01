@@ -87,7 +87,9 @@ See `RLS-VALIDATION.md`. Summary: database-level isolation holds for the 7 prote
 
 No product code was changed. Fixes require task contracts after checkpoint C1.
 
-## 6. Commands (abridged; full logs in evidence)
+## 6. Historical command summary and fresh C1 replay
+
+The historical list below is abridged and does not independently establish operating-system exit codes. The C1 correction adds `../evidence/P1-baseline/commands.log`, `REPORT.md` and `replay/` with fresh, dated executions, exact commands, working directories, tool versions and actual subprocess exit codes. Historical logs remain unchanged; unavailable historical exit codes are not inferred or reconstructed. See the replay report for current results and limitations.
 
 ```text
 git worktree add -b impl/p0-baseline .worktrees/impl-p0-baseline origin/main
