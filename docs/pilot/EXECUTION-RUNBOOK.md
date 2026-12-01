@@ -6,6 +6,13 @@
 
 This document answers *how*: who does what, on which machines, in what loop, where evidence lives, when work stops for the owner, and which tasks run first.
 
+**2 December checkpoint update:** Independent review ACCEPTED C1 at `2deb946`.
+PILOT-011 records its limits and the recommendation for foundation-only P3 plus
+P2/C2 reconciliation. Explicit product-owner execution authorization is still
+pending. See `NEXT-STAGE-CONTRACTS.md`; BL-02 stays in P5.7 behind C2 and specific
+written C3 authorization. P3.5 must expose its failure, and P3 cannot close fully
+green while BL-02 remains unresolved. No P5 or donor integration is authorized.
+
 ---
 
 ## 1. Principle: the agent does the work, evidence and the owner decide

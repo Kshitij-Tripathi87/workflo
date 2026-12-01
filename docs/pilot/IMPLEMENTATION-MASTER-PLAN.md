@@ -352,6 +352,11 @@ Sizing: S (≤2 days), M (3–5 days), L (1–2 weeks), XL (2+ weeks) for one im
 
 **Exit:** all required checks real and green on base; no silent false-greens. **Evidence:** CI run URLs.
 
+PILOT-011 clarification: P3.5 must expose the known BL-02 failure without
+suppression. Its CI infrastructure may be implemented before P5.7, but P3's
+overall green exit remains blocked until the separately authorized P5.7 repair
+passes. P3 does not include that production repair.
+
 ### P4 — Native Go CLI (L)
 
 **Goal:** a usable `workflo` binary for the M1 path, no Python/Node runtime. **Entry:** P2.8 approved.
@@ -384,7 +389,7 @@ Sizing: S (≤2 days), M (3–5 days), L (1–2 weeks), XL (2+ weeks) for one im
 | P5.4 | Credential store: macOS Keychain, Windows Credential Manager, Secret Service; disclosed atomic 0600 file fallback |
 | P5.5 | Control-plane principal abstraction: user, API key, runner, GitHub installation — not interchangeable |
 | P5.6 | `/v2/me`, `/v2/projects` for the single personal workspace/project |
-| P5.7 | Transaction-local tenant context cleared on pool return; guessed-ID negative tests |
+| P5.7 | BL-02 transaction-context repair; context cleared on pool return; guessed-ID negative tests. Requires C2 ratification and specific written C3 owner authorization, followed by independent review |
 
 **Exit:** auth negative matrix and Postgres RLS green.
 
@@ -771,7 +776,7 @@ Completed (recorded in `docs/pilot/DECISIONS-AND-STATUS.md`):
 
 Next, in order:
 
-1. **Checkpoint C1:** independent review (ChatGPT GPT-6) of the baseline evidence packet and `DISPOSITION.md`; owner accepts or amends dispositions and findings.
+1. **Checkpoint C1:** independent reviewer ACCEPTED the baseline at `2deb946` (PILOT-011). Record explicit product-owner authorization before executing foundation-only P3 and P2/C2 reconciliation; see `NEXT-STAGE-CONTRACTS.md`.
 2. After C1: P3 foundation fixes that change no product semantics — CI-09 vitest exit-code masking, PostgreSQL service in `control-plane.yml`, dependency/secret scanning.
 3. **Checkpoint C2:** ratify ADR-0015…0020; decide the open items in the interface draft (§12).
 4. After C2 and Tier 3 approval: P5 security fixes (BL-02, SEC-01/02/03/05).

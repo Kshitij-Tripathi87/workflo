@@ -288,3 +288,44 @@ Final C1 baseline/evidence acceptance is **PENDING**, separate from the accepted
 component dispositions. No P3 or P5 production implementation is authorized.
 C2 architecture/contract ratification and Tier 3 approvals remain outstanding;
 real-KVM acceptance remains blocked pending an authorized host.
+
+## PILOT-011 — Independent C1 acceptance and next-stage boundaries (2026-12-02)
+
+The independent reviewer explicitly **ACCEPTED C1 at
+`2deb9469de97fcbc67a2da6547bbd5e13190c65c`**, limited to the baseline and its
+documented findings: 121/121 committed artifacts verified; 37 historical
+artifacts preserved; three commits ahead and zero behind main; five applicable
+workflows and twelve jobs passed; no production source changes.
+
+The reviewer recommends P3 foundation repair alongside P2/C2 reconciliation,
+but explicitly distinguishes that recommendation from product-owner authority.
+**Product-owner P3/P2 execution authorization remains PENDING until separately
+confirmed and recorded.** Preparing task contracts does not start implementation.
+This records independent-review acceptance, not a fabricated owner decision.
+
+Mandatory boundaries for the proposed next stage:
+
+- P3 is foundation-only: CI-09, PostgreSQL CI infrastructure, dependency/secret
+  scanning, SBOMs, scripts, build reliability and toolchain provenance.
+- P2 reconciles ADR-0015–0020, API/runner/CLI contracts and fixtures. Drafting does
+  not ratify an ADR, select an unsettled contract or approve donor integration.
+- **BL-02 belongs to P5.7**, not P3 or executable task 4. Its implementation
+  requires C2 ratification, specific written C3 owner authorization, then
+  independent review. P5 is not authorized.
+- P3.5 must expose the real PostgreSQL failure. No skip, xfail, authentication
+  substitution, RLS disablement, continue-on-error or equivalent suppression
+  may convert it to green. P3 cannot be declared fully green while BL-02 remains.
+- Donor-PR integration requires separate approval. One production implementer
+  remains the operating model; parallel tracks do not authorize competing writers.
+- The Go provenance discrepancy remains an open follow-up: historical PILOT-003/
+  004 used the third-party go-bin wheel; the later baseline reports an official
+  checksum-verified distribution. Do not retroactively promote either claim into
+  production/release provenance without artifact-specific evidence.
+- The reviewer-reported compatible-mode cgroup attachment failure remains an
+  explicit follow-up, not independently reproduced or repaired by this record.
+  It is not successful enforcement or production assurance.
+
+No production security, real-KVM, M1, release, merge, deployment or original-
+checkout reconciliation acceptance is implied. PR #98 remains unmerged unless
+the owner separately instructs otherwise. The original checkout and its local
+AGENTS.md remain untouched. Next-stage drafts: `NEXT-STAGE-CONTRACTS.md`.
