@@ -13,9 +13,9 @@ Items marked **[DECISION]** need an owner choice.
 | Principal | Credential | May call | May not |
 |---|---|---|---|
 | User (CLI) | OAuth device-flow bearer access token (`Authorization: Bearer`) | `/v2/me`, `/v2/projects`, `/v2/runs*` | Runner endpoints; act for another project |
-| Runner | Enrolled runner credential (Ed25519 key-pair; short-lived signed request token) **[DECISION: mTLS client cert vs signed bearer]** | `/v2/runners/me*`, `/v2/runner/claims`, `/v2/attempts/*` for its own leases | Create runs; read other runners' attempts |
+| Runner | Enrolled runner credential — **mechanism undecided (D-RA, §6.1)**: Option A mTLS client certificate, or Option B runner-held Ed25519 key with short-lived signed request tokens. Nothing in this draft selects one | `/v2/runners/me*`, `/v2/runner/claims`, `/v2/attempts/*` for its own leases | Create runs; read other runners' attempts |
 | API key | Existing `X-API-Key` | `/v1/*` only | Any `/v2` route |
-| Operator | User with project admin scope | Enrollment token issuance, drain/revoke | — |
+| Operator | User principal with project `admin` scope (bearer token as above) | `POST /v2/runner-enrollments` (§6.0), list/drain/revoke runners | Act as a runner |
 
 Scope (organization/project) is always derived server-side from the principal. Client-supplied IDs are lookup keys, never authority. Unauthorized resource IDs return `404 RESOURCE_NOT_FOUND`.
 
@@ -67,6 +67,21 @@ Messages are fixed server strings: no exception text, secrets, tokens, URLs with
 | `RECEIPT_INVALID` | 422 | no | Receipt envelope/signature/binding invalid |
 | `TEARDOWN_NOT_VERIFIED` | 422 | no | Completion lacks a complete host teardown record |
 | `INTERNAL_ERROR` | 500 | yes | Unexpected; correlation ID only |
+
+## 3a. Authentication endpoints (reuse, no new auth surface in M1)
+
+**Proposal:** M1 reuses the existing OAuth 2.0 device authorization endpoints under `/v1/auth/*` (RFC 8628). No new `/v2` authentication endpoints are introduced. The duplicate `/oauth/*` endpoints are **not** used by the native CLI and are scheduled for consolidation in P5.1 (SEC-02) **[DECISION D-AUTH-1: confirm `/v1/auth/*` as the single supported device-flow surface]**.
+
+| Step | Existing endpoint | Native CLI use | Known defects to fix first (P5) |
+|---|---|---|---|
+| Request device code | `POST /v1/auth/device/code` (`client_id`, optional `scope`) → `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` | `workflo auth login` | — |
+| User approval | `GET`/`POST /device` HTML page on the control plane (user signs in via `/login`, approves `user_code`) | Opened in browser or printed with `--no-browser` | — |
+| Poll for token | `POST /v1/auth/device/token` → `authorization_pending` / `slow_down` / `access_denied` / `expired_token` or tokens | Respect `interval`, back off on `slow_down` | — |
+| Refresh | `POST /v1/auth/token/refresh` | Automatic, single-flight per profile | **SEC-01** O(N×PBKDF2) lookup; **SEC-03** no reuse detection |
+| Revoke | `POST /v1/auth/token/revoke` | `workflo auth logout` (then delete local credential) | — |
+| Identity | `GET /v2/me` (§5.1) — new | `workflo auth status` | — |
+
+Bearer usage: `/v2` user routes accept `Authorization: Bearer <access_token>` issued by the flow above. Today the CLI passes the access token as `X-API-Key` for `/v1`; `/v2` does not accept `X-API-Key`. Token lifetimes, `client_id` value for the native CLI (`workflo_cli` exists) and scopes (`run_tests`, `read_reports`, `admin`) **[DECISION D-AUTH-2]**. `/v1/auth/signup` and `/v1/auth/login` (password) are browser/back-office paths; the CLI never collects passwords.
 
 ## 4. Source identity — `SourceSpecV2` (new; V1 unchanged)
 
@@ -150,6 +165,28 @@ Never returns `EXECUTING`/running at admission.
 → `200 {"manifest_digest","artifacts":[{"name","media_type","size_bytes","sha256","classification","download":{"url","expires_at"}?}]}`. M1 evidence stays on the runner by default; `download` present only when uploaded **[DECISION: evidence upload to control plane in M1, or runner-local + CLI fetch via runner?]**.
 
 ## 6. Runner protocol V1 (`/v2`)
+
+### 6.0 Operator issues an enrollment token
+
+| Endpoint | Principal | Request | Response |
+|---|---|---|---|
+| `POST /v2/runner-enrollments` (Idempotency-Key required) | Operator (user with project `admin`) | `{"project_id","pool_id"?,"label","expires_in_seconds"(300–3600, default 900),"max_uses":1}` | `201 {"enrollment_id","enrollment_token","expires_at","project_id","pool_id"}` — token returned **once**, stored server-side only as a hash |
+| `GET /v2/runner-enrollments` | Operator | — | List metadata (no token values): id, label, created_by, expires_at, used_at, revoked_at |
+| `DELETE /v2/runner-enrollments/{id}` | Operator | — | `204`; revokes an unused token |
+
+CLI: `workflo runner enrollment create --project ID [--pool ID] [--ttl 15m]` prints the token once and the command to run on the runner host (`workflo-runner enroll --token …` or the Python runner equivalent in M1). Tokens are single-use, short-lived, bound to project/pool, never logged, and every issue/use/revoke is an audit event.
+
+### 6.1 Runner authentication alternatives (D-RA — undecided)
+
+| | Option A: mTLS client certificate | Option B: Ed25519 key + signed request tokens |
+|---|---|---|
+| Enrollment output | Control plane (internal CA) signs a CSR → short-lived client cert (e.g. 24 h) + renewal endpoint | Control plane records runner public key; runner signs short-lived (≤5 min) JWS tokens (`sub=runner_id`, `aud`, `iat`, `exp`, `jti`) per request |
+| Transport | TLS client auth at the reverse proxy / app | Ordinary TLS + `Authorization: Runner <jws>` |
+| Revocation | Short cert lifetime + server-side deny list | Server-side key revocation checked on every request; `jti` replay cache |
+| Operational cost | Needs CA, cert rotation, proxy config | No CA; simpler self-hosting; replay protection is app-level |
+| Key custody | Private key on runner host, never sent | Same |
+
+Either option keeps runner identity separate from user tokens and API keys. Recommendation for the owner to consider: Option B for the zero-infrastructure pilot, revisit A for hosted deployments — **not selected in this draft**.
 
 | Endpoint | Purpose | Key rules |
 |---|---|---|
@@ -269,7 +306,9 @@ Proposal: keep the Python CLI's established numbering (`workflo_cli/exit_codes.p
 
 ## 12. Decisions requested at C2
 
-1. Runner credential mechanism (mTLS vs signed bearer).
+1. Runner credential mechanism D-RA (§6.1 Option A mTLS vs Option B signed request tokens).
+1a. D-AUTH-1/D-AUTH-2: reuse `/v1/auth/*` device flow as the single CLI auth surface; token lifetimes, `client_id`, scopes.
+1b. Enrollment-token issuance contract (§6.0): TTL bounds, single-use, operator scope.
 2. Server-side commit verification in M1.
 3. Evidence location (runner-local vs uploaded).
 4. Pre-provisioning cancellation edge (D-04).

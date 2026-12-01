@@ -1,0 +1,146 @@
+Scope: all 9 workspace projects
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +530
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 530, reused 0, downloaded 26, added 0
+Progress: resolved 530, reused 0, downloaded 110, added 0
+
+   ╭───────────────────────────────────────────────────────────────────╮
+   │                                                                   │
+   │                Update available! 9.12.0 → 12.25.1.                │
+   │   Changelog: https://github.com/pnpm/pnpm/releases/tag/v12.25.1   │
+   │                 Run "pnpm add -g pnpm" to update.                 │
+   │                                                                   │
+   │         Follow @pnpmjs for updates: https://x.com/pnpmjs          │
+   │                                                                   │
+   ╰───────────────────────────────────────────────────────────────────╯
+
+Progress: resolved 530, reused 0, downloaded 128, added 0
+Progress: resolved 530, reused 0, downloaded 128, added 13
+Progress: resolved 530, reused 0, downloaded 128, added 19
+Progress: resolved 530, reused 0, downloaded 128, added 23
+Progress: resolved 530, reused 0, downloaded 128, added 32
+Progress: resolved 530, reused 0, downloaded 128, added 35
+Progress: resolved 530, reused 0, downloaded 128, added 44
+Progress: resolved 530, reused 0, downloaded 128, added 66
+Progress: resolved 530, reused 0, downloaded 128, added 85
+Progress: resolved 530, reused 0, downloaded 128, added 90
+Progress: resolved 530, reused 0, downloaded 128, added 93
+Progress: resolved 530, reused 0, downloaded 128, added 94
+Progress: resolved 530, reused 0, downloaded 128, added 98
+Progress: resolved 530, reused 0, downloaded 128, added 101
+Progress: resolved 530, reused 0, downloaded 128, added 104
+Progress: resolved 530, reused 0, downloaded 128, added 112
+Progress: resolved 530, reused 0, downloaded 128, added 114
+Progress: resolved 530, reused 0, downloaded 141, added 119
+Progress: resolved 530, reused 0, downloaded 142, added 119
+Progress: resolved 530, reused 0, downloaded 142, added 120
+Progress: resolved 530, reused 0, downloaded 143, added 126
+Progress: resolved 530, reused 0, downloaded 158, added 133
+Progress: resolved 530, reused 0, downloaded 160, added 141
+Progress: resolved 530, reused 0, downloaded 168, added 149
+Progress: resolved 530, reused 0, downloaded 173, added 151
+Progress: resolved 530, reused 0, downloaded 177, added 154
+Progress: resolved 530, reused 0, downloaded 184, added 159
+Progress: resolved 530, reused 0, downloaded 187, added 162
+Progress: resolved 530, reused 0, downloaded 189, added 164
+Progress: resolved 530, reused 0, downloaded 192, added 167
+Progress: resolved 530, reused 0, downloaded 194, added 169
+Progress: resolved 530, reused 0, downloaded 198, added 174
+Progress: resolved 530, reused 0, downloaded 203, added 178
+Progress: resolved 530, reused 0, downloaded 210, added 187
+Progress: resolved 530, reused 0, downloaded 213, added 188
+Progress: resolved 530, reused 0, downloaded 217, added 192
+Progress: resolved 530, reused 0, downloaded 222, added 197
+Progress: resolved 530, reused 0, downloaded 230, added 205
+Progress: resolved 530, reused 0, downloaded 234, added 209
+Progress: resolved 530, reused 0, downloaded 237, added 212
+Progress: resolved 530, reused 0, downloaded 246, added 221
+Progress: resolved 530, reused 0, downloaded 256, added 231
+Progress: resolved 530, reused 0, downloaded 261, added 236
+Progress: resolved 530, reused 0, downloaded 274, added 249
+Progress: resolved 530, reused 0, downloaded 282, added 257
+Progress: resolved 530, reused 0, downloaded 290, added 265
+Progress: resolved 530, reused 0, downloaded 297, added 272
+Progress: resolved 530, reused 0, downloaded 304, added 281
+Progress: resolved 530, reused 0, downloaded 311, added 287
+Progress: resolved 530, reused 0, downloaded 316, added 292
+Progress: resolved 530, reused 0, downloaded 327, added 302
+Progress: resolved 530, reused 0, downloaded 336, added 311
+Progress: resolved 530, reused 0, downloaded 343, added 318
+Progress: resolved 530, reused 0, downloaded 354, added 329
+Progress: resolved 530, reused 0, downloaded 366, added 342
+Progress: resolved 530, reused 0, downloaded 378, added 354
+Progress: resolved 530, reused 0, downloaded 384, added 360
+Progress: resolved 530, reused 0, downloaded 390, added 365
+Progress: resolved 530, reused 0, downloaded 394, added 370
+Progress: resolved 530, reused 0, downloaded 397, added 372
+Progress: resolved 530, reused 0, downloaded 399, added 374
+Progress: resolved 530, reused 0, downloaded 403, added 378
+Progress: resolved 530, reused 0, downloaded 405, added 380
+Progress: resolved 530, reused 0, downloaded 406, added 382
+Progress: resolved 530, reused 0, downloaded 408, added 383
+Progress: resolved 530, reused 0, downloaded 410, added 385
+Progress: resolved 530, reused 0, downloaded 416, added 391
+Progress: resolved 530, reused 0, downloaded 424, added 399
+Progress: resolved 530, reused 0, downloaded 424, added 400
+Progress: resolved 530, reused 0, downloaded 426, added 402
+Progress: resolved 530, reused 0, downloaded 437, added 412
+Progress: resolved 530, reused 0, downloaded 446, added 421
+Progress: resolved 530, reused 0, downloaded 448, added 424
+Progress: resolved 530, reused 0, downloaded 456, added 431
+Progress: resolved 530, reused 0, downloaded 456, added 432
+Progress: resolved 530, reused 0, downloaded 456, added 433
+Progress: resolved 530, reused 0, downloaded 458, added 436
+Progress: resolved 530, reused 0, downloaded 466, added 442
+Progress: resolved 530, reused 0, downloaded 468, added 445
+Progress: resolved 530, reused 0, downloaded 474, added 453
+Progress: resolved 530, reused 0, downloaded 480, added 459
+Progress: resolved 530, reused 0, downloaded 489, added 468
+Progress: resolved 530, reused 0, downloaded 499, added 481
+Progress: resolved 530, reused 0, downloaded 510, added 489
+Progress: resolved 530, reused 0, downloaded 517, added 496
+Progress: resolved 530, reused 0, downloaded 520, added 500
+Progress: resolved 530, reused 0, downloaded 525, added 504
+Progress: resolved 530, reused 0, downloaded 525, added 507
+Progress: resolved 530, reused 0, downloaded 525, added 512
+Progress: resolved 530, reused 0, downloaded 525, added 520
+Progress: resolved 530, reused 0, downloaded 525, added 522
+Progress: resolved 530, reused 0, downloaded 525, added 523
+Progress: resolved 530, reused 0, downloaded 525, added 524
+Progress: resolved 530, reused 0, downloaded 525, added 525
+Progress: resolved 530, reused 0, downloaded 525, added 526
+Progress: resolved 530, reused 0, downloaded 525, added 527
+Progress: resolved 530, reused 0, downloaded 525, added 528
+Progress: resolved 530, reused 0, downloaded 525, added 529
+Progress: resolved 530, reused 0, downloaded 525, added 530
+Progress: resolved 530, reused 0, downloaded 525, added 530, done
+.../@embedded-postgres/linux-x64 postinstall$ node scripts/hydrate-symlinks.js
+.../node_modules/unrs-resolver postinstall$ node postinstall.js
+.../esbuild@0.21.5/node_modules/esbuild postinstall$ node install.js
+.../@embedded-postgres/linux-x64 postinstall: Done
+.../esbuild@0.21.5/node_modules/esbuild postinstall: Done
+.../node_modules/unrs-resolver postinstall: Done
+
+devDependencies:
++ @eslint/js 9.39.5
++ @typescript-eslint/eslint-plugin 8.71.1
++ @typescript-eslint/parser 8.71.1
++ eslint 9.39.5
++ eslint-config-prettier 9.1.2
++ globals 15.15.0
++ prettier 3.9.10
++ turbo 2.11.7
++ typescript 5.9.3
+
+packages/npm-workflo postinstall$ node scripts/postinstall.js
+packages/npm-workflo postinstall: @cortexstudio/workflo postinstall: setting up Python engine...
+packages/npm-workflo postinstall:   using Python 3.14.4 (python3)
+packages/npm-workflo postinstall:   creating venv...
+packages/npm-workflo postinstall:   installing wheels (transitive deps come from PyPI)...
+packages/npm-workflo postinstall: ✓ workflo engine installed
+packages/npm-workflo postinstall:   Run: workflo auth login     # first-run authentication
+packages/npm-workflo postinstall:        workflo run --repo <repo-url> --test   # needs Docker running
+packages/npm-workflo postinstall: Done
+Done in 6m 55.1s

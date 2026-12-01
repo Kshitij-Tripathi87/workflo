@@ -41,7 +41,7 @@ This document answers *how*: who does what, on which machines, in what loop, whe
 
 | Tier | Machine | What it can prove | Status today |
 |---|---|---|---|
-| **T1 — Local dev** | This WSL2 workstation (x86_64, 12 vCPU, 7 GB RAM, VT-x present) | Unit, contract, Go CLI, control plane with real PostgreSQL, runner protocol, offline verifier | Python 3.14 + uv, Node 26, make, bwrap present. **Missing:** Go, PostgreSQL, pnpm, working Docker, `/dev/kvm` |
+| **T1 — Local dev** | This WSL2 workstation (x86_64, 12 vCPU, 7 GB RAM, VT-x present) | Unit, contract, Go CLI, control plane with real PostgreSQL, runner protocol, offline verifier | Go 1.25.5, PostgreSQL 16.16, pnpm 9.12.0, CPython 3.11/3.12 installed (PILOT-008). **Missing:** working Docker, `/dev/kvm`, Firecracker/jailer (not authorized) |
 | **T2 — Dev KVM** | Same WSL2 with nested virtualization enabled | Firecracker boot, vsock, cgroup/netns plumbing — **development evidence only** (nested, non-representative host) | Not available: `/dev/kvm` absent; no `.wslconfig` |
 | **T3 — Acceptance KVM host** | Owner-authorized Linux x86_64 bare metal (or a cloud VM with nested-virt/bare-metal KVM) | Gate B, M1 acceptance (`REAL_KVM_TESTED`) | **Missing — D-10** |
 | **T4 — Staging pilot** | Owner host: control plane + Postgres + one KVM runner | Deployment, restore drill, staging M1 run | Built in P13 |
@@ -56,7 +56,7 @@ Rules:
 
 | # | Action | Why |
 |---|---|---|
-| S1 | Approve network installs: Go toolchain (official, checksum-verified), pnpm, PostgreSQL 16, Firecracker/jailer release, Python 3.11/3.12 via uv | Toolchains are missing |
+| S1 | **Approved (PILOT-007) and done (PILOT-008):** Go (official, checksum-verified), pnpm, PostgreSQL 16, Python 3.11/3.12 via uv — inside the WSL development environment only. **Firecracker and jailer are NOT authorized by S1**; their installation belongs to P8.1 and needs separate owner approval for a specific authorized host | Toolchains were missing |
 | S2 | **Not approved yet.** Leave `.wslconfig` unchanged. If later approved: `[wsl2]` `nestedVirtualization=true`, then `wsl --shutdown`; results are DEV_KVM only and never real-KVM acceptance | Optional dev Firecracker work |
 | S3 | Provide T3 access (SSH to a dedicated test host, no production data, no shared credentials) | Gate B / M1 |
 | S4 | **Approved.** Clean worktree from `origin/main`; the existing checkout is preserved untouched (no reset/clean/stash/overwrite) | Clean baseline |
@@ -132,20 +132,20 @@ Between checkpoints the agent proceeds autonomously through READY tasks.
 
 | Task | Phase | Objective | Output / acceptance |
 |---|---|---|---|
-| P0-01 | P0 | Create clean worktree from `origin/main`; record base SHA | `git worktree list`; base SHA in status log |
-| P0-02 | P0 | Align AGENTS.md (outside the Turborepo block), agent-workspace README and runbook headers with D-01 | Docs PR; no conflicting implementer statements remain (`rg` check) |
-| P0-03 | P0 | Commit master plan + this runbook on a docs branch | PR with both files |
-| P1-01 | P1 | Install pinned toolchains (Go, Python 3.11/3.12 via uv, pnpm, PostgreSQL) with provenance notes | `ENVIRONMENT.md` with versions and checksums |
-| P1-02 | P1 | Rerun schema export check + schema tests | Counts vs reported 312 |
-| P1-03 | P1 | Rerun Go CLI suite (`-race`, vet, gofmt, cross-builds) | Counts; binary digests |
-| P1-04 | P1 | Rerun Python CLI, control plane, worker, worker-engine, sandbox-runtime smoke | Counts vs reported baselines |
-| P1-05 | P1 | Real PostgreSQL RLS integration test with non-owner, no-BYPASSRLS role | Pass/fail + DB role evidence |
-| P1-06 | P1 | Dashboard lint/build; TS contracts/events tests | Counts |
-| P1-07 | P1 | CI workflow audit (17 workflows) | `CI-AUDIT.md` |
-| P1-08 | P1 | Script audit (`scripts/`, root installers) | `SCRIPT-AUDIT.md` |
-| P1-09 | P1 | Security spot audit (OAuth sealing, startup guards, direct inference, voice keys) | Severity-ranked findings |
-| P1-10 | P1 | Component disposition matrix | `DISPOSITION.md` → checkpoint C1 |
-| P2-01 | P2 | Draft `/v2` + runner protocol OpenAPI, error registry, SourceSpec V2, CLI contract, pilot profile/policy | Drafts + golden fixtures → checkpoint C2 |
+| P0-01 | P0 | **DONE** — clean worktree `impl/p0-baseline` from `origin/main` `6391996`; original checkout preserved (hash evidence) | `git worktree list`; base SHA in status log |
+| P0-02 | P0 | **DONE** — AGENTS.md (outside the Turborepo block), master context and 32 historical staffing docs aligned with D-01 | Commit `697a246`; review pending |
+| P0-03 | P0 | **Committed and pushed** on `impl/p0-baseline` (`697a246`, plus correction commit). **Outstanding:** documentation review PR creation and review | PR with both files |
+| P1-01 | P1 | **DONE** — toolchains installed with provenance notes | `baseline/BASELINE-REPORT.md` §1 |
+| P1-02 | P1 | **DONE** — Rerun schema export check + schema tests | Counts vs reported 312 |
+| P1-03 | P1 | **DONE** — Rerun Go CLI suite (`-race`, vet, gofmt, cross-builds) | Counts; binary digests |
+| P1-04 | P1 | **DONE** — Rerun Python CLI, control plane, worker, worker-engine, sandbox-runtime smoke | Counts vs reported baselines |
+| P1-05 | P1 | **DONE** — Real PostgreSQL RLS integration test with non-owner, no-BYPASSRLS role | Pass/fail + DB role evidence |
+| P1-06 | P1 | **DONE** — Dashboard lint/build; TS contracts/events tests | Counts |
+| P1-07 | P1 | **DONE** — CI workflow audit (17 workflows) | `CI-AUDIT.md` |
+| P1-08 | P1 | **DONE** — Script audit (`scripts/`, root installers) | `SCRIPT-AUDIT.md` |
+| P1-09 | P1 | **DONE** — Security spot audit (OAuth sealing, startup guards, direct inference, voice keys) | Severity-ranked findings |
+| P1-10 | P1 | **DONE (proposed)** — component disposition matrix | `baseline/DISPOSITION.md` → checkpoint C1 |
+| P2-01 | P2 | **DRAFT** — `/v2` + runner protocol, error registry, SourceSpec V2, CLI contract, pilot profile (prose draft; OpenAPI and golden fixtures follow C2 approval) | `contracts/M1-INTERFACE-DRAFT.md` → checkpoint C2 |
 
 P3 (CI/script rewrite) starts after P1-07/P1-08 and runs alongside P2.
 

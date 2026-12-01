@@ -233,3 +233,32 @@ LOCAL_INTEGRATION_TESTED only. Not independently reviewed; not REAL_KVM.
   (not approved; nothing consumes it).
 - BLOCKED here: dev golden runs (need root/bwrap privileges), real KVM.
 - No production code changed. Fixes await task contracts after C1.
+
+## PILOT-009 — C1 review corrections (2026-12-01)
+
+Independent review (ChatGPT GPT-6) of `697a246` requested corrections before C1.
+Documentation and evidence only; no production code changed.
+
+1. **Evidence packaging:** 21 of 37 manifest entries were missing on GitHub
+   because the repository `.gitignore` ignores `*.log`. Added a scoped
+   `docs/pilot/evidence/.gitignore` (`!*.log`), re-scanned the 21 logs for
+   secrets/personal paths (clean), and verified `sha256sum -c SHA256SUMS`
+   (37/37 OK). All 37 files are now tracked.
+2. **P1-10:** added `docs/pilot/baseline/DISPOSITION.md` (proposed
+   KEEP/HARDEN/REWRITE/FREEZE/NEW/NO-TOUCH per component, workflow and
+   script, with reasons, dependents and phase implications).
+3. **Install authorization:** runbook S1 now limits approved installs to Go,
+   pnpm, PostgreSQL 16 and Python 3.11/3.12 via uv. Firecracker/jailer moved
+   to P8.1 pending separate host-specific approval. Nested virtualization
+   remains unapproved.
+4. **Plan sync:** master plan §16 and runbook §7 reflect completed P0/P1
+   work; P0-03 marked committed with PR/review outstanding; next deliverable
+   is C1.
+5. **Interface draft (C2 completeness):** added §3a reuse of `/v1/auth/*`
+   device-flow endpoints (no new auth surface), §6.0 operator enrollment-token
+   issuance, §6.1 explicit runner-auth alternatives (mTLS vs signed request
+   tokens) without selecting one.
+
+Reviewer source-confirmed BL-02, SEC-01, SEC-02 and SEC-05 (source-level, not
+security acceptance). GitHub reported no Actions runs for the branch push;
+CI verification is not established by the push. C1 remains open.

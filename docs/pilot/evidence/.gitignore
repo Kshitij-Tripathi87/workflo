@@ -1,0 +1,3 @@
+# Evidence logs are review artifacts and must be committed despite the
+# repository-wide *.log ignore rule. Logs are sanitized before hashing.
+!*.log

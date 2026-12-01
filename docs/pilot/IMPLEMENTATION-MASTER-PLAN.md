@@ -429,7 +429,7 @@ Sizing: S (≤2 days), M (3–5 days), L (1–2 weeks), XL (2+ weeks) for one im
 
 | WP | Work (Gate B plan AG-010…016) |
 |---|---|
-| P8.1 | Harden `provision_firecracker.sh` (already pins v1.18.0 and verifies SHA-256): record digests in evidence, verify jailer separately, add signature/provenance check where available; host hardening checklist |
+| P8.1 | Harden `provision_firecracker.sh` (already pins v1.18.0 and verifies SHA-256): record digests in evidence, verify jailer separately, add signature/provenance check where available; host hardening checklist. **Installing Firecracker/jailer on any machine requires separate owner approval for that specific authorized host** (not covered by PILOT-007) |
 | P8.2 | NEW reproducible Firecracker guest image pipeline (kernel + rootfs with guest init, pinned Python/pytest; SBOM; signed digest manifest). `build_runtime_image.sh` builds the bwrap dev runtime image and stays as-is |
 | P8.3 | Admission: cryptographic binary/kernel/rootfs digest verification, cgroups v2, nft, vsock, capacity reservation |
 | P8.4 | Manager: jailer `--cgroup`/`--netns`, per-attempt CPU/memory/PID/IO limits, scratch disk, partial-start rollback, quarantine on uncertain state |
@@ -761,12 +761,23 @@ Indicative effort for one implementer (not a calendar commitment): P0–P3 ≈ 3
 
 ## 16. Immediate next actions
 
-1. Owner reviews and approves this plan (P0.1) and resolves D-01 (P0.2).
-2. Freeze the integration base SHA from current `main`.
-3. Start P1.1–P1.4: environment record, full suite rerun, CI audit, script audit.
-4. Begin securing the KVM host (D-10) in parallel.
-5. Schedule the ADR-0015…0020 ratification session (P2.1).
-6. Draft the `/v2` + runner protocol OpenAPI and CLI contract (P2.3, P2.4, P2.8) for approval.
+Completed (recorded in `docs/pilot/DECISIONS-AND-STATUS.md`):
+
+- Plan and runbook approved, D-01 resolved — PILOT-007.
+- Integration base frozen at `639199678e403bde7e3060efcb563c3113f4e160` (worktree branch `impl/p0-baseline`) — PILOT-008.
+- P1.1–P1.9 baseline work: environment, suite reruns, RLS validation, security spot-check, CI and script audits — PILOT-008.
+- P1.10 disposition matrix drafted — `docs/pilot/baseline/DISPOSITION.md`.
+- P2-01 interface draft prepared (not approved) — `docs/pilot/contracts/M1-INTERFACE-DRAFT.md`.
+
+Next, in order:
+
+1. **Checkpoint C1:** independent review (ChatGPT GPT-6) of the baseline evidence packet and `DISPOSITION.md`; owner accepts or amends dispositions and findings.
+2. After C1: P3 foundation fixes that change no product semantics — CI-09 vitest exit-code masking, PostgreSQL service in `control-plane.yml`, dependency/secret scanning.
+3. **Checkpoint C2:** ratify ADR-0015…0020; decide the open items in the interface draft (§12).
+4. After C2 and Tier 3 approval: P5 security fixes (BL-02, SEC-01/02/03/05).
+5. In parallel: owner secures the KVM test host (D-10, `docs/pilot/KVM-TEST-HOST-REQUIREMENTS.md`). Firecracker/jailer installation awaits separate approval in P8.1.
+
+No production code is written before C1 is accepted.
 
 ---
 
