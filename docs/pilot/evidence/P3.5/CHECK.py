@@ -10,7 +10,7 @@ if not __debug__:
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 BASE = '0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3'
-SOURCES = ['.github/workflows/control-plane.yml',
+SOURCES = ['.github/workflows/control-plane.yml', '.github/workflows/validate.yml',
            'apps/control-plane/tests/test_postgres_rls_integration.py',
            'apps/control-plane/tests/postgres_ci_setup.sql']
 PRODUCTION = ['apps/control-plane/app/services/api_key_service.py',
@@ -76,7 +76,7 @@ for folder, ref, count in [('P1-baseline', '2deb9469de97fcbc67a2da6547bbd5e13190
 pattern = rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|AKIA[0-9A-Z]{16}'
 for p in [*(HERE / name for name in manifest), *(ROOT / name for name in SOURCES)]:
     assert not re.search(pattern, p.read_bytes()), f'Credential-pattern review needed: {p.name}'
-print(f'PASS: {len(manifest)} artifacts, 3 changed source identities, 3 production identities unchanged')
+print(f'PASS: {len(manifest)} artifacts, 4 changed source identities, 3 production identities unchanged')
 print('PASS: 121 accepted P1 artifacts and 37 CI09 artifacts/eight source identities unchanged')
 if '--committed' in sys.argv:
     for p in [*(HERE / name for name in manifest), HERE / 'SHA256SUMS', *(ROOT / name for name in SOURCES + PRODUCTION)]:

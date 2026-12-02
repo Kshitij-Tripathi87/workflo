@@ -1,0 +1,20 @@
+Source: GitHub Actions job 143281527735, run 46829129858
+Head: 1155d5844003eac5eddb77383598ed34cf6d7445
+Fetched via GitHub connector; selected raw lines, not the full log.
+2026-12-02T07:01:10.4651585Z   -c "SELECT version(); SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user; SELECT tablename, policyname FROM pg_policies WHERE schemaname='public' ORDER BY tablename, policyname; SELECT relname, relrowsecurity, relforcerowsecurity, pg_get_userbyid(relowner) FROM pg_class WHERE relrowsecurity ORDER BY relname;"
+2026-12-02T07:01:10.5500703Z   current_user   | rolsuper | rolbypassrls
+2026-12-02T07:01:10.5502064Z  workflo_runtime | f        | f
+2026-12-02T07:01:59.1039026Z >           raise sa_exc.InvalidRequestError(
+2026-12-02T07:01:59.1039451Z                 "Could not refresh instance '%s'" % instance_str(instance)
+2026-12-02T07:01:59.1040343Z E           sqlalchemy.exc.InvalidRequestError: Could not refresh instance '<ApiKey at 0x7803b533f950>'
+2026-12-02T07:01:59.1041175Z /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/sqlalchemy/orm/session.py:3401: InvalidRequestError
+2026-12-02T07:01:59.1196652Z FAILED tests/test_postgres_rls_integration.py::test_real_postgres_forced_rls_and_api_key_auth - sqlalchemy.exc.InvalidRequestError: Could not refresh instance '<ApiKey at 0x7803b533f950>'
+2026-12-02T07:01:59.1198205Z ================== 1 failed, 185 passed, 2 warnings in 46.96s ==================
+2026-12-02T07:01:59.5965027Z ##[error]Process completed with exit code 1.
+
+Architecture Review job 143281527665, run 46829129856:
+2026-12-02T07:01:12.9278309Z    gate: pytest
+2026-12-02T07:01:58.1708946Z   Gates: 1/2 passed
+2026-12-02T07:01:58.1712144Z   Notes: Gates failed; LLM analysis skipped.
+2026-12-02T07:01:58.1716503Z FAIL: Exiting with code 1: gate failures detected.
+Architecture Review lacked PostgreSQL env/service. Its test failure is infrastructure configuration, not asserted BL-02 proof. It is corrected by provisioning the same database rather than bypassing the test.

@@ -10,6 +10,25 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Official library image, PostgreSQL 16.16; registry identity is recorded
+        # in docs/pilot/evidence/P3.5/results/image.json.
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Public credentials for this fresh CI fixture only; never production.
+      WORKFLO_TEST_POSTGRES_URL: postgresql+asyncpg://workflo_runtime:ci-runtime@127.0.0.1:5432/workflo_rls_ci
     permissions:
       contents: read
       security-events: write # Required for SARIF upload
@@ -43,9 +62,31 @@ jobs:
           pip install -e "./apps/sandbox-executor"
           pip install -e "./supervisor"
           pip install -e "./packages/cortex-auth[dev]"
-          pip install -e "./apps/control-plane[dev]"
+          pip install -e "./apps/control-plane[dev,postgres]" "asyncpg==0.32.0"
           pip install -e "./apps/workflo-cli[dev]"
           pip install -e "./apps/validation-cli[dev]"
+
+      - name: Provision separate PostgreSQL fixture roles
+        env:
+          PGPASSWORD: ci-admin
+        run: |
+          test -n "${WORKFLO_TEST_POSTGRES_URL:-}"
+          docker exec -i -e PGPASSWORD "${{ job.services.postgres.id }}" \
+            psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -f - \
+            < apps/control-plane/tests/postgres_ci_setup.sql
+      - name: Bootstrap schema and FORCE RLS as owner
+        env:
+          DATABASE_URL: postgresql+asyncpg://workflo_owner:ci-owner@127.0.0.1:5432/workflo_rls_ci
+        run: |
+          cd apps/control-plane
+          python -m app.db.bootstrap_schema
+      - name: Record real PostgreSQL role and policy evidence
+        env:
+          PGPASSWORD: ci-runtime
+        run: |
+          docker exec -e PGPASSWORD "${{ job.services.postgres.id }}" \
+            psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U workflo_runtime -d workflo_rls_ci \
+            -c "SELECT version(); SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user; SELECT tablename, policyname FROM pg_policies WHERE schemaname='public' ORDER BY tablename, policyname; SELECT relname, relrowsecurity, relforcerowsecurity, pg_get_userbyid(relowner) FROM pg_class WHERE relrowsecurity ORDER BY relname;"
 
       - name: Run architecture review
         id: validate

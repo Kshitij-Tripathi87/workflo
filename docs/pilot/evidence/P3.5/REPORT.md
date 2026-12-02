@@ -9,7 +9,7 @@ M1 or release acceptance.
 
 ## Scope
 
-Only the control-plane workflow, its existing PostgreSQL integration test, a
+Only the control-plane and Architecture Review workflows, the existing PostgreSQL integration test, a
 test-only SQL fixture, this evidence and scoped task-status documents change.
 No production service, transaction helper, RLS SQL, migration, auth/API/runner
 source or donor implementation is patched. Accepted P1 and CI-09 evidence remain
@@ -83,7 +83,7 @@ whitespace before hashing, retaining commands, messages, counts and exits.
 JUnit traceback trailing padding is also removed before hashing; test names,
 attributes, messages and failure counts are retained. `SHA256SUMS` covers this
 entire packet except itself. Source hashes identify the
-three changed workflow/test/fixture files; production-unchanged hashes are checked
+four changed workflow/test/fixture files; production-unchanged hashes are checked
 against base 0670bbb. Verification also checks accepted P1 and CI-09 artifacts
 against their committed manifests. No original source diff is copied into evidence.
 
@@ -93,3 +93,18 @@ as a draft and inspect the exact-head red job to establish that CI fails for
 BL-02 rather than setup or image failure. Independent review and owner decisions
 remain separate. No merge, production repair, donor integration, KVM installation
 or original-checkout reconciliation is authorized.
+
+## First-head CI and configuration reconciliation
+
+At `1155d5844003eac5eddb77383598ed34cf6d7445`, Control Plane CI run
+46829129858/job 143281527735 provisioned the pinned service, roles and schema
+successfully. It reported **185 passed, 1 failed, zero skipped**, two warnings,
+exit 1 at the same BL-02 refresh. Selected raw log lines and links/identities are
+retained in `results/first-head-ci.log`.
+
+Architecture Review run 46829129856/job 143281527665 also invokes this suite,
+but lacked PostgreSQL configuration and failed its pytest gate. Issue #101's
+allowlist was expanded to `validate.yml` before editing. It now provisions the
+identical service, runtime URL, driver, owner bootstrap and policy evidence.
+`RECONCILE_CI.py` records that edit. Its report upload/final failure behavior is
+unchanged; the known defect must stay visible. New exact-head CI is pending.

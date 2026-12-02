@@ -173,3 +173,12 @@ OUTPUT: Found 1 error (1 fixed, 0 remaining).
 COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-postgres/apps/control-plane/tests/test_postgres_rls_integration.py
 ACTUAL EXIT: 0
 OUTPUT: results/ruff-windows-final.log
+
+Follow-up 2026-12-02; command-start timestamp not captured:
+CWD: <repo>
+COMMAND: rtk proxy wsl -d Ubuntu --exec python3 <repo>/.worktrees/impl-p3-postgres/docs/pilot/evidence/P3.5/RECONCILE_CI.py
+ACTUAL EXIT: 0
+OUTPUT: Copied identical service/env/provision/bootstrap/evidence steps; gates unchanged
+GitHub connector read: run 46829129858 job 143281527735 at 1155d5844003eac5eddb77383598ed34cf6d7445
+OBSERVED CI PROCESS EXIT: 1; 185 passed, 1 failed, zero skipped, two warnings
+OUTPUT: results/first-head-ci.log
