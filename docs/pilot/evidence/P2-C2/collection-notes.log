@@ -1,0 +1,13 @@
+2026-12-02; command-start timestamps not captured for these wrapper invocations.
+CWD: <repo>
+COMMAND: rtk proxy wsl -d Ubuntu --exec python3 <repo>/.worktrees/impl-p2-c2/docs/pilot/evidence/P2-C2/COLLECT.py
+ACTUAL EXIT: 1
+Reason: guessed outbox_service.py path did not exist. Located run_service.py
+through rg --files and corrected the read-only collection path. No source changed.
+COMMAND: rtk proxy wsl -d Ubuntu --exec python3 <repo>/.worktrees/impl-p2-c2/docs/pilot/evidence/P2-C2/COLLECT.py
+ACTUAL EXIT: 0
+OUTPUT: Collected 32 exact Git-object identities; three donor diffs and selected numbered source excerpts
+CHANGE: added actual PR #78 internal/auth/client.go and store.go paths.
+COMMAND: rtk proxy wsl -d Ubuntu --exec python3 <repo>/.worktrees/impl-p2-c2/docs/pilot/evidence/P2-C2/COLLECT.py
+ACTUAL EXIT: 0
+OUTPUT: Collected 34 exact Git-object identities; three donor diffs and selected numbered source excerpts

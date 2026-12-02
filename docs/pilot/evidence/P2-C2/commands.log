@@ -1,0 +1,199 @@
+UTC: 2026-12-02T07:33:55.958649+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:AGENTS.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:56.156852+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:PRODUCT_BOUNDARIES.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:56.327414+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/agent-workspace/API-CONTRACT-FREEZE-M1.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:56.500961+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/agent-workspace/CLI-PRODUCT-SPEC.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:56.732472+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/pilot/contracts/M1-INTERFACE-DRAFT.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:56.913094+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:packages/workflo-schema/src/workflo_schema/contracts/canonical.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:57.116205+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:worker/src/workflo_worker_host/assignment.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:57.293653+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:apps/control-plane/app/api/oauth.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:57.473441+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:apps/control-plane/app/api/v1/auth.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:57.639614+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:apps/control-plane/app/services/run_service.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:57.835687+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:apps/workflo-cli-go/go.mod
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:58.069052+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:apps/workflo-cli-go/internal/cli/cli.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:58.290410+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0015-canonical-contracts-home.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:58.516326+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0016-canonical-json-and-evidence-chain.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:58.703390+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0017-run-lifecycle-and-outcomes.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:58.891052+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0018-receipt-v5.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.062325+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0019-policy-admission.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.250473+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3:docs/adr/ADR-0020-event-finding-evidence-contracts.md
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.430913+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git ls-tree -r --name-only 140e373d3f37f642ba6b5ff389a68a20ffc12e8d apps/workflo-cli-go apps/control-plane
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.620691+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git diff --name-only 639199678e403bde7e3060efcb563c3113f4e160...140e373d3f37f642ba6b5ff389a68a20ffc12e8d
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.813746+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 140e373d3f37f642ba6b5ff389a68a20ffc12e8d:apps/workflo-cli-go/go.mod
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:33:59.987468+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 140e373d3f37f642ba6b5ff389a68a20ffc12e8d:apps/workflo-cli-go/internal/auth/client.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.135729+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 140e373d3f37f642ba6b5ff389a68a20ffc12e8d:apps/workflo-cli-go/internal/auth/store.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.269795+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 140e373d3f37f642ba6b5ff389a68a20ffc12e8d:apps/workflo-cli-go/internal/cli/run.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.399493+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git ls-tree -r --name-only 566a89557e000d74cf5ded20e3aefd5cbfd34bbb apps/workflo-cli-go apps/control-plane
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.547407+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git diff --name-only 639199678e403bde7e3060efcb563c3113f4e160...566a89557e000d74cf5ded20e3aefd5cbfd34bbb
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.691555+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/workflo-cli-go/go.mod
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.823258+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/workflo-cli-go/internal/oauth/client.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:00.963396+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/workflo-cli-go/internal/credstore/store.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.095953+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/workflo-cli-go/internal/cli/run.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.234403+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/control-plane/app/api/v2.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.377125+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 566a89557e000d74cf5ded20e3aefd5cbfd34bbb:apps/control-plane/integration_tests/test_v2_postgres_concurrency.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.506517+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git ls-tree -r --name-only 9667c1d56cd91bd2e9751f1ffb1087e707037d5d apps/workflo-cli-go apps/control-plane
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.657544+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git diff --name-only 639199678e403bde7e3060efcb563c3113f4e160...9667c1d56cd91bd2e9751f1ffb1087e707037d5d
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.801281+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/workflo-cli-go/go.mod
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:01.938699+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/workflo-cli-go/internal/oauth/client.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:02.074682+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/workflo-cli-go/internal/credstore/store.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:02.211470+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/workflo-cli-go/internal/cli/run.go
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:02.345366+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/control-plane/app/api/v2.py
+ACTUAL EXIT: 0
+
+UTC: 2026-12-02T07:34:02.468602+00:00
+CWD: <repo>/.worktrees/impl-p2-c2
+COMMAND: git show 9667c1d56cd91bd2e9751f1ffb1087e707037d5d:apps/control-plane/integration_tests/test_v2_postgres_concurrency.py
+ACTUAL EXIT: 0

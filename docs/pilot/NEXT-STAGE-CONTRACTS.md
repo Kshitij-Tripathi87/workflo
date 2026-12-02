@@ -107,6 +107,18 @@ Deliver a decision matrix, proposed contract text/fixtures and V1 compatibility
 criteria for the owner and independent reviewer. Unresolved choices stay open;
 no production integration may consume an unapproved draft.
 
+## Current review handoff (2 December 2026)
+
+- #99 / PR #100: CI09 at `0670bbb`; five workflows/twelve jobs passed;
+  independent acceptance pending.
+- #101 / draft PR #102: PostgreSQL infrastructure at `f17be77`; both real-PG
+  workflows expose BL-02. Five other workflows pass. Keep red/unmerged; no P5 fix.
+- #103 / `impl/p2-c2`: [C2 decision packet](contracts/C2-DECISION-PACKET.md),
+  20 proposed decisions and exact-commit donor comparison. Owner ratification,
+  independent review and executable fixture task issuance remain pending.
+- Scans/SBOMs, provenance/frozen dependencies, scripts and compatible-mode cgroup
+  triage remain separate unfinished P3 scopes. Overall P3 is not fully green.
+
 ## P5.7 / BL-02 — blocked handoff only
 
 Required dependencies: C2 ratification and **specific written C3 owner approval**.

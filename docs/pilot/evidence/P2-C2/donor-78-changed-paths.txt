@@ -1,0 +1,11 @@
+.github/workflows/native-cli.yml
+apps/workflo-cli-go/README.md
+apps/workflo-cli-go/go.mod
+apps/workflo-cli-go/go.sum
+apps/workflo-cli-go/internal/auth/client.go
+apps/workflo-cli-go/internal/auth/client_test.go
+apps/workflo-cli-go/internal/auth/store.go
+apps/workflo-cli-go/internal/auth/store_test.go
+apps/workflo-cli-go/internal/cli/auth.go
+apps/workflo-cli-go/internal/cli/auth_test.go
+apps/workflo-cli-go/internal/cli/cli.go

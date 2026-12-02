@@ -1,0 +1,831 @@
+
+## PR #78 @ 140e373d3f37f642ba6b5ff389a68a20ffc12e8d: apps/workflo-cli-go/go.mod
+1: module github.com/Kshitij-Tripathi87/workflo/apps/workflo-cli-go
+2:
+3: go 1.25.5
+4:
+5: require github.com/zalando/go-keyring v0.2.8
+6:
+7: require (
+
+## PR #78 @ 140e373d3f37f642ba6b5ff389a68a20ffc12e8d: apps/workflo-cli-go/internal/auth/client.go
+31:     ErrDeviceExpired   = errors.New("device authorization expired")
+32:     clientIDPattern    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+33:     scopePattern       = regexp.MustCompile(`^[A-Za-z0-9:._-]{1,128}$`)
+34:     userCodePattern    = regexp.MustCompile(`^[A-Za-z0-9-]{4,32}$`)
+35:     allowedOAuthErrors = map[string]bool{
+36:             "authorization_pending":   true,
+43:             "unauthorized_client":     true,
+44:             "unsupported_grant_type":  true,
+45:             "invalid_scope":           true,
+46:             "server_error":            true,
+47:             "temporarily_unavailable": true,
+62: type DeviceCode struct {
+63:     DeviceCode              string
+64:     UserCode                string
+65:     VerificationURI         string
+66:     VerificationURIComplete string
+74:     TokenType    string
+75:     ExpiresIn    time.Duration
+76:     Scope        string
+77: }
+78:
+94:             Proxy: nil,
+95:             DialContext: (&net.Dialer{
+96:                     Timeout:   5 * time.Second,
+97:                     KeepAlive: 30 * time.Second,
+98:             }).DialContext,
+99:             TLSHandshakeTimeout:    5 * time.Second,
+100:            ResponseHeaderTimeout:  10 * time.Second,
+101:            MaxResponseHeaderBytes: 8192,
+102:            DisableCompression:     true,
+104:    }
+105:    client := &http.Client{
+106:            Timeout:   15 * time.Second,
+107:            Transport: transport,
+108:            CheckRedirect: func(*http.Request, []*http.Request) error {
+131:    }
+132:    u, err := url.Parse(raw)
+133:    if err != nil || u.Opaque != "" || u.Hostname() == "" || u.User != nil ||
+134:            u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+135:            (u.Path != "" && u.Path != "/") || u.RawPath != "" ||
+161: }
+162:
+163: func (c *Client) RequestDeviceCode(ctx context.Context, clientID string, scopes []string) (DeviceCode, error) {
+164:    if c == nil || c.origin == nil || !clientIDPattern.MatchString(clientID) || !validScopes(scopes) {
+165:            return DeviceCode{}, ErrInvalidResponse
+166:    }
+167:    form := url.Values{
+168:            "client_id": {clientID},
+169:            "scope":     {strings.Join(scopes, " ")},
+170:    }
+171:    status, body, err := c.postForm(ctx, "/oauth/device/authorize", form)
+172:    if err != nil {
+173:            return DeviceCode{}, err
+178:    var raw struct {
+179:            DeviceCode              string `json:"device_code"`
+180:            UserCode                string `json:"user_code"`
+181:            VerificationURI         string `json:"verification_uri"`
+182:            VerificationURIComplete string `json:"verification_uri_complete"`
+188:    }
+189:    if raw.DeviceCode == "" || len(raw.DeviceCode) > 4096 ||
+190:            !userCodePattern.MatchString(raw.UserCode) ||
+191:            raw.ExpiresIn < 1 || raw.ExpiresIn > int(maxDeviceTTL/time.Second) ||
+192:            raw.Interval < 1 || raw.Interval > 60 {
+193:            return DeviceCode{}, ErrInvalidResponse
+194:    }
+195:    if !c.validVerificationURL(raw.VerificationURI, false, raw.UserCode) {
+196:            return DeviceCode{}, ErrInvalidResponse
+197:    }
+198:    complete := raw.VerificationURIComplete
+199:    if complete == "" {
+200:            complete = raw.VerificationURI + "?user_code=" + url.QueryEscape(raw.UserCode)
+201:    }
+202:    if !c.validVerificationURL(complete, true, raw.UserCode) {
+203:            return DeviceCode{}, ErrInvalidResponse
+204:    }
+205:    return DeviceCode{
+206:            DeviceCode:              raw.DeviceCode,
+207:            UserCode:                raw.UserCode,
+208:            VerificationURI:         raw.VerificationURI,
+209:            VerificationURIComplete: complete,
+213: }
+214:
+215: func (c *Client) validVerificationURL(raw string, complete bool, userCode string) bool {
+216:    if raw == "" || len(raw) > maxOriginBytes {
+217:            return false
+218:    }
+219:    u, err := url.Parse(raw)
+220:    if err != nil || u.User != nil || u.Fragment != "" || u.RawPath != "" ||
+221:            u.Scheme != c.origin.Scheme || !strings.EqualFold(u.Host, c.origin.Host) ||
+222:            u.Path != "/device" {
+227:    }
+228:    query, err := url.ParseQuery(u.RawQuery)
+229:    return err == nil && len(query) == 1 && len(query["user_code"]) == 1 &&
+230:            query.Get("user_code") == userCode
+231: }
+232:
+233: // PollForToken follows the server's interval and RFC 8628 slow_down behavior.
+234: // Context cancellation is honored during waits and requests.
+235: func (c *Client) PollForToken(ctx context.Context, device DeviceCode, clientID string, scopes []string) (TokenResponse, error) {
+236:    if c == nil || !clientIDPattern.MatchString(clientID) || !validScopes(scopes) ||
+237:            device.DeviceCode == "" || len(device.DeviceCode) > 4096 ||
+238:            device.Interval < time.Second || device.Interval > 60*time.Second ||
+262:                    "client_id":   {clientID},
+263:            }
+264:            status, body, err := c.postForm(ctx, "/oauth/token", form)
+265:            if err != nil {
+266:                    return TokenResponse{}, err
+267:            }
+268:            if status == http.StatusOK {
+269:                    return parseTokenResponse(body, scopes)
+270:            }
+271:            oauthErr := oauthError(body)
+288: }
+289:
+290: func (c *Client) RefreshToken(ctx context.Context, refreshToken, clientID string, scopes []string) (TokenResponse, error) {
+291:    if c == nil || refreshToken == "" || len(refreshToken) > 4096 ||
+292:            !clientIDPattern.MatchString(clientID) || !validScopes(scopes) {
+293:            return TokenResponse{}, ErrInvalidResponse
+294:    }
+298:            "client_id":     {clientID},
+299:    }
+300:    status, body, err := c.postForm(ctx, "/oauth/token", form)
+301:    if err != nil {
+302:            return TokenResponse{}, err
+305:            return TokenResponse{}, oauthError(body)
+306:    }
+307:    return parseTokenResponse(body, scopes)
+308: }
+309:
+317:            "client_id":       {clientID},
+318:    }
+319:    status, body, err := c.postForm(ctx, "/oauth/revoke", form)
+320:    if err != nil {
+321:            return err
+365: }
+366:
+367: func parseTokenResponse(body []byte, requestedScopes []string) (TokenResponse, error) {
+368:    var raw struct {
+369:            AccessToken  string `json:"access_token"`
+371:            TokenType    string `json:"token_type"`
+372:            ExpiresIn    int    `json:"expires_in"`
+373:            Scope        string `json:"scope"`
+374:    }
+375:    if json.Unmarshal(body, &raw) != nil ||
+380:            return TokenResponse{}, ErrInvalidResponse
+381:    }
+382:    scope := strings.Fields(raw.Scope)
+383:    if raw.Scope == "" {
+384:            scope = requestedScopes // OAuth permits omission when the grant is unchanged.
+385:    }
+386:    requested := make(map[string]bool, len(requestedScopes))
+387:    for _, required := range requestedScopes {
+388:            requested[required] = true
+389:    }
+390:    granted := make(map[string]bool, len(scope))
+391:    for _, item := range scope {
+392:            // Fail closed on unexpected or duplicate scopes. A token response
+393:            // must never silently broaden the CLI's requested authority.
+394:            if !scopePattern.MatchString(item) || !requested[item] || granted[item] {
+395:                    return TokenResponse{}, ErrInvalidResponse
+396:            }
+397:            granted[item] = true
+398:    }
+399:    for _, required := range requestedScopes {
+400:            if !granted[required] {
+401:                    return TokenResponse{}, ErrInvalidResponse
+407:            TokenType:    "Bearer",
+408:            ExpiresIn:    time.Duration(raw.ExpiresIn) * time.Second,
+409:            Scope:        strings.Join(scope, " "),
+410:    }, nil
+411: }
+412:
+413: func validScopes(scopes []string) bool {
+414:    if len(scopes) == 0 || len(scopes) > 32 {
+415:            return false
+416:    }
+417:    seen := make(map[string]bool, len(scopes))
+418:    for _, scope := range scopes {
+419:            if !scopePattern.MatchString(scope) || seen[scope] {
+420:                    return false
+421:            }
+422:            seen[scope] = true
+423:    }
+424:    return true
+
+## PR #78 @ 140e373d3f37f642ba6b5ff389a68a20ffc12e8d: apps/workflo-cli-go/internal/auth/store.go
+9:      "strings"
+10:
+11:     "github.com/zalando/go-keyring"
+12: )
+13:
+14: const (
+15:     keyringService         = "com.cortexstudio.workflo-cli"
+16:     activeSessionKey       = "active-session"
+17:     sessionIDPatternLength = 32
+37: }
+38:
+39: // KeyringStore persists refresh credentials in the native OS vault. It has no
+40: // plaintext-file fallback: a missing/unavailable vault is a hard error.
+41: type KeyringStore struct{}
+42:
+43: func NewKeyringStore() *KeyringStore { return &KeyringStore{} }
+44:
+45: func (s *KeyringStore) Save(session Session) error {
+46:     if session.RefreshToken == "" || len(session.RefreshToken) > 2400 {
+47:             return ErrInvalidSession
+51:     }
+52:
+53:     oldID, oldErr := keyring.Get(keyringService, activeSessionKey)
+54:     if oldErr != nil && !errors.Is(oldErr, keyring.ErrNotFound) {
+55:             return ErrCredentialStore
+56:     }
+66:     }
+67:     for key, value := range values {
+68:             if err := keyring.Set(keyringService, key, value); err != nil {
+69:                     for cleanupKey := range values {
+70:                             _ = keyring.Delete(keyringService, cleanupKey)
+71:                     }
+72:                     return ErrCredentialStore
+75:     // The active pointer is written last: readers see either the old complete
+76:     // session or the new complete session, never a partially-written one.
+77:     if err := keyring.Set(keyringService, activeSessionKey, id); err != nil {
+78:             for key := range values {
+79:                     _ = keyring.Delete(keyringService, key)
+80:             }
+81:             return ErrCredentialStore
+84:             oldPrefix := "session:" + oldID + ":"
+85:             for _, suffix := range []string{"base_url", "refresh_token", "allow_insecure"} {
+86:                     _ = keyring.Delete(keyringService, oldPrefix+suffix)
+87:             }
+88:     }
+90: }
+91:
+92: func (s *KeyringStore) Load() (Session, bool, error) {
+93:     id, err := keyring.Get(keyringService, activeSessionKey)
+94:     if errors.Is(err, keyring.ErrNotFound) {
+95:             return Session{}, false, nil
+96:     }
+102:    }
+103:    prefix := "session:" + id + ":"
+104:    baseURL, baseErr := keyring.Get(keyringService, prefix+"base_url")
+105:    refresh, refreshErr := keyring.Get(keyringService, prefix+"refresh_token")
+106:    allow, allowErr := keyring.Get(keyringService, prefix+"allow_insecure")
+107:    if baseErr != nil || refreshErr != nil || allowErr != nil ||
+108:            refresh == "" || len(refresh) > 2400 {
+121: }
+122:
+123: func (s *KeyringStore) Clear() error {
+124:    err := keyring.DeleteAll(keyringService)
+125:    if err != nil && !errors.Is(err, keyring.ErrNotFound) {
+126:            return ErrCredentialStore
+127:    }
+131: // RenewAccessToken rotates the refresh token before returning the short-lived
+132: // access token to a caller. The access token remains in memory only.
+133: func RenewAccessToken(ctx context.Context, store Store, clientID string, scopes []string) (TokenResponse, error) {
+134:    session, found, err := store.Load()
+135:    if err != nil {
+144:    }
+145:    defer client.Close()
+146:    token, err := client.RefreshToken(ctx, session.RefreshToken, clientID, scopes)
+147:    if err != nil {
+148:            return TokenResponse{}, err
+
+## PR #78 @ 140e373d3f37f642ba6b5ff389a68a20ffc12e8d: apps/workflo-cli-go/internal/cli/run.go
+14: )
+15:
+16: type dryRunPlan struct {
+17:     Mode               string `json:"mode"`
+18:     Repository         string `json:"repository"`
+30: func runPreview(args []string, out, errOut io.Writer) int {
+31:     if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+32:             _, err := fmt.Fprint(out, "Usage: workflo run --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run [--json]\n\nOffline syntax preview only; no sandbox is created and no request is submitted.\n")
+33:             if err != nil {
+34:                     fmt.Fprintln(errOut, "error: could not write run help")
+55:                     i++
+56:                     values[flag] = args[i]
+57:             case "--test", "--dry-run", "--json":
+58:             default:
+59:                     valid = false
+76:     }
+77:     sha := values["--ref"]
+78:     if !fullCommit.MatchString(sha) || sha == strings.Repeat("0", 40) || !seen["--test"] || !seen["--dry-run"] {
+79:             valid = false
+80:     }
+81:     if !valid {
+82:             fmt.Fprintln(errOut, "error: dry-run requires --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run; submission is not implemented")
+83:             return ConfigurationError
+84:     }
+85:     plan := dryRunPlan{
+86:             Mode: "dry-run", Repository: repo, Commit: sha, Stage: "test",
+87:             Admission: "NOT_SUBMITTED", SourceVerification: "NOT_VERIFIED",
+88:             PolicyVerification: "NOT_VERIFIED", Sandbox: "NOT_CREATED",
+93:             err = json.NewEncoder(out).Encode(plan)
+94:     } else {
+95:             _, err = fmt.Fprintf(out, "Dry run — syntax preview only\nRepository: %s\nCommit: %s\nStage: %s\nAdmission: %s\nSource: %s\nPolicy: %s\nSandbox: %s\n%s\n", plan.Repository, plan.Commit, plan.Stage, plan.Admission, plan.SourceVerification, plan.PolicyVerification, plan.Sandbox, plan.Limitations)
+96:     }
+97:     if err != nil {
+98:             fmt.Fprintln(errOut, "error: could not write dry-run preview")
+99:             return 6
+100:    }
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/workflo-cli-go/go.mod
+1: module github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go
+2:
+3: go 1.23
+4:
+5: require gopkg.in/yaml.v3 v3.0.1
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/workflo-cli-go/internal/oauth/client.go
+1: // Package oauth implements the control plane's RFC 8628 device authorization
+2: // flow exactly as it exists in apps/control-plane/app/api/v1/auth.py.
+3: //
+4: // Endpoints used (all form-encoded, all under /v1):
+5: //
+6: //   POST /v1/auth/device/code     -> device_code, user_code, verification URIs
+7: //   POST /v1/auth/device/token    -> access/refresh token, or an RFC error
+8: //   POST /v1/auth/token/refresh   -> rotated access/refresh token
+9: //   POST /v1/auth/token/revoke    -> RFC 7009 revocation
+10: //
+11: // The package invents no endpoints and no request fields. Errors are the
+33: const (
+34:     // WorkfloClientID is the only client_id this CLI may use. The control
+35:     // plane rejects unknown clients and allows workflo_cli a fixed scope set;
+36:     // the CLI does not request scopes the server would refuse.
+37:     WorkfloClientID = "workflo_cli"
+38:
+47:     TokenHintAccess  = "access_token"
+48:
+49:     deviceCodePath  = "/v1/auth/device/code"
+50:     deviceTokenPath = "/v1/auth/device/token"
+51:     refreshPath     = "/v1/auth/token/refresh"
+52:     revokePath      = "/v1/auth/token/revoke"
+53: )
+54:
+66:     Sleep        func(ctx context.Context, d time.Duration) error
+67:     NewRequestID func() string
+68:     UserAgent    string
+69: }
+70:
+77:     sleep        func(ctx context.Context, d time.Duration) error
+78:     newRequestID func() string
+79:     userAgent    string
+80: }
+81:
+83: type DeviceCode struct {
+84:     DeviceCode              string `json:"device_code"`
+85:     UserCode                string `json:"user_code"`
+86:     VerificationURI         string `json:"verification_uri"`
+87:     VerificationURIComplete string `json:"verification_uri_complete"`
+96:     ExpiresIn    int    `json:"expires_in"`
+97:     RefreshToken string `json:"refresh_token"`
+98:     Scope        string `json:"scope"`
+99: }
+100:
+156:            return nil, &Error{Code: "invalid_request", Description: "control-plane URL must be http or https"}
+157:    }
+158:    if parsed.User != nil {
+159:            return nil, &Error{Code: "invalid_request", Description: "control-plane URL must not embed credentials"}
+160:    }
+169:    hc := cfg.HTTPClient
+170:    if hc == nil {
+171:            hc = &http.Client{Timeout: 30 * time.Second}
+172:    }
+173:    now := cfg.Now
+183:            newID = apiclient.RequestID
+184:    }
+185:    ua := cfg.UserAgent
+186:    if ua == "" {
+187:            ua = "workflo-cli/" + version.Version
+194:            sleep:        sleep,
+195:            newRequestID: newID,
+196:            userAgent:    ua,
+197:    }, nil
+198: }
+216:            return DeviceCode{}, err
+217:    }
+218:    if out.DeviceCode == "" || out.UserCode == "" || out.VerificationURI == "" {
+219:            return DeviceCode{}, &Error{Code: "invalid_response", Description: "device code response is missing required fields"}
+220:    }
+222: }
+223:
+224: // PollForToken waits for the user to approve the device and returns the grant.
+225: //
+226: // It follows RFC 8628 §3.4: poll no faster than interval, honor
+331:
+332: func (c *Client) post(ctx context.Context, path string, form url.Values, out any) error {
+333:    ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+334:    defer cancel()
+335:
+344:    req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+345:    req.Header.Set("Accept", "application/json")
+346:    req.Header.Set("User-Agent", c.userAgent)
+347:    req.Header.Set("X-Request-ID", requestID)
+348:    req.Header.Set("X-Workflo-CLI", version.CLIAPI)
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/workflo-cli-go/internal/credstore/store.go
+2: //
+3: // The CLI spec requires an OS credential store where available and a
+4: // restricted-file fallback only where a platform vault is unavailable, with
+5: // the fallback explicitly disclosed. This build implements the file fallback
+6: // only; Describe reports exactly that so no command can imply vault-grade
+7: // custody. Values are never logged, printed or included in errors.
+53:             }
+54:     }
+55:     base, err := os.UserConfigDir()
+56:     if err != nil {
+57:             return "", fmt.Errorf("cannot determine user config directory: %w", err)
+58:     }
+59:     return filepath.Join(base, "workflo", "credentials.json"), nil
+68: //
+69: // It is NOT encrypted at rest. On platforms with an OS vault this backend
+70: // should not be selected; the current CLI reports the fallback honestly via
+71: // Describe.
+72: type FileStore struct {
+96: func (s *FileStore) Path() string { return s.path }
+97:
+98: // Describe reports the fallback backend and discloses the missing encryption.
+99: func (s *FileStore) Describe() Description {
+100:    return Description{
+233:    KeyRefreshToken = "refresh_token"
+234:    KeySubject      = "subject"
+235:    KeyScopes       = "scopes"
+236:    KeyExpiresAt    = "expires_at"
+237:    KeyAPIBaseURL   = "api_base_url"
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/workflo-cli-go/internal/cli/run.go
+68:     profile := fs.String("profile", "python-pytest@1", "run profile")
+69:     policy := fs.String("policy", "m1-default", "policy ID")
+70:     policyDigest := fs.String("policy-digest", "sha256:local", "policy digest")
+71:     runner := fs.String("runner-pool", "default-linux-x86_64", "runner pool")
+72:     key := fs.String("idempotency-key", "", "idempotency key; generated when omitted")
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/control-plane/app/api/v2.py
+1: """Pilot user-authenticated run API.
+2:
+3: Phase 1 admits and reports run requests only. It deliberately does NOT create
+4: dispatch-outbox rows, attempts, or sandbox execution work. The /v1 execution
+5: path remains unchanged.
+6: """
+19:
+20: from app.core.security import verify_bearer_token
+21: from app.db.database import get_db, set_user_context
+22: from app.db.models import TestRun, User
+23: from app.services.authorization import authorize_project
+24:
+63:
+64:
+65: def _fingerprint(canonical: dict) -> str:
+66:     return hashlib.sha256(
+67:         json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+68:     ).hexdigest()
+69:
+95:         )
+96:
+97:     token, user = await verify_bearer_token(authorization, db)
+98:     user_id = str(user.id)
+99:     if "workflo:runs:create" not in (token.scopes or []):
+100:         raise HTTPException(status_code=403, detail="Missing required scope")
+101:
+102:     context = await authorize_project(
+103:         db, user, body.organization_id, body.project_id, "run:create"
+104:     )
+105:     canonical = body.model_dump(mode="json")
+106:     fingerprint = _fingerprint(canonical)
+107:     existing = (
+108:         await db.execute(
+121:
+122:     # Phase 1 is admission-only: persist the request record, but DO NOT create
+123:     # a RunAttempt or DispatchOutbox. The production dispatcher must have no
+124:     # work item to claim, and SandboxExecutor cannot be invoked by this route.
+125:     spec = {
+126:         "source": canonical["source"],
+127:         "profile": canonical["profile"],
+128:         "policy": canonical["policy"],
+129:         "runner_pool": body.runner_pool,
+130:         "request_fingerprint": fingerprint,
+134:         project_id=context.project.id,
+135:         goal="smoke",
+136:         status="queued",
+137:         spec_json=spec,
+138:         idempotency_key=idempotency_key,
+147:         # before reading the winning row.
+148:         await db.rollback()
+149:         await set_user_context(db, user_id)
+150:         user = await db.get(User, user_id)
+151:         if user is None:
+152:             raise HTTPException(status_code=401, detail="Authenticated user no longer exists")
+153:         context = await authorize_project(
+154:             db, user, body.organization_id, body.project_id, "run:create"
+155:         )
+156:         existing = (
+183:     db: AsyncSession = Depends(get_db),
+184: ):
+185:     token, user = await verify_bearer_token(authorization, db)
+186:     if "workflo:runs:read" not in (token.scopes or []):
+187:         raise HTTPException(status_code=403, detail="Missing required scope")
+188:     context = await authorize_project(db, user, organization_id, project_id, "run:read")
+189:     run = (
+190:         await db.execute(
+
+## PR #96 @ 566a89557e000d74cf5ded20e3aefd5cbfd34bbb: apps/control-plane/integration_tests/test_v2_postgres_concurrency.py
+15: # Set before importing the application/settings/database modules.
+16: import os
+17: os.environ.setdefault("RLS_ENABLED", "false")
+18:
+19: from app.api import v2
+21: from app.db.base import Base
+22: from app.db.models import (
+23:     DispatchOutbox,
+24:     Organization,
+25:     OrganizationMembership,
+26:     Project,
+27:     RunAttempt,
+28:     TestRun,
+29:     User,
+30: )
+31: from app.main import create_app
+32:
+33:
+34: USER_ID = "00000000-0000-4000-8000-000000000001"
+35: ORG_ID = "00000000-0000-4000-8000-000000000002"
+36: PROJECT_ID = "00000000-0000-4000-8000-000000000003"
+44:         "source": {"provider": "github", "repository": "owner/repository", "commit": commit},
+45:         "profile": {"id": "python-pytest", "version": "1"},
+46:         "policy": {"id": "m1-default", "digest": "sha256:12345678"},
+47:         "runner_pool": "default-linux-x86_64",
+48:     }
+65:         await db.flush()
+66:         db.add(
+67:             User(
+68:                 id=USER_ID,
+69:                 email="phase1-concurrency@example.invalid",
+70:                 password_hash="not-used-by-this-test",
+75:         await db.flush()
+76:         db.add(
+77:             OrganizationMembership(
+78:                 id="00000000-0000-4000-8000-000000000004",
+79:                 organization_id=ORG_ID,
+80:                 user_id=USER_ID,
+81:                 role="developer",
+82:                 status="active",
+90:     gate = asyncio.Event()
+91:     lock = asyncio.Lock()
+92:     token = SimpleNamespace(scopes=["workflo:runs:create", "workflo:runs:read"])
+93:     user = SimpleNamespace(id=USER_ID)
+94:
+95:     async def fake_verify(authorization, db):
+103:                 gate.set()
+104:         await gate.wait()
+105:         return token, user
+106:
+107:     monkeypatch.setattr(v2, "verify_bearer_token", fake_verify)
+140:     async with database.async_session_factory() as db:
+141:         run_count = await db.scalar(select(func.count()).select_from(TestRun))
+142:         outbox_count = await db.scalar(select(func.count()).select_from(DispatchOutbox))
+143:         attempt_count = await db.scalar(select(func.count()).select_from(RunAttempt))
+144:         assert run_count == 2
+145:         assert outbox_count == 0
+146:         assert attempt_count == 0
+147:
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/workflo-cli-go/go.mod
+1: module github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go
+2:
+3: go 1.23
+4:
+5: require gopkg.in/yaml.v3 v3.0.1
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/workflo-cli-go/internal/oauth/client.go
+1: // Package oauth implements the control plane's RFC 8628 device authorization
+2: // flow exactly as it exists in apps/control-plane/app/api/v1/auth.py.
+3: //
+4: // Endpoints used (all form-encoded, all under /v1):
+5: //
+6: //   POST /v1/auth/device/code     -> device_code, user_code, verification URIs
+7: //   POST /v1/auth/device/token    -> access/refresh token, or an RFC error
+8: //   POST /v1/auth/token/refresh   -> rotated access/refresh token
+9: //   POST /v1/auth/token/revoke    -> RFC 7009 revocation
+10: //
+11: // The package invents no endpoints and no request fields. Errors are the
+33: const (
+34:     // WorkfloClientID is the only client_id this CLI may use. The control
+35:     // plane rejects unknown clients and allows workflo_cli a fixed scope set;
+36:     // the CLI does not request scopes the server would refuse.
+37:     WorkfloClientID = "workflo_cli"
+38:
+47:     TokenHintAccess  = "access_token"
+48:
+49:     deviceCodePath  = "/v1/auth/device/code"
+50:     deviceTokenPath = "/v1/auth/device/token"
+51:     refreshPath     = "/v1/auth/token/refresh"
+52:     revokePath      = "/v1/auth/token/revoke"
+53: )
+54:
+66:     Sleep        func(ctx context.Context, d time.Duration) error
+67:     NewRequestID func() string
+68:     UserAgent    string
+69: }
+70:
+77:     sleep        func(ctx context.Context, d time.Duration) error
+78:     newRequestID func() string
+79:     userAgent    string
+80: }
+81:
+83: type DeviceCode struct {
+84:     DeviceCode              string `json:"device_code"`
+85:     UserCode                string `json:"user_code"`
+86:     VerificationURI         string `json:"verification_uri"`
+87:     VerificationURIComplete string `json:"verification_uri_complete"`
+96:     ExpiresIn    int    `json:"expires_in"`
+97:     RefreshToken string `json:"refresh_token"`
+98:     Scope        string `json:"scope"`
+99: }
+100:
+156:            return nil, &Error{Code: "invalid_request", Description: "control-plane URL must be http or https"}
+157:    }
+158:    if parsed.User != nil {
+159:            return nil, &Error{Code: "invalid_request", Description: "control-plane URL must not embed credentials"}
+160:    }
+169:    hc := cfg.HTTPClient
+170:    if hc == nil {
+171:            hc = &http.Client{Timeout: 30 * time.Second}
+172:    }
+173:    now := cfg.Now
+183:            newID = apiclient.RequestID
+184:    }
+185:    ua := cfg.UserAgent
+186:    if ua == "" {
+187:            ua = "workflo-cli/" + version.Version
+194:            sleep:        sleep,
+195:            newRequestID: newID,
+196:            userAgent:    ua,
+197:    }, nil
+198: }
+216:            return DeviceCode{}, err
+217:    }
+218:    if out.DeviceCode == "" || out.UserCode == "" || out.VerificationURI == "" {
+219:            return DeviceCode{}, &Error{Code: "invalid_response", Description: "device code response is missing required fields"}
+220:    }
+222: }
+223:
+224: // PollForToken waits for the user to approve the device and returns the grant.
+225: //
+226: // It follows RFC 8628 §3.4: poll no faster than interval, honor
+331:
+332: func (c *Client) post(ctx context.Context, path string, form url.Values, out any) error {
+333:    ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+334:    defer cancel()
+335:
+344:    req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+345:    req.Header.Set("Accept", "application/json")
+346:    req.Header.Set("User-Agent", c.userAgent)
+347:    req.Header.Set("X-Request-ID", requestID)
+348:    req.Header.Set("X-Workflo-CLI", version.CLIAPI)
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/workflo-cli-go/internal/credstore/store.go
+2: //
+3: // The CLI spec requires an OS credential store where available and a
+4: // restricted-file fallback only where a platform vault is unavailable, with
+5: // the fallback explicitly disclosed. This build implements the file fallback
+6: // only; Describe reports exactly that so no command can imply vault-grade
+7: // custody. Values are never logged, printed or included in errors.
+53:             }
+54:     }
+55:     base, err := os.UserConfigDir()
+56:     if err != nil {
+57:             return "", fmt.Errorf("cannot determine user config directory: %w", err)
+58:     }
+59:     return filepath.Join(base, "workflo", "credentials.json"), nil
+68: //
+69: // It is NOT encrypted at rest. On platforms with an OS vault this backend
+70: // should not be selected; the current CLI reports the fallback honestly via
+71: // Describe.
+72: type FileStore struct {
+89: func (s *FileStore) Path() string { return s.path }
+90:
+91: // Describe reports the fallback backend and discloses the missing encryption.
+92: func (s *FileStore) Describe() Description {
+93:     return Description{
+226:    KeyRefreshToken = "refresh_token"
+227:    KeySubject      = "subject"
+228:    KeyScopes       = "scopes"
+229:    KeyExpiresAt    = "expires_at"
+230:    KeyAPIBaseURL   = "api_base_url"
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/workflo-cli-go/internal/cli/run.go
+68:     profile := fs.String("profile", "python-pytest@1", "run profile")
+69:     policy := fs.String("policy", "m1-default", "policy ID")
+70:     policyDigest := fs.String("policy-digest", "sha256:local", "policy digest")
+71:     runner := fs.String("runner-pool", "default-linux-x86_64", "runner pool")
+72:     key := fs.String("idempotency-key", "", "idempotency key; generated when omitted")
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/control-plane/app/api/v2.py
+1: """Pilot user-authenticated run API.
+2:
+3: Phase 1 admits and reports run requests only. It deliberately does NOT create
+4: dispatch-outbox rows, attempts, or sandbox execution work. The /v1 execution
+5: path remains unchanged.
+6: """
+19:
+20: from app.core.security import verify_bearer_token
+21: from app.db.database import get_db, set_user_context
+22: from app.db.models import TestRun, User
+23: from app.services.authorization import authorize_project
+24:
+59:
+60:
+61: def _fingerprint(canonical: dict) -> str:
+62:     return hashlib.sha256(
+63:         json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+64:     ).hexdigest()
+65:
+91:         )
+92:
+93:     token, user = await verify_bearer_token(authorization, db)
+94:     user_id = str(user.id)
+95:     if "workflo:runs:create" not in (token.scopes or []):
+96:         raise HTTPException(status_code=403, detail="Missing required scope")
+97:
+98:     context = await authorize_project(
+99:         db, user, body.organization_id, body.project_id, "run:create"
+100:     )
+101:     canonical = body.model_dump(mode="json")
+102:     fingerprint = _fingerprint(canonical)
+103:     existing = (
+104:         await db.execute(
+117:
+118:     # Phase 1 is admission-only: persist the request record, but DO NOT create
+119:     # a RunAttempt or DispatchOutbox. The production dispatcher must have no
+120:     # work item to claim, and SandboxExecutor cannot be invoked by this route.
+121:     spec = {
+122:         "source": canonical["source"],
+123:         "profile": canonical["profile"],
+124:         "policy": canonical["policy"],
+125:         "runner_pool": body.runner_pool,
+126:         "request_fingerprint": fingerprint,
+130:         project_id=context.project.id,
+131:         goal="smoke",
+132:         status="queued",
+133:         spec_json=spec,
+134:         idempotency_key=idempotency_key,
+143:         # before reading the winning row.
+144:         await db.rollback()
+145:         await set_user_context(db, user_id)
+146:         user = await db.get(User, user_id)
+147:         if user is None:
+148:             raise HTTPException(status_code=401, detail="Authenticated user no longer exists")
+149:         context = await authorize_project(
+150:             db, user, body.organization_id, body.project_id, "run:create"
+151:         )
+152:         existing = (
+179:     db: AsyncSession = Depends(get_db),
+180: ):
+181:     token, user = await verify_bearer_token(authorization, db)
+182:     if "workflo:runs:read" not in (token.scopes or []):
+183:         raise HTTPException(status_code=403, detail="Missing required scope")
+184:     context = await authorize_project(db, user, organization_id, project_id, "run:read")
+185:     run = (
+186:         await db.execute(
+
+## PR #97 @ 9667c1d56cd91bd2e9751f1ffb1087e707037d5d: apps/control-plane/integration_tests/test_v2_postgres_concurrency.py
+15: # Set before importing the application/settings/database modules.
+16: import os
+17: os.environ.setdefault("RLS_ENABLED", "false")
+18:
+19: from app.api import v2
+21: from app.db.base import Base
+22: from app.db.models import (
+23:     DispatchOutbox,
+24:     Organization,
+25:     OrganizationMembership,
+26:     Project,
+27:     RunAttempt,
+28:     TestRun,
+29:     User,
+30: )
+31: from app.main import create_app
+32:
+33:
+34: USER_ID = "00000000-0000-4000-8000-000000000001"
+35: ORG_ID = "00000000-0000-4000-8000-000000000002"
+36: PROJECT_ID = "00000000-0000-4000-8000-000000000003"
+44:         "source": {"provider": "github", "repository": "owner/repository", "commit": commit},
+45:         "profile": {"id": "python-pytest", "version": "1"},
+46:         "policy": {"id": "m1-default", "digest": "sha256:12345678"},
+47:         "runner_pool": "default-linux-x86_64",
+48:     }
+65:         await db.flush()
+66:         db.add(
+67:             User(
+68:                 id=USER_ID,
+69:                 email="phase1-concurrency@example.invalid",
+70:                 password_hash="not-used-by-this-test",
+75:         await db.flush()
+76:         db.add(
+77:             OrganizationMembership(
+78:                 id="00000000-0000-4000-8000-000000000004",
+79:                 organization_id=ORG_ID,
+80:                 user_id=USER_ID,
+81:                 role="developer",
+82:                 status="active",
+90:     gate = asyncio.Event()
+91:     lock = asyncio.Lock()
+92:     token = SimpleNamespace(scopes=["workflo:runs:create", "workflo:runs:read"])
+93:     user = SimpleNamespace(id=USER_ID)
+94:
+95:     async def fake_verify(authorization, db):
+103:                 gate.set()
+104:         await gate.wait()
+105:         return token, user
+106:
+107:     monkeypatch.setattr(v2, "verify_bearer_token", fake_verify)
+140:     async with database.async_session_factory() as db:
+141:         run_count = await db.scalar(select(func.count()).select_from(TestRun))
+142:         outbox_count = await db.scalar(select(func.count()).select_from(DispatchOutbox))
+143:         attempt_count = await db.scalar(select(func.count()).select_from(RunAttempt))
+144:         assert run_count == 2
+145:         assert outbox_count == 0
+146:         assert attempt_count == 0
+147:

@@ -368,3 +368,23 @@ This is not production security, KVM, M1 or release acceptance. P3 is not comple
 P3.5 must expose BL-02, whose P5.7 implementation remains blocked by C2 plus
 specific written C3 authorization and independent review. P2/C2 reconciliation,
 scans/SBOMs, scripts/provenance and compatible-mode cgroup follow-ups remain open.
+
+## PILOT-015 — C2 decision packet prepared (2026-12-02)
+
+Task #103, branch `impl/p2-c2`, frozen base `0670bbb`. The packet at
+`contracts/C2-DECISION-PACKET.md` reconciles ADR-0015–0020, auth/API/runner/CLI
+contracts and exact donor heads. Evidence `evidence/P2-C2/` records 34 exact
+source identities and source-level comparisons. No donor code is integrated;
+no production, canonical schema, ADR or V1 snapshot is changed. Twenty owner
+decision rows remain **PROPOSED**. C2 and C3 are pending; BL-02 stays blocked.
+Executable schema/OpenAPI/golden fixtures need approved semantics and a separate
+task allowlist. Status: **DRAFTED_FOR_REVIEW / DOCUMENT_REVIEW**, not acceptance.
+
+Concurrent P3 status: CI09 PR #100 at `0670bbb` passed five workflows/twelve
+jobs; independent acceptance remains pending. PostgreSQL infrastructure draft
+PR #102 at `f17be779c62580d669378e566dc1360826b70645` completed seven workflows:
+five passed, Control Plane CI and Architecture Review fail for the real BL-02
+refresh after successful database provisioning. See `evidence/P2-C2/p35-ci-review.md`.
+Keep that red gate visible and #102 unmerged. P3 remains incomplete; no production
+security, KVM, signing, M1 or release acceptance is implied. Provenance, scans/
+SBOMs, scripts and compatible-mode cgroup follow-ups are still open.

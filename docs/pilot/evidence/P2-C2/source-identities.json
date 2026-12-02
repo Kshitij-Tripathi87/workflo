@@ -1,0 +1,240 @@
+[
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "AGENTS.md",
+    "sha256": "e7ce5f1923481c2e0400e114d7241d385d8a40fbba0ac72e1466c4189a1b1a73",
+    "bytes": 5143
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "PRODUCT_BOUNDARIES.md",
+    "sha256": "381a36b3a347f7abb894002e2aaa8ae639ab4b12ab1375a4786995906e354eeb",
+    "bytes": 10256
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/agent-workspace/API-CONTRACT-FREEZE-M1.md",
+    "sha256": "770058b39628dc3a10ac439c8f8bc6f010285cffe65a6873d3a3474bb26dad8b",
+    "bytes": 20580
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/agent-workspace/CLI-PRODUCT-SPEC.md",
+    "sha256": "a5135d2818d80928a3b86bb8b7271e068b13dd5bc89c814809b7dfb50a9ca150",
+    "bytes": 11018
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/pilot/contracts/M1-INTERFACE-DRAFT.md",
+    "sha256": "6f32f2913905add4196b89efad8c133321ed39de81cd0011b0a089973d99a1be",
+    "bytes": 23147
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "packages/workflo-schema/src/workflo_schema/contracts/canonical.py",
+    "sha256": "0979472ec66a4e4ece8db3d8fb90a3494d2f8e5d31ca990cd8ec1301f6bceff8",
+    "bytes": 3776
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "worker/src/workflo_worker_host/assignment.py",
+    "sha256": "2275cfc0ab25e4390a0ac441849023e555dee71761a7e55cd283c238e562e550",
+    "bytes": 5717
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "apps/control-plane/app/api/oauth.py",
+    "sha256": "0a54967d53fd2fdad807aab12426caa2e2a4ae04ce693f34f56a874b19994335",
+    "bytes": 11290
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "apps/control-plane/app/api/v1/auth.py",
+    "sha256": "a422e050c9f286db3381b20308caa2f1fccfb0dfffdbd77a0139d72390dcf2ee",
+    "bytes": 26286
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "apps/control-plane/app/services/run_service.py",
+    "sha256": "10eab3b34c52dd65567d3452033dfa1b6d6eacafb862615d9411c6f034d06d72",
+    "bytes": 3725
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "apps/workflo-cli-go/go.mod",
+    "sha256": "90002c2bf2ad96424755d85a68b6b600ea3e092ebd85b7fcbdcace0ec7ee8e03",
+    "bytes": 76
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "apps/workflo-cli-go/internal/cli/cli.go",
+    "sha256": "c4b6dcfa12830ca545fc1faf8825a9c95a0fa3d5783015ad345984f2f4ca4e2b",
+    "bytes": 1845
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0015-canonical-contracts-home.md",
+    "sha256": "0a9dfdb20919f4930b0d3ea90030d1ed969554692a26c52913e00b6170999e42",
+    "bytes": 3583
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0016-canonical-json-and-evidence-chain.md",
+    "sha256": "309d69eec7548d5d2fcbbab0dcad337070b7bdd44eb62ec773089ea134b6be74",
+    "bytes": 3734
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0017-run-lifecycle-and-outcomes.md",
+    "sha256": "524efd5e41906bc434a51d74a5d62d5409007b1a4a2f186f92ba7a6257b5014e",
+    "bytes": 3971
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0018-receipt-v5.md",
+    "sha256": "d5e84a2ae2e1bb0a1a8e123ab0e04679f6c0970b9cd7b632fdd1c4986e63dc9d",
+    "bytes": 4543
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0019-policy-admission.md",
+    "sha256": "45e4dc2cb7640cb947a040994d1b2f3bb261ae54624221af5bcf9fdf72cc6014",
+    "bytes": 2614
+  },
+  {
+    "label": "baseline",
+    "ref": "0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3",
+    "path": "docs/adr/ADR-0020-event-finding-evidence-contracts.md",
+    "sha256": "fa3490f6ed7d12b801438b64016ad1363cffb07ae2e7746e0a38f9e4c0241166",
+    "bytes": 3914
+  },
+  {
+    "label": "donor-78",
+    "ref": "140e373d3f37f642ba6b5ff389a68a20ffc12e8d",
+    "path": "apps/workflo-cli-go/go.mod",
+    "sha256": "50b0cf12e37f11c5903fc4c6bebe0b2407586776a72cb9339734d7486701fc75",
+    "bytes": 269
+  },
+  {
+    "label": "donor-78",
+    "ref": "140e373d3f37f642ba6b5ff389a68a20ffc12e8d",
+    "path": "apps/workflo-cli-go/internal/auth/client.go",
+    "sha256": "041b3d89ae3dc223c6948fb47867d564c9aeb05d69ea66901cf8e268d288d127",
+    "bytes": 13192
+  },
+  {
+    "label": "donor-78",
+    "ref": "140e373d3f37f642ba6b5ff389a68a20ffc12e8d",
+    "path": "apps/workflo-cli-go/internal/auth/store.go",
+    "sha256": "fab8b5fd1912d5e16b2d353c01683bb74c6d525d7baff29b860d919d9ac00493",
+    "bytes": 5241
+  },
+  {
+    "label": "donor-78",
+    "ref": "140e373d3f37f642ba6b5ff389a68a20ffc12e8d",
+    "path": "apps/workflo-cli-go/internal/cli/run.go",
+    "sha256": "551fc1fb46b7f8b0ee030b6f33aea0e7c6b2c82d04b6fad80b47aac708751d37",
+    "bytes": 3378
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/workflo-cli-go/go.mod",
+    "sha256": "1a5af761da5dc28e65a82cda80803626eb66dd61166b1d74cf61b0ef638cdf3d",
+    "bytes": 107
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/workflo-cli-go/internal/oauth/client.go",
+    "sha256": "ee37e721d8150055f614e69a0c70c6b7fee95ccaf75ef6cab80eb48f47b8f327",
+    "bytes": 14474
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/workflo-cli-go/internal/credstore/store.go",
+    "sha256": "7396b28cb97134748785eb380ce9bcbc2c90a6fbf907b2d7cebb1ca267f55e4b",
+    "bytes": 7155
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/workflo-cli-go/internal/cli/run.go",
+    "sha256": "ddfba607b82a12a1dbe142dd8c6319a3da4bd3d4ae4935bccf765ef43cef4e48",
+    "bytes": 5967
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/control-plane/app/api/v2.py",
+    "sha256": "64937ef91768bb837994de84169d0fd7e3b1da3bc13e6e40f2ce559cad31416a",
+    "bytes": 7077
+  },
+  {
+    "label": "donor-96",
+    "ref": "566a89557e000d74cf5ded20e3aefd5cbfd34bbb",
+    "path": "apps/control-plane/integration_tests/test_v2_postgres_concurrency.py",
+    "sha256": "a5a6fea522aad9edace82017e950378f839a0cd39189708a2c84d32a1058f4d0",
+    "bytes": 5540
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/workflo-cli-go/go.mod",
+    "sha256": "1a5af761da5dc28e65a82cda80803626eb66dd61166b1d74cf61b0ef638cdf3d",
+    "bytes": 107
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/workflo-cli-go/internal/oauth/client.go",
+    "sha256": "ee37e721d8150055f614e69a0c70c6b7fee95ccaf75ef6cab80eb48f47b8f327",
+    "bytes": 14474
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/workflo-cli-go/internal/credstore/store.go",
+    "sha256": "860d7e833d4343a99186382bf515ee01bfe438119c16ddfd37dc999e2d72b6b2",
+    "bytes": 6788
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/workflo-cli-go/internal/cli/run.go",
+    "sha256": "ddfba607b82a12a1dbe142dd8c6319a3da4bd3d4ae4935bccf765ef43cef4e48",
+    "bytes": 5967
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/control-plane/app/api/v2.py",
+    "sha256": "527fc41203ea944e3bf2adc6de1910f0d718f809c3d9fdc218a038719d692b22",
+    "bytes": 6964
+  },
+  {
+    "label": "donor-97",
+    "ref": "9667c1d56cd91bd2e9751f1ffb1087e707037d5d",
+    "path": "apps/control-plane/integration_tests/test_v2_postgres_concurrency.py",
+    "sha256": "a5a6fea522aad9edace82017e950378f839a0cd39189708a2c84d32a1058f4d0",
+    "bytes": 5540
+  }
+]
