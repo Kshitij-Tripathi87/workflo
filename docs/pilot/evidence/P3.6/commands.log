@@ -1,0 +1,62 @@
+UTC: 2026-12-02T10:26:50.161772+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/install.py --dest /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security gitleaks osv-scanner syft
+ACTUAL EXIT: 0
+OUTPUT: results/installed-tool-identities.log
+
+UTC: 2026-12-02T10:27:07.458360+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/regression.py --mode secrets --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/regression-secrets
+ACTUAL EXIT: 0
+OUTPUT: results/regression-secrets.log
+
+UTC: 2026-12-02T10:27:09.128402+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/regression.py --mode dependencies --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/regression-dependencies
+ACTUAL EXIT: 0
+OUTPUT: results/regression-dependencies.log
+
+UTC: 2026-12-02T10:27:36.060492+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/scan.py secrets --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/actual-secrets
+ACTUAL EXIT: 1
+OUTPUT: results/actual-secrets.log
+
+UTC: 2026-12-02T10:27:45.457623+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/scan.py dependencies --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/actual-dependencies
+ACTUAL EXIT: 1
+OUTPUT: results/actual-dependencies.log
+
+UTC: 2026-12-02T10:27:55.268648+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/scan.py sbom --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/actual-sbom
+ACTUAL EXIT: 0
+OUTPUT: results/actual-sbom.log
+
+UTC: 2026-12-02T10:28:35.975766+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/regression.py --mode secrets --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/regression-final-secrets
+ACTUAL EXIT: 0
+OUTPUT: results/regression-final-secrets.log
+
+UTC: 2026-12-02T10:28:37.943582+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/regression.py --mode dependencies --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/regression-final-dependencies
+ACTUAL EXIT: 0
+OUTPUT: results/regression-final-dependencies.log
+
+UTC: 2026-12-02T10:30:32.467882+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans
+ENV: SYFT_CHECK_FOR_APP_UPDATE=false PYTHONDONTWRITEBYTECODE=1
+COMMAND: python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/scripts/ci/security/scan.py sbom --bin-dir /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/security --output /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-scans/docs/pilot/evidence/P3.6/results/sbom-final
+ACTUAL EXIT: 0
+OUTPUT: results/sbom-final.log

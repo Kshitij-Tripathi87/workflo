@@ -1,0 +1,13 @@
+Scanning dir /tmp/workflo-source-scan-rlue_ulf
+Starting filesystem walk for root: /
+Scanned /tmp/workflo-source-scan-rlue_ulf/workflo-ai-integration/train/requirements-train.txt file and found 10 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/workflo-ai-integration/requirements.txt file and found 6 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/requirements.txt file and found 11 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/pnpm-lock.yaml file and found 637 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/packages/workflo-schema/requirements-schema-export.txt file and found 1 package
+Scanned /tmp/workflo-source-scan-rlue_ulf/frontend/package-lock.json file and found 61 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/backend/requirements.txt file and found 16 packages
+Scanned /tmp/workflo-source-scan-rlue_ulf/apps/workflo-cli-go/go.mod file and found 1 package
+Scanned /tmp/workflo-source-scan-rlue_ulf/apps/dashboard/package-lock.json file and found 478 packages
+End status: 341 dirs visited, 1817 inodes visited, 9 Extract calls, 131.510506ms elapsed, 131.510706ms wall time
+Filtered 9 local/unscannable package/s from the scan.

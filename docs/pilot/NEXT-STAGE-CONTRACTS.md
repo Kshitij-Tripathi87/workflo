@@ -82,6 +82,11 @@ resolved under P5.7 approvals**. Evidence class: LOCAL_INTEGRATION.
 
 ## Remaining P3 scopes to issue separately
 
+P3.6 is now issued as #105 on `impl/p3-scans`, base `f17be77`: local regressions
+pass, actual secret/dependency finding gates stay red and source-only inventories
+retain unresolved coverage. Evidence in `evidence/P3.6/`; exact-head CI and review
+pending. C2 decisions are separately proposed in PR #104, without ratification.
+
 | Work | Proposed paths | Acceptance required before closure |
 | --- | --- | --- |
 | P3.1 provenance and frozen dependencies | Toolchain/setup scripts, relevant lockfiles and CI setup only; exact paths frozen on issue | Artifact-specific official toolchain checksums/provenance; dependency versions and frozen installs; no unsupported retrospective provenance claim |

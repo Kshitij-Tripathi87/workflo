@@ -1,0 +1,228 @@
+{
+  "source_revision": "f17be779c62580d669378e566dc1360826b70645",
+  "secret_findings": 17,
+  "secret_rules": {
+    "generic-api-key": 16,
+    "curl-auth-header": 1
+  },
+  "secret_values_redacted": true,
+  "dependency_occurrences_with_vulnerabilities": 21,
+  "vulnerable_packages": [
+    {
+      "name": "cross-spawn",
+      "version": "7.0.6",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-ghv9-86vm-4v8m"
+      ]
+    },
+    {
+      "name": "postcss-selector-parser",
+      "version": "6.1.4",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-rj75-hqrm-r3gf"
+      ]
+    },
+    {
+      "name": "chromadb",
+      "version": "0.5.5",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-3813",
+        "PYSEC-2026-3814",
+        "PYSEC-2026-3815",
+        "GHSA-2wm9-hf6c-p5cr",
+        "GHSA-36p7-vc44-83pf",
+        "GHSA-xph7-9rjv-w5fr"
+      ]
+    },
+    {
+      "name": "pytest",
+      "version": "8.3.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1845",
+        "GHSA-6w46-j5rx-g56g"
+      ]
+    },
+    {
+      "name": "python-jose",
+      "version": "3.3.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2024-232",
+        "PYSEC-2024-233",
+        "PYSEC-2025-185",
+        "PYSEC-2026-4298",
+        "GHSA-3qf3-8w2g-rqmx",
+        "GHSA-6c5p-j8vq-pqhj",
+        "GHSA-cjwg-qfpm-7377"
+      ]
+    },
+    {
+      "name": "next",
+      "version": "15.5.27",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-2464-fhr4-w9xw",
+        "GHSA-7qx7-33qx-rqx2",
+        "GHSA-f3mh-rxg3-f5g2",
+        "GHSA-p3m5-59mp-jv5r",
+        "GHSA-pc58-hwjq-p385"
+      ]
+    },
+    {
+      "name": "postcss",
+      "version": "8.4.31",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-6g55-p6wh-862q",
+        "GHSA-fxqj-rqcc-2cmp",
+        "GHSA-qx2v-qp2m-jg93",
+        "GHSA-r28c-9q8g-f849"
+      ]
+    },
+    {
+      "name": "@vitest/mocker",
+      "version": "2.1.9",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-82fw-gwwq-j7x9",
+        "GHSA-qxg6-89mg-rqv8"
+      ]
+    },
+    {
+      "name": "cross-spawn",
+      "version": "7.0.6",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-ghv9-86vm-4v8m"
+      ]
+    },
+    {
+      "name": "esbuild",
+      "version": "0.21.5",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-67mh-4wv8-2f99"
+      ]
+    },
+    {
+      "name": "minimatch",
+      "version": "10.2.6",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-c859-jr93-m5j4",
+        "GHSA-g3hv-75wg-m249"
+      ]
+    },
+    {
+      "name": "postcss-selector-parser",
+      "version": "6.1.4",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-rj75-hqrm-r3gf"
+      ]
+    },
+    {
+      "name": "tinypool",
+      "version": "1.1.1",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-5gmw-xhrv-c9v3",
+        "GHSA-85c8-ppgw-ccpr"
+      ]
+    },
+    {
+      "name": "vite",
+      "version": "5.4.21",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-4w7w-66w2-5vf9",
+        "GHSA-587h-7wmj-h5pm",
+        "GHSA-698v-4r3x-3vcv",
+        "GHSA-9jrq-w75r-8gcw",
+        "GHSA-fx2h-pf6j-xcff",
+        "GHSA-r825-w8mm-5pxw",
+        "GHSA-rq7h-c2jc-7f22",
+        "GHSA-v6wh-96g9-6wx3"
+      ]
+    },
+    {
+      "name": "vitest",
+      "version": "2.1.9",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-5xrq-8626-4rwp",
+        "GHSA-82fw-gwwq-j7x9"
+      ]
+    },
+    {
+      "name": "zod",
+      "version": "3.25.76",
+      "ecosystem": "npm",
+      "vulnerability_ids": [
+        "GHSA-mrhx-c7xc-m3w5"
+      ]
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1471",
+        "PYSEC-2026-1472",
+        "PYSEC-2026-1473",
+        "PYSEC-2026-1474",
+        "PYSEC-2026-1475",
+        "GHSA-cpwx-vrp4-4pq7",
+        "GHSA-gmj6-6f8f-6699",
+        "GHSA-h5c8-rqwp-cp95",
+        "GHSA-h75v-3vvj-5mfj",
+        "GHSA-q2x7-8rv6-6q7h"
+      ]
+    },
+    {
+      "name": "pytest",
+      "version": "7.4.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1845",
+        "GHSA-6w46-j5rx-g56g"
+      ]
+    },
+    {
+      "name": "requests",
+      "version": "2.31.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1872",
+        "PYSEC-2026-1873",
+        "PYSEC-2026-2275",
+        "GHSA-9hjg-9r4m-mvj7",
+        "GHSA-9wx4-h78v-vm56",
+        "GHSA-gc5v-m9x4-r6x2"
+      ]
+    },
+    {
+      "name": "pytest",
+      "version": "8.0",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1845",
+        "GHSA-6w46-j5rx-g56g"
+      ]
+    },
+    {
+      "name": "sentencepiece",
+      "version": "0.1.99",
+      "ecosystem": "PyPI",
+      "vulnerability_ids": [
+        "PYSEC-2026-1909",
+        "GHSA-38vq-g6vr-w8wf"
+      ]
+    }
+  ],
+  "disposition": "OPEN; no suppression, dependency upgrade, rotation or acceptance performed"
+}

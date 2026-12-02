@@ -1,0 +1,31 @@
+{
+  "revision": "f17be779c62580d669378e566dc1360826b70645",
+  "scope": "source-only; not built binary or guest/runtime image",
+  "unresolved_dependencies": "Python ranges and absent build/image inventories are not fully resolved",
+  "components": [
+    {
+      "name": "cli",
+      "path": "apps/workflo-cli-go",
+      "cataloged_packages": 0,
+      "declared_unresolved_runtime_dependencies": 0,
+      "excluded": "build and optional extras, transitive packages, runtime/image contents",
+      "sha256": "2e9d8a7fe8ffb87debe0aac2327c300cb3268dbae46dc279af97c1a017d7634c"
+    },
+    {
+      "name": "runner",
+      "path": "worker",
+      "cataloged_packages": 0,
+      "declared_unresolved_runtime_dependencies": 2,
+      "excluded": "build and optional extras, transitive packages, runtime/image contents",
+      "sha256": "65045c448d066bc571b1db61093528de3804ddc85b2bbf23560031f49487a4f1"
+    },
+    {
+      "name": "guest",
+      "path": "apps/worker-engine",
+      "cataloged_packages": 0,
+      "declared_unresolved_runtime_dependencies": 12,
+      "excluded": "build and optional extras, transitive packages, runtime/image contents",
+      "sha256": "22e59587f6445a294833c4256e0eec4ec9479b736c7f3fcbb217286d42dc285b"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Scanning dir /tmp/workflo-scan-regression-cr_qeatt
+Starting filesystem walk for root: /
+End status: 1 dirs visited, 2 inodes visited, 1 Extract calls, 671.749µs elapsed, 671.819µs wall time
+Error during extraction: (extracting as javascript/packagelockjson) tmp/workflo-scan-regression-cr_qeatt/package-lock.json: could not extract: invalid character 'i' looking for beginning of object key string
+No package sources found, --help for usage information.

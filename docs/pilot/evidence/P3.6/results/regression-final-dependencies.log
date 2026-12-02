@@ -1,0 +1,4 @@
+dependencies: actual exit 0
+dependencies: actual exit 1
+dependencies: actual exit 128
+dependencies: 4 actual-process regression cases passed; zero skipped

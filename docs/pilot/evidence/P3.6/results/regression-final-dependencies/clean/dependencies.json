@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/tmp/workflo-scan-regression-cr_qeatt/package-lock.json",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "minimist",
+            "version": "1.2.8",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/minimist@1.2.8?source=PUBLIC_REGISTRY"
+          }
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

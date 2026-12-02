@@ -1,0 +1,54 @@
+name: Foundation security and source SBOM
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation-scan:
+    name: ${{ matrix.mode }} (fail-closed)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: secrets
+            tool: gitleaks
+          - mode: dependencies
+            tool: osv-scanner
+          - mode: sbom
+            tool: syft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install pinned scanner with verified artifact digest
+        run: |
+          python scripts/ci/security/install.py --dest "$RUNNER_TEMP/workflo-security/bin" "${{ matrix.tool }}"
+      - name: Prove detection and failure propagation with synthetic fixtures
+        if: matrix.mode != 'sbom'
+        run: |
+          python scripts/ci/security/regression.py --mode "${{ matrix.mode }}" --bin-dir "$RUNNER_TEMP/workflo-security/bin" --output "$RUNNER_TEMP/workflo-security/${{ matrix.mode }}/regression"
+      - name: Run mandatory scan or source inventory
+        env:
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          python scripts/ci/security/scan.py "${{ matrix.mode }}" --bin-dir "$RUNNER_TEMP/workflo-security/bin" --output "$RUNNER_TEMP/workflo-security/${{ matrix.mode }}/actual"
+      - name: Retain redacted reports and source coverage metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: foundation-${{ matrix.mode }}-${{ github.sha }}
+          path: ${{ runner.temp }}/workflo-security/${{ matrix.mode }}/
+          if-no-files-found: error
+          retention-days: 30

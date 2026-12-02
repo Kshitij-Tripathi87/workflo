@@ -1,0 +1,15 @@
+2026-12-02, wrapper start timestamps not captured; CWD <repo>.
+TOOL: installed Windows Ruff 0.17.5; --no-cache prevents original-checkout cache writes.
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-scans/scripts/ci/security
+ACTUAL EXIT: 1; seven findings (import sorting, explicit subprocess check, UTC alias).
+CHANGE: explicit check=False where actual exit is inspected; safe import/UTC fixes.
+COMMAND: rtk proxy ruff check --no-cache --select I001,UP017 --fix .worktrees/impl-p3-scans/scripts/ci/security
+ACTUAL EXIT: 0; Found 5 errors (5 fixed, 0 remaining).
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-scans/scripts/ci/security
+ACTUAL EXIT: 1; remaining unused timezone import (F401).
+CHANGE: removed unused import.
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-scans/scripts/ci/security
+ACTUAL EXIT: 0; All checks passed!
+CHANGE: added declared-unresolved PEP 621 source inventory overlay.
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-scans/scripts/ci/security
+ACTUAL EXIT: 0; All checks passed!

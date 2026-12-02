@@ -390,3 +390,17 @@ specific written C3 authorization plus independent review. No production repair,
 security acceptance, merge, donor integration or real-KVM assurance is implied.
 CI09 PR #100 passed five workflows/twelve jobs at `0670bbb`; independent
 acceptance remains outstanding. Original checkout and accepted evidence stay intact.
+
+## PILOT-016 — foundation scanning/source inventory (2026-12-02)
+
+Task #105, isolated `impl/p3-scans`, base `f17be77`. Adds independent pinned
+secret/dependency/source-SBOM jobs; existing security gates and production/dependency
+files are unchanged. Local actual-process regressions: three secret cases and four
+dependency cases pass, zero skips. Real repository scans remain red: 17 redacted
+pattern findings and 21 vulnerable package occurrences. No suppression or upgrade.
+Three source inventories retain unresolved Python declarations and missing runtime/
+image coverage explicitly; they are not release SBOMs. Evidence: `evidence/P3.6/`.
+Status: **LOCAL_TOOL_TESTED, findings OPEN; CI/independent acceptance pending**.
+P3 remains incomplete/red; BL-02 remains blocked in P5.7 pending C2 and specific
+C3 approval. C2 packet is separately proposed in PR #104, not ratified. Go
+provenance/frozen dependencies, scripts and cgroup follow-ups remain unfinished.

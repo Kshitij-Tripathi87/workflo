@@ -1,0 +1,4 @@
+Scanning dir /tmp/workflo-scan-regression-udpl2y_c
+Starting filesystem walk for root: /
+Scanned /tmp/workflo-scan-regression-udpl2y_c/package-lock.json file and found 1 package
+End status: 1 dirs visited, 2 inodes visited, 1 Extract calls, 2.180952ms elapsed, 2.181112ms wall time
