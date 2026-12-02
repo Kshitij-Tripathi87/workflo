@@ -2,7 +2,9 @@
 
 Prepared 2 December 2026 from baseline `2deb9469de97fcbc67a2da6547bbd5e13190c65c`.
 Authority: execution runbook, implementation master plan and PILOT-011.
-Status: **DRAFT — awaiting explicit product-owner execution authorization**.
+Status: **P3 FOUNDATION / P2 RECONCILIATION AUTHORIZED (PILOT-012)**; individual
+task contracts must still freeze their actual base, scope and commands. CI-09
+is issued as GitHub issue #99 at base `221d713`.
 Independent C1 review is ACCEPTED at that baseline. This document does not
 ratify C2, approve C3 or integrate donor code.
 
@@ -34,6 +36,10 @@ Allowed production-adjacent changes: only
 `packages/db/tests/global-setup.ts`, `packages/events/tests/global-setup.ts`,
 `packages/executor/tests/global-setup.ts`, their three `vitest.config.ts` files,
 and a focused regression harness under `tests/verification/ci-09/`.
+Issued-contract amendment (#99): `turbo.json` may add the two shared lifecycle
+helpers to existing `globalDependencies` so their changes invalidate cached checks.
+The existing workspace job in `.github/workflows/ci.yml` also runs the process-
+exit/cleanup regression harness after frozen installation; no existing gate changes.
 Evidence allowlist: `docs/pilot/evidence/P3-CI09/`; task-status documentation.
 No package runtime source, migrations, API/security logic or dependency upgrades.
 

@@ -329,3 +329,42 @@ No production security, real-KVM, M1, release, merge, deployment or original-
 checkout reconciliation acceptance is implied. PR #98 remains unmerged unless
 the owner separately instructs otherwise. The original checkout and its local
 AGENTS.md remain untouched. Next-stage drafts: `NEXT-STAGE-CONTRACTS.md`.
+
+## PILOT-012 — Product-owner execution authorization (2026-12-02)
+
+Following the explicit owner-authorization request, the product owner instructed
+the implementation agent: "do it then, implement it". This authorizes foundation-
+only P3 and P2/C2 contract reconciliation, with the exclusions already stated.
+C1's accepted baseline remains `2deb946`; no higher acceptance is implied.
+
+P3 begins with CI-09 on `impl/p3-ci09`, frozen base
+`221d7131fd0a5917b70a6dceb1130debc32703cd`. Task contracts and actual evidence
+govern each subsequent slice. One active implementation writer remains in force.
+BL-02 is P5.7 and remains blocked pending C2 ratification and specific written
+C3 owner authorization plus independent review. P3.5 must expose its failure;
+overall P3 is not fully green while it remains. P5, donor integration, merges,
+releases, KVM installation and original-checkout reconciliation are not authorized.
+
+## PILOT-013 — CI-09 local verification (2026-12-02)
+
+Task #99, branch `impl/p3-ci09`, base `221d713`. The three TS database test
+setups now keep embedded-postgres and its fixed-zero exit hook in a child
+process. Vitest retains its own exit status; child startup/setup/cleanup errors
+propagate. Two explicit shared-helper cache inputs prevent stale Turbo results,
+and the existing CI workspace job runs the regression harness without weakening
+any prior gate.
+
+Actual local evidence in `evidence/P3-CI09/`: before repair, direct deliberate
+failures in db/events/executor and root `pnpm check` all exited 0. After repair,
+all four exit 1 and reach the intended failing assertion. Fifteen real-process
+exit/cleanup cases pass, including cleanup-permission errors after a passing
+test. Positive suites: db 27, events 26, executor 15 passed; root check exits 0.
+Helper-only cache changes invalidate the hash and restoring bytes restores it.
+Final cleanup and original-checkout preservation audits exit 0; all 1,225 status
+entries and original status/diff digests are preserved.
+
+Status: **LOCAL_INTEGRATION_TESTED; CI and independent acceptance pending**.
+This is not production security, KVM, M1 or release acceptance. P3 is not complete:
+P3.5 must expose BL-02, whose P5.7 implementation remains blocked by C2 plus
+specific written C3 authorization and independent review. P2/C2 reconciliation,
+scans/SBOMs, scripts/provenance and compatible-mode cgroup follow-ups remain open.

@@ -2,7 +2,9 @@
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [
     "packages/workflo-schema/schemas/v1/*.schema.json",
-    "packages/workflo-schema/tests/fixtures/v1-golden.json"
+    "packages/workflo-schema/tests/fixtures/v1-golden.json",
+    "tests/verification/ci-09/postgres.ts",
+    "tests/verification/ci-09/postgres-child.mjs"
   ],
   "tasks": {
     "build": {

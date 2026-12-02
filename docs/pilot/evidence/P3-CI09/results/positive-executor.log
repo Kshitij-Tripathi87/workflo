@@ -1,0 +1,22 @@
+
+> @workflo/executor@0.0.1 test <worktree>/packages/executor
+> vitest run
+
+
+ RUN  v2.1.9 <worktree>/packages/executor
+
+ ✓ tests/adversarial.test.ts (4 tests) 38395ms
+   ✓ adversarial execution paths > app crashes at startup → CRASHED → run FAILED → teardown still verified 8808ms
+   ✓ adversarial execution paths > app never listens → READY_TIMEOUT → FAILED 5027ms
+   ✓ adversarial execution paths > tests fail → TEST_RESULTS FAILED, run is NOT infra-failed 12693ms
+   ✓ adversarial execution paths > child daemon does not survive teardown 11866ms
+ ✓ tests/health-result.test.ts (5 tests) 897ms
+   ✓ health probe against a real server > READY_TIMEOUT when nothing listens 618ms
+ ✓ tests/golden.test.ts (1 test) 12675ms
+   ✓ golden path: fixture repo → READY → tests PASS → teardown VERIFIED → chain VALID > full pipeline emits a verifiable ledger 12675ms
+ ✓ tests/env-policy.test.ts (5 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  15 passed (15)
+   Start at  19:26:46
+   Duration  80.06s (transform 3.34s, setup 0ms, collect 5.28s, tests 51.97s, environment 1ms, prepare 10.69s)
