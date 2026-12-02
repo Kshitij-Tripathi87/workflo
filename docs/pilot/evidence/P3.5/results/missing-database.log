@@ -1,0 +1,153 @@
+<repo>/.worktrees/.toolchains/p3-postgres/venv/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_real_postgres_forced_rls_and_api_key_auth ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7bb605e0fa50>
+
+    @pytest.mark.asyncio
+    async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
+        """A real Postgres role can authenticate a key without retaining global row access."""
+        if not POSTGRES_URL:
+            pytest.fail(
+                "WORKFLO_TEST_POSTGRES_URL is mandatory in CI; "
+                "configure the real PostgreSQL runtime role"
+            )
+        monkeypatch.setattr(settings, "rls_enabled", True)
+        monkeypatch.setattr(settings, "master_kek_hex", "a" * 64)
+        monkeypatch.setattr(settings, "kek_provider", "static")
+        envelope.reset_provider()
+
+        runtime_engine = create_async_engine(POSTGRES_URL, pool_size=2, max_overflow=0)
+        sessions = async_sessionmaker(runtime_engine, expire_on_commit=False)
+        monkeypatch.setattr(database, "engine", runtime_engine)
+
+        try:
+>           db_check = await database.verify_production_database()
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_postgres_rls_integration.py:51:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app/db/database.py:118: in verify_production_database
+    async with engine.connect() as conn:
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/ext/asyncio/base.py:152: in __aenter__
+    return await self.start(is_ctxmanager=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/ext/asyncio/engine.py:283: in start
+    await greenlet_spawn(self.sync_engine.connect)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/concurrency.py:214: in greenlet_spawn
+    result = context.throw(*sys.exc_info())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/engine/base.py:3279: in connect
+    return self._connection_cls(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/engine/base.py:154: in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/engine/base.py:3303: in raw_connection
+    return self.pool.connect()
+           ^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:460: in connect
+    return _ConnectionFairy._checkout(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:1355: in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:728: in checkout
+    rec = pool._do_get()
+          ^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/impl.py:176: in _do_get
+    with util.safe_reraise():
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/impl.py:174: in _do_get
+    return self._create_connection()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:401: in _create_connection
+    return _ConnectionRecord(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:690: in __init__
+    self.__connect()
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:947: in __connect
+    with util.safe_reraise():
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/pool/base.py:943: in __connect
+    self.dbapi_connection = connection = pool._invoke_creator(self)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/engine/create.py:645: in connect
+    return dialect.connect(*cargs_tup, **cparams)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/engine/default.py:869: in connect
+    return self.loaded_dbapi.connect(*cargs, **cparams)  # type: ignore[no-any-return]  # NOQA: E501
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:982: in connect
+    return await_(
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/concurrency.py:171: in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/concurrency.py:209: in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/connectors/asyncio.py:378: in create
+    cls._handle_exception_no_connection(dbapi, error)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:856: in _handle_exception_no_connection
+    super()._handle_exception_no_connection(dbapi, error)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/connectors/asyncio.py:409: in _handle_exception_no_connection
+    raise error.with_traceback(exc_info[2])
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/connectors/asyncio.py:376: in create
+    connection = await connection_awaitable
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connection.py:2498: in connect
+    return await connect_utils._connect(
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connect_utils.py:1307: in _connect
+    raise last_error or exceptions.TargetServerAttributeNotMatched(
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connect_utils.py:1278: in _connect
+    conn = await _connect_addr(
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connect_utils.py:1092: in _connect_addr
+    return await __connect_addr(params, True, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connect_utils.py:1162: in __connect_addr
+    tr, pr = await connector
+             ^^^^^^^^^^^^^^^
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/asyncpg/connect_utils.py:996: in _create_ssl_connection
+    tr, pr = await loop.create_connection(
+../../../.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/base_events.py:1086: in create_connection
+    raise exceptions[0]
+../../../.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/base_events.py:1070: in create_connection
+    sock = await self._connect_sock(
+../../../.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/base_events.py:974: in _connect_sock
+    await self.sock_connect(sock, address)
+../../../.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/selector_events.py:638: in sock_connect
+    return await fut
+           ^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <_UnixSelectorEventLoop running=False closed=False debug=False>
+fut = None, sock = <socket.socket [closed] fd=-1, family=2, type=1, proto=6>
+address = ('127.0.0.1', 55432)
+
+    def _sock_connect_cb(self, fut, sock, address):
+        if fut.done():
+            return
+
+        try:
+            err = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+            if err != 0:
+                # Jump to any except clause below.
+>               raise OSError(err, f'Connect call failed {address}')
+E               ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 55432)
+
+../../../.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/selector_events.py:678: ConnectionRefusedError
+=============================== warnings summary ===============================
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/fastapi/testclient.py:1
+  <repo>/.worktrees/.toolchains/p3-postgres/venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_postgres_rls_integration.py::test_real_postgres_forced_rls_and_api_key_auth - ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 55432)
+1 failed, 1 warning in 12.32s

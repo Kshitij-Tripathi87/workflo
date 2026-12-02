@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="186" time="60.139" timestamp="2026-12-02T04:53:52.721179+00:00" hostname="ARSENE-LUPIN"><testcase classname="tests.test_audit.TestAuditTrail" name="test_login_success_is_audited" time="0.801" /><testcase classname="tests.test_audit.TestAuditTrail" name="test_login_failure_is_audited_without_email_enumeration" time="0.140" /><testcase classname="tests.test_audit.TestAuditTrail" name="test_run_create_is_audited_with_project_attribution" time="0.239" /><testcase classname="tests.test_audit.TestAuditTrail" name="test_audit_events_endpoint_requires_admin_scope" time="0.379" /><testcase classname="tests.test_audit.TestAuditTrail" name="test_audit_events_are_project_scoped" time="0.411" /><testcase classname="tests.test_audit.TestAuditTrail" name="test_request_id_is_echoed_for_correlation" time="0.130" /><testcase classname="tests.test_audit.TestCrossTenantBoundaries" name="test_get_run_from_other_project_is_404" time="0.344" /><testcase classname="tests.test_audit.TestCrossTenantBoundaries" name="test_legacy_callbacks_from_other_project_are_404" time="0.499" /><testcase classname="tests.test_audit.TestCrossTenantBoundaries" name="test_revoke_key_from_other_project_is_404" time="0.250" /><testcase classname="tests.test_auth" name="test_create_key_returns_raw_key" time="0.148" /><testcase classname="tests.test_auth" name="test_list_keys_requires_auth" time="0.123" /><testcase classname="tests.test_auth" name="test_list_keys_with_auth" time="0.182" /><testcase classname="tests.test_auth" name="test_invalid_api_key_rejected" time="0.118" /><testcase classname="tests.test_auth" name="test_revoke_key" time="0.320" /><testcase classname="tests.test_auth" name="test_run_with_key_has_scope" time="0.233" /><testcase classname="tests.test_auth" name="test_key_hash_is_secure" time="0.159" /><testcase classname="tests.test_auth" name="test_unauthenticated_key_bootstrap_is_disabled_in_production" time="0.107" /><testcase classname="tests.test_auth" name="test_demo_token_issuance_is_disabled_in_production" time="0.124" /><testcase classname="tests.test_durable_dispatch.TestDurableAdmission" name="test_post_creates_run_attempt_and_outbox_atomically" time="0.249" /><testcase classname="tests.test_durable_dispatch.TestDurableAdmission" name="test_attempt_starts_at_one_in_provisioning" time="0.241" /><testcase classname="tests.test_durable_dispatch.TestDurableAdmission" name="test_idempotency_key_replays_same_run" time="0.273" /><testcase classname="tests.test_durable_dispatch.TestDurableAdmission" name="test_different_keys_create_different_runs" time="0.316" /><testcase classname="tests.test_durable_dispatch.TestDurableAdmission" name="test_background_execution_still_completes_the_run" time="0.288" /><testcase classname="tests.test_durable_dispatch.TestLeases" name="test_claim_is_exclusive" time="0.127" /><testcase classname="tests.test_durable_dispatch.TestLeases" name="test_claim_by_id_refuses_already_claimed_row" time="0.107" /><testcase classname="tests.test_durable_dispatch.TestLeases" name="test_renew_lease_extends_only_for_owner" time="0.119" /><testcase classname="tests.test_durable_dispatch.TestLeases" name="test_expired_lease_is_recoverable" time="0.120" /><testcase classname="tests.test_durable_dispatch.TestLeases" name="test_recover_ignores_live_leases" time="0.113" /><testcase classname="tests.test_durable_dispatch.TestCancellation" name="test_cancel_before_start_prevents_execution" time="0.132" /><testcase classname="tests.test_durable_dispatch.TestCancellation" name="test_cancel_during_execution_records_request_not_fake_success" time="0.349" /><testcase classname="tests.test_durable_dispatch.TestRetries" name="test_non_retryable_failure_is_terminal" time="0.149" /><testcase classname="tests.test_durable_dispatch.TestRetries" name="test_transient_failure_creates_new_attempt_and_retry_succeeds" time="0.282" /><testcase classname="tests.test_durable_dispatch.TestRetries" name="test_max_attempts_respected" time="0.129" /><testcase classname="tests.test_durable_dispatch.TestRetries" name="test_outbox_budget_survives_retry_chain" time="0.113" /><testcase classname="tests.test_durable_dispatch.TestDispatcherLoop" name="test_dispatch_one_processes_pending_row" time="0.144" /><testcase classname="tests.test_durable_dispatch.TestDispatcherLoop" name="test_unknown_event_type_fails_closed" time="0.127" /><testcase classname="tests.test_durable_dispatch.TestProductionGuards" name="test_production_requires_dispatcher" time="0.075" /><testcase classname="tests.test_durable_dispatch.TestProductionGuards" name="test_production_requires_idempotency_key" time="0.081" /><testcase classname="tests.test_durable_dispatch.TestProductionGuards" name="test_fully_configured_production_has_no_dispatch_errors" time="0.081" /><testcase classname="tests.test_durable_dispatch.TestAttemptFinishing" name="test_finish_attempt_records_terminal_state" time="0.110" /><testcase classname="tests.test_durable_dispatch.TestAttemptFinishing" name="test_finish_attempt_does_not_reset_cancelled_flag" time="0.114" /><testcase classname="tests.test_envelope.TestEnvelopeModule" name="test_disabled_passthrough" time="0.084" /><testcase classname="tests.test_envelope.TestEnvelopeModule" name="test_round_trip_and_format" time="0.112" /><testcase classname="tests.test_envelope.TestEnvelopeModule" name="test_tampered_ciphertext_fails" time="0.091" /><testcase classname="tests.test_envelope.TestEnvelopeModule" name="test_tenant_blast_radius_other_org_cannot_decrypt" time="0.089" /><testcase classname="tests.test_envelope.TestEnvelopeModule" name="test_key_rotation_keeps_old_rows_readable" time="0.100" /><testcase classname="tests.test_envelope.TestCredentialSealing" name="test_signup_seals_password_hash_and_login_still_works" time="0.502" /><testcase classname="tests.test_envelope.TestCredentialSealing" name="test_api_key_sealed_and_validates" time="0.204" /><testcase classname="tests.test_envelope.TestCredentialSealing" name="test_oauth_tokens_sealed_at_rest" time="0.375" /><testcase classname="tests.test_envelope.TestCredentialSealing" name="test_refresh_round_trip_with_sealed_hashes" time="0.454" /><testcase classname="tests.test_envelope.TestCredentialSealing" name="test_legacy_plaintext_hash_verifies_with_encryption_on" time="0.154" /><testcase classname="tests.test_health" name="test_root" time="0.123" /><testcase classname="tests.test_health" name="test_health" time="0.085" /><testcase classname="tests.test_identity_binding" name="test_signup_creates_per_user_project" time="0.361" /><testcase classname="tests.test_identity_binding" name="test_login_token_carries_real_identity_claims" time="0.366" /><testcase classname="tests.test_identity_binding" name="test_login_token_workspace_is_users_own_project" time="0.366" /><testcase classname="tests.test_identity_binding" name="test_device_approval_requires_authenticated_session" time="0.272" /><testcase classname="tests.test_identity_binding" name="test_device_flow_binds_real_user_and_workspace" time="0.477" /><testcase classname="tests.test_identity_binding" name="test_device_code_without_bound_user_cannot_issue_tokens" time="0.385" /><testcase classname="tests.test_identity_binding" name="test_device_verify_endpoint_removed" time="0.130" /><testcase classname="tests.test_identity_binding" name="test_login_pages_are_served" time="0.152" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_valid_request_returns_plan_and_provenance" time="0.748" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_gateway_builds_prompt_itself_no_raw_prompt" time="0.607" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_source_code_key_rejected" time="0.630" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_nested_source_key_rejected" time="0.624" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_source_like_observation_text_rejected" time="0.629" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_secrets_redacted_from_observations" time="0.743" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_unknown_tool_in_observation_rejected" time="0.630" /><testcase classname="tests.test_inference_gateway.TestGatewayPrivacy" name="test_external_app_url_rejected" time="0.630" /><testcase classname="tests.test_inference_gateway.TestGatewayPlanValidation" name="test_upstream_plan_with_unknown_tool_rejected" time="0.971" /><testcase classname="tests.test_inference_gateway.TestGatewayPlanValidation" name="test_upstream_plan_with_source_args_rejected" time="0.737" /><testcase classname="tests.test_inference_gateway.TestGatewayPlanValidation" name="test_valid_upstream_plan_passes_through" time="0.739" /><testcase classname="tests.test_inference_gateway.TestGatewayAuthAndOps" name="test_requires_api_key" time="0.640" /><testcase classname="tests.test_inference_gateway.TestGatewayAuthAndOps" name="test_health_reports_status_without_model_secret" time="0.622" /><testcase classname="tests.test_inference_gateway.TestGatewayAuthAndOps" name="test_upstream_unreachable_is_502" time="0.624" /><testcase classname="tests.test_inference_gateway.TestGatewayAuthAndOps" name="test_upstream_unconfigured_is_503" time="0.626" /><testcase classname="tests.test_inference_gateway.TestGatewayAuthAndOps" name="test_gateway_never_sees_or_sends_source" time="0.731" /><testcase classname="tests.test_inference_gateway.TestGatewayMission" name="test_mission_reaches_the_upstream_prompt" time="0.740" /><testcase classname="tests.test_inference_gateway.TestGatewayMission" name="test_mission_absent_keeps_prompt_compatible" time="0.748" /><testcase classname="tests.test_inference_gateway.TestGatewayMission" name="test_mission_is_bounded_and_secrets_redacted" time="0.742" /><testcase classname="tests.test_inference_gateway.TestGatewayMission" name="test_mission_over_limit_rejected" time="0.638" /><testcase classname="tests.test_key_provisioning" name="test_provision_requires_auth" time="0.178" /><testcase classname="tests.test_key_provisioning" name="test_provision_with_invalid_token_returns_401" time="0.146" /><testcase classname="tests.test_key_provisioning" name="test_provision_with_valid_token_creates_key" time="0.259" /><testcase classname="tests.test_key_provisioning" name="test_provision_rejects_non_ed25519_key" time="0.466" /><testcase classname="tests.test_key_provisioning" name="test_provision_rejects_invalid_pem" time="0.457" /><testcase classname="tests.test_key_provisioning" name="test_provision_is_idempotent_for_same_device" time="0.286" /><testcase classname="tests.test_key_provisioning" name="test_provision_rejects_revoked_key_reuse" time="0.354" /><testcase classname="tests.test_key_provisioning" name="test_get_key_returns_public_info_without_auth" time="0.280" /><testcase classname="tests.test_key_provisioning" name="test_get_key_404_for_unknown_key_id" time="0.147" /><testcase classname="tests.test_key_provisioning" name="test_revoke_key_marks_status_revoked" time="0.273" /><testcase classname="tests.test_key_provisioning" name="test_revoke_requires_auth" time="0.151" /><testcase classname="tests.test_key_provisioning" name="test_revoke_other_users_key_returns_403" time="0.301" /><testcase classname="tests.test_key_provisioning" name="test_revoke_already_revoked_is_idempotent" time="0.288" /><testcase classname="tests.test_orgs.TestOrgExportDelete" name="test_export_returns_own_org_only" time="0.460" /><testcase classname="tests.test_orgs.TestOrgExportDelete" name="test_export_other_org_is_404" time="0.627" /><testcase classname="tests.test_orgs.TestOrgExportDelete" name="test_delete_erases_cascade_and_is_audited" time="0.556" /><testcase classname="tests.test_orgs.TestOrgExportDelete" name="test_export_requires_bearer_auth" time="0.245" /><testcase classname="tests.test_postgres_rls_integration" name="test_real_postgres_forced_rls_and_api_key_auth" time="0.388"><failure message="sqlalchemy.exc.InvalidRequestError: Could not refresh instance '&lt;ApiKey at 0x7ff4db3800d0&gt;'">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7ff4db2bd690&gt;
+
+    @pytest.mark.asyncio
+    async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
+        """A real Postgres role can authenticate a key without retaining global row access."""
+        if not POSTGRES_URL:
+            pytest.fail(
+                "WORKFLO_TEST_POSTGRES_URL is mandatory in CI; "
+                "configure the real PostgreSQL runtime role"
+            )
+        monkeypatch.setattr(settings, "rls_enabled", True)
+        monkeypatch.setattr(settings, "master_kek_hex", "a" * 64)
+        monkeypatch.setattr(settings, "kek_provider", "static")
+        envelope.reset_provider()
+
+        runtime_engine = create_async_engine(POSTGRES_URL, pool_size=2, max_overflow=0)
+        sessions = async_sessionmaker(runtime_engine, expire_on_commit=False)
+        monkeypatch.setattr(database, "engine", runtime_engine)
+
+        try:
+            db_check = await database.verify_production_database()
+            assert db_check["status"] == "verified"
+            assert db_check["runtime_role"] == "workflo_runtime"
+            expected_policies = {
+                ("projects", "tenant_isolation_projects"),
+                ("api_keys", "tenant_isolation_api_keys"),
+                ("api_keys", "api_key_auth_lookup"),
+                ("test_runs", "tenant_isolation_test_runs"),
+                ("run_attempts", "tenant_isolation_run_attempts"),
+                ("test_results", "tenant_isolation_test_results"),
+                ("artifacts", "tenant_isolation_artifacts"),
+                ("audit_events", "tenant_isolation_audit_select"),
+                ("audit_events", "tenant_isolation_audit_insert"),
+            }
+            async with runtime_engine.connect() as connection:
+                policies = await connection.execute(text(
+                    "SELECT tablename, policyname FROM pg_policies "
+                    "WHERE schemaname = current_schema()"
+                ))
+                assert {(str(row[0]), str(row[1])) for row in policies} == expected_policies
+            assert db_check["rls_policies"] == len(expected_policies)
+
+            # Create two tenants as the normal, non-owner runtime role. The app
+            # must bind the target project before writing under FORCE RLS.
+            async with sessions() as session:
+                service = ApiKeyService(session)
+&gt;               key_a, record_a = await service.create_key(
+                    "p4-tenant-a", label="tenant-a", scopes=["run_tests"]
+                )
+
+tests/test_postgres_rls_integration.py:77:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app/services/api_key_service.py:48: in create_key
+    await self.db.refresh(record)
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/ext/asyncio/session.py:532: in refresh
+    await greenlet_spawn(
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/util/concurrency.py:216: in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;sqlalchemy.orm.session.Session object at 0x7ff4db2a6f10&gt;
+instance = &lt;app.db.models.ApiKey object at 0x7ff4db3800d0&gt;
+attribute_names = None, with_for_update = None
+
+    def refresh(
+        self,
+        instance: object,
+        attribute_names: Optional[Iterable[str]] = None,
+        with_for_update: ForUpdateParameter = None,
+    ) -&gt; None:
+        """Expire and refresh attributes on the given instance.
+
+        The selected attributes will first be expired as they would when using
+        :meth:`_orm.Session.expire`; then a SELECT statement will be issued to
+        the database to refresh column-oriented attributes with the current
+        value available in the current transaction.
+
+        :func:`_orm.relationship` oriented attributes will also be immediately
+        loaded if they were already eagerly loaded on the object, using the
+        same eager loading strategy that they were loaded with originally.
+
+        .. versionadded:: 1.4 - the :meth:`_orm.Session.refresh` method
+           can also refresh eagerly loaded attributes.
+
+        :func:`_orm.relationship` oriented attributes that would normally
+        load using the ``select`` (or "lazy") loader strategy will also
+        load **if they are named explicitly in the attribute_names
+        collection**, emitting a SELECT statement for the attribute using the
+        ``immediate`` loader strategy.  If lazy-loaded relationships are not
+        named in :paramref:`_orm.Session.refresh.attribute_names`, then
+        they remain as "lazy loaded" attributes and are not implicitly
+        refreshed.
+
+        .. versionchanged:: 2.0.4  The :meth:`_orm.Session.refresh` method
+           will now refresh lazy-loaded :func:`_orm.relationship` oriented
+           attributes for those which are named explicitly in the
+           :paramref:`_orm.Session.refresh.attribute_names` collection.
+
+        .. tip::
+
+            While the :meth:`_orm.Session.refresh` method is capable of
+            refreshing both column and relationship oriented attributes, its
+            primary focus is on refreshing of local column-oriented attributes
+            on a single instance. For more open ended "refresh" functionality,
+            including the ability to refresh the attributes on many objects at
+            once while having explicit control over relationship loader
+            strategies, use the
+            :ref:`populate existing &lt;orm_queryguide_populate_existing&gt;` feature
+            instead.
+
+        Note that a highly isolated transaction will return the same values as
+        were previously read in that same transaction, regardless of changes
+        in database state outside of that transaction.   Refreshing
+        attributes usually only makes sense at the start of a transaction
+        where database rows have not yet been accessed.
+
+        :param attribute_names: optional.  An iterable collection of
+          string attribute names indicating a subset of attributes to
+          be refreshed.
+
+        :param with_for_update: optional boolean ``True`` indicating FOR UPDATE
+          should be used, or may be a dictionary containing flags to
+          indicate a more specific set of FOR UPDATE flags for the SELECT;
+          flags should match the parameters of
+          :meth:`_query.Query.with_for_update`.
+          Supersedes the :paramref:`.Session.refresh.lockmode` parameter.
+
+        .. seealso::
+
+            :ref:`session_expire` - introductory material
+
+            :meth:`.Session.expire`
+
+            :meth:`.Session.expire_all`
+
+            :ref:`orm_queryguide_populate_existing` - allows any ORM query
+            to refresh objects as they would be loaded normally.
+
+        """
+        try:
+            state = attributes.instance_state(instance)
+        except exc.NO_STATE as err:
+            raise exc.UnmappedInstanceError(instance) from err
+
+        self._expire_state(state, attribute_names)
+
+        # this autoflush previously used to occur as a secondary effect
+        # of the load_on_ident below.   Meaning we'd organize the SELECT
+        # based on current DB pks, then flush, then if pks changed in that
+        # flush, crash.  this was unticketed but discovered as part of
+        # #8703.  So here, autoflush up front, dont autoflush inside
+        # load_on_ident.
+        self._autoflush()
+
+        if with_for_update == {}:
+            raise sa_exc.ArgumentError(
+                "with_for_update should be the boolean value "
+                "True, or a dictionary with options.  "
+                "A blank dictionary is ambiguous."
+            )
+
+        with_for_update = ForUpdateArg._from_argument(with_for_update)
+
+        stmt: Select[Unpack[TupleAny]] = sql.select(object_mapper(instance))
+        if (
+            loading._load_on_ident(
+                self,
+                stmt,
+                state.key,
+                refresh_state=state,
+                with_for_update=with_for_update,
+                only_load_props=attribute_names,
+                require_pk_cols=True,
+                # technically unnecessary as we just did autoflush
+                # above, however removes the additional unnecessary
+                # call to _autoflush()
+                no_autoflush=True,
+                is_user_refresh=True,
+            )
+            is None
+        ):
+&gt;           raise sa_exc.InvalidRequestError(
+                "Could not refresh instance '%s'" % instance_str(instance)
+            )
+E           sqlalchemy.exc.InvalidRequestError: Could not refresh instance '&lt;ApiKey at 0x7ff4db3800d0&gt;'
+
+../../../.toolchains/p3-postgres/venv/lib/python3.11/site-packages/sqlalchemy/orm/session.py:3401: InvalidRequestError</failure></testcase><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_accepts_fully_protected_schema" time="0.076" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_non_postgres" time="0.079" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_privileged_runtime_role[role0]" time="0.080" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_privileged_runtime_role[role1]" time="0.075" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_unenabled_or_unforced_rls" time="0.078" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_runtime_as_table_owner" time="0.080" /><testcase classname="tests.test_production_database_guard" name="test_production_database_guard_rejects_missing_policy" time="0.081" /><testcase classname="tests.test_rate_limit.TestInMemoryLimiterSemantics" name="test_window_slides" time="0.079" /><testcase classname="tests.test_rate_limit.TestInMemoryLimiterSemantics" name="test_keys_are_independent" time="0.074" /><testcase classname="tests.test_rate_limit.TestInMemoryLimiterSemantics" name="test_clear_resets" time="0.078" /><testcase classname="tests.test_rate_limit.TestLoginRateLimit" name="test_sixth_attempt_in_window_is_429" time="0.195" /><testcase classname="tests.test_rate_limit.TestLoginRateLimit" name="test_limit_is_per_ip_and_resettable" time="0.101" /><testcase classname="tests.test_rate_limit.TestTenantRunRateLimit" name="test_run_submission_ceiling_returns_429_with_retry_after" time="0.327" /><testcase classname="tests.test_rate_limit.TestTenantRunRateLimit" name="test_ceiling_is_per_project_not_global" time="0.403" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_noop_when_disabled" time="0.086" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_noop_on_sqlite_even_when_enabled" time="0.083" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_binds_guc_on_postgres_when_enabled" time="0.079" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_empty_project_binds_empty_string" time="0.079" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_api_key_lookup_mode_is_transaction_local_on_postgres" time="0.082" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_api_key_lookup_mode_is_disabled_after_key_scan" time="0.080" /><testcase classname="tests.test_rls.TestSetTenantContext" name="test_api_key_lookup_mode_is_noop_when_disabled_or_non_postgres" time="0.084" /><testcase classname="tests.test_rls.TestPolicySqlShipsAndIsReferenced" name="test_policy_file_exists_and_covers_tenant_tables" time="0.096" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_requires_authentication[artifacts]" time="0.145" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_requires_authentication[results]" time="0.145" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_requires_authentication[report]" time="0.266" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_foreign_tenant[artifacts]" time="0.271" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_foreign_tenant[results]" time="0.268" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_foreign_tenant[report]" time="0.273" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_invalid_key[artifacts]" time="0.127" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_invalid_key[results]" time="0.138" /><testcase classname="tests.test_run_subresource_authz" name="test_run_subresource_rejects_invalid_key[report]" time="0.133" /><testcase classname="tests.test_run_subresource_authz" name="test_anonymous_key_bootstrap_is_closed_by_default" time="0.115" /><testcase classname="tests.test_run_subresource_authz" name="test_authenticated_caller_cannot_mint_a_key_for_another_project" time="0.226" /><testcase classname="tests.test_run_subresource_authz" name="test_bearer_verification_only_considers_the_caller" time="0.277" /><testcase classname="tests.test_run_subresource_authz" name="test_demo_token_is_closed_unless_explicitly_enabled" time="0.129" /><testcase classname="tests.test_run_subresource_authz" name="test_demo_token_can_be_opted_into_locally" time="0.155" /><testcase classname="tests.test_runs" name="test_demo_token_returns_fixed_key" time="0.160" /><testcase classname="tests.test_runs" name="test_submit_run_without_auth_fails" time="0.115" /><testcase classname="tests.test_runs" name="test_legacy_header_still_accepted" time="0.226" /><testcase classname="tests.test_runs" name="test_submit_run_returns_queued_status" time="0.228" /><testcase classname="tests.test_runs" name="test_submit_run_with_web_missing_config_is_400" time="0.190" /><testcase classname="tests.test_runs" name="test_submit_run_unknown_probe_group_rejected" time="0.189" /><testcase classname="tests.test_runs" name="test_get_nonexistent_run_404" time="0.192" /><testcase classname="tests.test_runs" name="test_get_run_requires_auth" time="0.249" /><testcase classname="tests.test_runs.TestRunExecutionOutcomes" name="test_run_completes_with_receipt" time="0.318" /><testcase classname="tests.test_runs.TestRunExecutionOutcomes" name="test_run_infrastructure_failure_has_error_no_receipt" time="0.332" /><testcase classname="tests.test_runs" name="test_legacy_lifecycle_endpoints_still_work" time="0.340" /><testcase classname="tests.test_startup_guards" name="test_default_development_settings_are_not_production" time="0.081" /><testcase classname="tests.test_startup_guards" name="test_environment_declares_production[production]" time="0.085" /><testcase classname="tests.test_startup_guards" name="test_environment_declares_production[PRODUCTION]" time="0.077" /><testcase classname="tests.test_startup_guards" name="test_environment_declares_production[prod]" time="0.084" /><testcase classname="tests.test_startup_guards" name="test_environment_declares_production[  Prod  ]" time="0.080" /><testcase classname="tests.test_startup_guards" name="test_production_flag_declares_production" time="0.080" /><testcase classname="tests.test_startup_guards" name="test_production_env_var_reaches_settings" time="0.081" /><testcase classname="tests.test_startup_guards" name="test_valid_production_configuration_passes" time="0.082" /><testcase classname="tests.test_startup_guards" name="test_default_jwt_secret_fails_closed" time="0.087" /><testcase classname="tests.test_startup_guards" name="test_empty_jwt_secret_fails_closed" time="0.085" /><testcase classname="tests.test_startup_guards" name="test_short_jwt_secret_fails_closed" time="0.082" /><testcase classname="tests.test_startup_guards" name="test_rls_disabled_fails_closed" time="0.084" /><testcase classname="tests.test_startup_guards" name="test_credential_encryption_unavailable_fails_closed" time="0.080" /><testcase classname="tests.test_startup_guards" name="test_malformed_kek_fails_closed" time="0.081" /><testcase classname="tests.test_startup_guards" name="test_unsupported_kek_provider_fails_closed" time="0.087" /><testcase classname="tests.test_startup_guards" name="test_all_three_problems_are_reported_together" time="0.083" /><testcase classname="tests.test_startup_guards" name="test_enforce_raises_for_unsafe_production" time="0.081" /><testcase classname="tests.test_startup_guards" name="test_app_startup_fails_in_unsafe_production" time="0.078" /><testcase classname="tests.test_startup_guards" name="test_app_starts_in_valid_production" time="0.085" /><testcase classname="tests.test_startup_guards" name="test_guard_does_not_leak_the_secret_value" time="0.079" /><testcase classname="tests.test_transparency_api.TestTransparencyWiring" name="test_completed_run_appends_and_proves_inclusion" time="0.389" /><testcase classname="tests.test_transparency_api.TestTransparencyWiring" name="test_proof_endpoint_is_project_scoped" time="0.417" /><testcase classname="tests.test_transparency_api.TestTransparencyWiring" name="test_proof_404_when_log_disabled" time="0.204" /><testcase classname="tests.test_voice" name="test_voice_provider_catalog_requires_auth" time="0.152" /><testcase classname="tests.test_voice" name="test_voice_provider_catalog_reports_readiness_without_disclosing_keys" time="0.210" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_creates_preview_from_text_or_transcript" time="0.214" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_asks_for_repository_and_pinned_commit" time="0.340" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_rejects_unapproved_url_shapes" time="0.192" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_rejects_unknown_profile" time="0.202" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_requires_web_start_command_and_port" time="0.192" /><testcase classname="tests.test_voice" name="test_voice_command_resolver_does_not_turn_general_chat_into_a_run" time="0.206" /><testcase classname="tests.test_voice" name="test_voice_transcription_requires_authentication" time="0.144" /><testcase classname="tests.test_voice" name="test_voice_provider_key_management_requires_admin_scope" time="0.213" /><testcase classname="tests.test_voice" name="test_project_voice_credentials_are_excluded_from_org_export_config" time="0.078" /><testcase classname="tests.test_voice" name="test_project_voice_key_storage_fails_closed_without_a_kek" time="0.209" /><testcase classname="tests.test_voice" name="test_voice_command_merges_spoken_profiles_with_ui_selection" time="0.197" /><testcase classname="tests.test_web_run_integration.TestWebRunThroughApi" name="test_web_run_accepted_and_completed_with_web_probes" time="0.329" /><testcase classname="tests.test_web_run_integration.TestWebRunThroughApi" name="test_non_web_run_does_not_get_web_env" time="0.350" /><testcase classname="tests.test_web_run_integration.TestWebRunThroughApi" name="test_web_missing_config_fails_fast_with_actionable_400" time="0.189" /><testcase classname="tests.test_web_run_integration.TestWebRunThroughApi" name="test_web_receipt_round_trips_through_runstatus" time="0.510" /></testsuite></testsuites>

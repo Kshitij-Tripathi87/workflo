@@ -1,0 +1,13 @@
+{
+  "observed_utc": "2026-12-02T04:12:38.691652+00:00",
+  "source": "https://registry-1.docker.io/v2/library/postgres/manifests/16.16",
+  "tag": "16.16",
+  "index_digest": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+  "linux_amd64_digest": "sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84",
+  "versions": [
+    "PG_MAJOR=16",
+    "PG_VERSION=16.16-1.pgdg13+1"
+  ],
+  "image": "postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+  "claim": "Official library registry identity over HTTPS; not release-signature verification"
+}

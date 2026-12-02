@@ -368,3 +368,25 @@ This is not production security, KVM, M1 or release acceptance. P3 is not comple
 P3.5 must expose BL-02, whose P5.7 implementation remains blocked by C2 plus
 specific written C3 authorization and independent review. P2/C2 reconciliation,
 scans/SBOMs, scripts/provenance and compatible-mode cgroup follow-ups remain open.
+
+## PILOT-014 — P3.5 PostgreSQL infrastructure (2026-12-02)
+
+Task #101, branch `impl/p3-postgres`, frozen base
+`0670bbb85c39b3fb3092e8cd1f4fde3b2df2b6f3`. CI provisions the pinned official
+PostgreSQL 16.16 image with separate non-superuser, non-BYPASSRLS owner/runtime
+roles. Production bootstrap and FORCE RLS remain unchanged. CI without a test
+database now fails instead of skipping; local optional runs may still skip.
+The test asserts the nine actual policy identities rather than a stale count.
+
+Local PostgreSQL integration: **185 passed, 1 failed, 0 skipped**, exit 1. The
+failure is the existing BL-02 post-commit API-key refresh. Missing URL in CI and
+unavailable configured database each fail. Lint passes after import/unused-binding
+cleanup; the unavailable Linux Ruff attempt and warnings remain recorded.
+Evidence: `evidence/P3.5/`. Exact-head GitHub CI inspection remains pending.
+
+Status: **IMPLEMENTED_UNVERIFIED in GitHub CI; LOCAL_INTEGRATION_TESTED with a
+known red gate**. P3 is not fully green. BL-02 remains P5.7, blocked by C2 and
+specific written C3 authorization plus independent review. No production repair,
+security acceptance, merge, donor integration or real-KVM assurance is implied.
+CI09 PR #100 passed five workflows/twelve jobs at `0670bbb`; independent
+acceptance remains outstanding. Original checkout and accepted evidence stay intact.

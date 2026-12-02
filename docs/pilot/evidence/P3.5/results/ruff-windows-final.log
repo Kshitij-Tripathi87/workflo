@@ -1,0 +1,4 @@
+Tool: Ruff 0.17.5 (existing Windows installation)
+Command: rtk proxy ruff check --no-cache .worktrees/impl-p3-postgres/apps/control-plane/tests/test_postgres_rls_integration.py
+Actual exit: 0
+All checks passed!

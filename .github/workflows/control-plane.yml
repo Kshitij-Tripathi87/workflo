@@ -3,6 +3,7 @@ name: Control Plane CI
 on:
   push:
     paths:
+      - ".github/workflows/control-plane.yml"
       - "apps/control-plane/**"
       - "apps/sandbox-executor/**"
       - "packages/workflo-schema/**"
@@ -10,9 +11,12 @@ on:
       - "packages/sandbox-isolation/**"
   pull_request:
     paths:
+      - ".github/workflows/control-plane.yml"
       - "apps/control-plane/**"
       - "apps/sandbox-executor/**"
       - "packages/sandbox-isolation/**"
+      - "packages/workflo-schema/**"
+      - "packages/workflo-utils/**"
   workflow_dispatch:
 
 # Least privilege: these jobs only read the checkout and use repository
@@ -23,6 +27,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Official library image, PostgreSQL 16.16; registry identity is recorded
+        # in docs/pilot/evidence/P3.5/results/image.json.
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Public credentials for this fresh CI fixture only; never production.
+      WORKFLO_TEST_POSTGRES_URL: postgresql+asyncpg://workflo_runtime:ci-runtime@127.0.0.1:5432/workflo_rls_ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -38,7 +61,28 @@ jobs:
           pip install -e ./packages/workflo-utils
           pip install -e ./packages/sandbox-isolation
           pip install -e ./apps/sandbox-executor
-          pip install -e "./apps/control-plane[dev]"
+          pip install -e "./apps/control-plane[dev,postgres]" "asyncpg==0.32.0"
+      - name: Provision separate PostgreSQL fixture roles
+        env:
+          PGPASSWORD: ci-admin
+        run: |
+          test -n "${WORKFLO_TEST_POSTGRES_URL:-}"
+          docker exec -i -e PGPASSWORD "${{ job.services.postgres.id }}" \
+            psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -f - \
+            < apps/control-plane/tests/postgres_ci_setup.sql
+      - name: Bootstrap schema and FORCE RLS as owner
+        env:
+          DATABASE_URL: postgresql+asyncpg://workflo_owner:ci-owner@127.0.0.1:5432/workflo_rls_ci
+        run: |
+          cd apps/control-plane
+          python -m app.db.bootstrap_schema
+      - name: Record real PostgreSQL role and policy evidence
+        env:
+          PGPASSWORD: ci-runtime
+        run: |
+          docker exec -e PGPASSWORD "${{ job.services.postgres.id }}" \
+            psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U workflo_runtime -d workflo_rls_ci \
+            -c "SELECT version(); SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user; SELECT tablename, policyname FROM pg_policies WHERE schemaname='public' ORDER BY tablename, policyname; SELECT relname, relrowsecurity, relforcerowsecurity, pg_get_userbyid(relowner) FROM pg_class WHERE relrowsecurity ORDER BY relname;"
       - name: Run tests
         run: |
           cd apps/control-plane && pytest -v

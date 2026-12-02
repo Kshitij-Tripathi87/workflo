@@ -1,0 +1,33 @@
+                                              version
+---------------------------------------------------------------------------------------------------
+ PostgreSQL 16.16 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit
+(1 row)
+
+  current_user   | rolsuper | rolbypassrls
+-----------------+----------+--------------
+ workflo_runtime | f        | f
+(1 row)
+
+  tablename   |          policyname
+--------------+-------------------------------
+ api_keys     | api_key_auth_lookup
+ api_keys     | tenant_isolation_api_keys
+ artifacts    | tenant_isolation_artifacts
+ audit_events | tenant_isolation_audit_insert
+ audit_events | tenant_isolation_audit_select
+ projects     | tenant_isolation_projects
+ run_attempts | tenant_isolation_run_attempts
+ test_results | tenant_isolation_test_results
+ test_runs    | tenant_isolation_test_runs
+(9 rows)
+
+   relname    | relrowsecurity | relforcerowsecurity | pg_get_userbyid
+--------------+----------------+---------------------+-----------------
+ api_keys     | t              | t                   | workflo_owner
+ artifacts    | t              | t                   | workflo_owner
+ audit_events | t              | t                   | workflo_owner
+ projects     | t              | t                   | workflo_owner
+ run_attempts | t              | t                   | workflo_owner
+ test_results | t              | t                   | workflo_owner
+ test_runs    | t              | t                   | workflo_owner
+(7 rows)

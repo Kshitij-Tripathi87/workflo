@@ -1,0 +1,175 @@
+UTC: 2026-12-02T04:27:20.087336+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: git rev-parse HEAD
+ACTUAL EXIT: 0
+OUTPUT: results/base.log
+
+UTC: 2026-12-02T04:27:20.301517+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: uname -srmo
+ACTUAL EXIT: 0
+OUTPUT: results/kernel.log
+
+UTC: 2026-12-02T04:27:20.348447+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: postgres --version
+ACTUAL EXIT: 0
+OUTPUT: results/postgres-version.log
+
+UTC: 2026-12-02T04:27:20.535270+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: uv --version
+ACTUAL EXIT: 0
+OUTPUT: results/uv-version.log
+
+UTC: 2026-12-02T04:27:20.632386+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: uv venv --python <repo>/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 <repo>/.worktrees/.toolchains/p3-postgres/venv
+ACTUAL EXIT: 0
+OUTPUT: results/venv.log
+
+UTC: 2026-12-02T04:27:20.914458+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: uv pip install --python <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python asyncpg==0.32.0 -e packages/workflo-schema -e packages/workflo-utils -e packages/sandbox-isolation -e apps/sandbox-executor -e 'apps/control-plane[dev,postgres]'
+ACTUAL EXIT: 0
+OUTPUT: results/install.log
+
+UTC: 2026-12-02T04:27:43.045968+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python --version
+ACTUAL EXIT: 0
+OUTPUT: results/python-version.log
+
+UTC: 2026-12-02T04:27:43.198607+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: uv pip freeze --python <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python
+ACTUAL EXIT: 0
+OUTPUT: results/packages.log
+
+UTC: 2026-12-02T04:51:48.155795+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m pytest -q /tmp/workflo-p35-before-bmkj9dua/test_before.py
+ACTUAL EXIT: 0
+OUTPUT: results/before-missing-url.log
+
+UTC: 2026-12-02T04:52:25.315626+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m pytest -q tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 1
+OUTPUT: results/ci-missing-url.log
+
+UTC: 2026-12-02T04:53:04.465337+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: CI= WORKFLO_TEST_POSTGRES_URL=
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m pytest -q tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 0
+OUTPUT: results/local-optional.log
+
+UTC: 2026-12-02T04:53:23.931620+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: initdb -D /tmp/workflo-p35-e8krhq6r/data -A scram-sha-256 --no-locale -U postgres --pwfile /tmp/workflo-p35-e8krhq6r/password
+ACTUAL EXIT: 0
+OUTPUT: results/initdb.log
+
+UTC: 2026-12-02T04:53:25.235896+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: pg_ctl -D /tmp/workflo-p35-e8krhq6r/data -l /tmp/workflo-p35-e8krhq6r/server.log -o '-h 127.0.0.1 -p 55432' -w start
+ACTUAL EXIT: 0
+OUTPUT: results/pg-start.log
+
+UTC: 2026-12-02T04:53:25.540435+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: PGPASSWORD=ci-admin
+COMMAND: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d postgres -f apps/control-plane/tests/postgres_ci_setup.sql
+ACTUAL EXIT: 0
+OUTPUT: results/roles.log
+
+UTC: 2026-12-02T04:53:25.725234+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: DATABASE_URL=postgresql+asyncpg://workflo_owner:ci-owner@127.0.0.1:55432/workflo_rls_ci
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m app.db.bootstrap_schema
+ACTUAL EXIT: 0
+OUTPUT: results/bootstrap.log
+
+UTC: 2026-12-02T04:53:34.220082+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: PGPASSWORD=ci-runtime
+COMMAND: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U workflo_runtime -d workflo_rls_ci -c 'SELECT version(); SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user; SELECT tablename,policyname FROM pg_policies WHERE schemaname='"'"'public'"'"' ORDER BY tablename,policyname; SELECT relname,relrowsecurity,relforcerowsecurity,pg_get_userbyid(relowner) FROM pg_class WHERE relrowsecurity ORDER BY relname;'
+ACTUAL EXIT: 0
+OUTPUT: results/role-policy-evidence.log
+
+UTC: 2026-12-02T04:53:34.285737+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime:ci-runtime@127.0.0.1:55432/workflo_rls_ci
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m pytest -q --junitxml=<worktree>/docs/pilot/evidence/P3.5/results/control-plane.xml
+ACTUAL EXIT: 1
+OUTPUT: results/full-postgres-suite.log
+
+UTC: 2026-12-02T04:54:53.684848+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: pg_ctl -D /tmp/workflo-p35-e8krhq6r/data -m fast -w stop
+ACTUAL EXIT: 0
+OUTPUT: results/pg-stop.log
+
+UTC: 2026-12-02T04:54:53.826546+00:00
+CWD: <worktree>/apps/control-plane
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime:ci-runtime@127.0.0.1:55432/workflo_rls_ci
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m pytest -q tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 1
+OUTPUT: results/missing-database.log
+
+UTC: 2026-12-02T05:23:52.120282+00:00
+CWD: <worktree>
+ENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin
+OVERRIDES:
+COMMAND: <repo>/.worktrees/.toolchains/p3-postgres/venv/bin/python -m ruff check apps/control-plane/tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 1
+OUTPUT: results/ruff.log
+
+Additional Windows tool invocations (command-start timestamps not captured):
+CWD: <repo>
+COMMAND: rtk proxy ruff --version
+ACTUAL EXIT: 0
+OUTPUT: ruff 0.17.5
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-postgres/apps/control-plane/tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 1
+OUTPUT: results/ruff-windows-before.log
+CHANGE: only import ordering and the unused key_b binding were corrected; no service behavior changed.
+COMMAND: rtk proxy ruff check --no-cache --select I001 --fix .worktrees/impl-p3-postgres/apps/control-plane/tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 0
+OUTPUT: Found 1 error (1 fixed, 0 remaining).
+COMMAND: rtk proxy ruff check --no-cache .worktrees/impl-p3-postgres/apps/control-plane/tests/test_postgres_rls_integration.py
+ACTUAL EXIT: 0
+OUTPUT: results/ruff-windows-final.log

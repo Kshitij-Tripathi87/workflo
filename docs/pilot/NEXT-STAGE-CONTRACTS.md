@@ -71,6 +71,15 @@ main. Mark this task's infrastructure and the overall P3 exit separately:
 infrastructure may be implemented, but **P3 is not fully green until BL-02 is
 resolved under P5.7 approvals**. Evidence class: LOCAL_INTEGRATION.
 
+## Active task tracking
+
+- #99 / PR #100: CI-09 implementation at `0670bbb`; five workflows/twelve jobs
+  passed. Independent acceptance pending.
+- #101: P3.5 PostgreSQL infrastructure, frozen base `0670bbb`, isolated branch
+  `impl/p3-postgres`. Local suite 185 passed/one BL-02 failure/no skips, exit 1.
+  Publish as a draft and inspect exact-head CI. No BL-02 production fix permitted.
+- Overall P3 remains incomplete and red while BL-02 is unresolved under P5.7.
+
 ## Remaining P3 scopes to issue separately
 
 | Work | Proposed paths | Acceptance required before closure |
