@@ -1,0 +1,551 @@
+C1 fresh replay, not a reconstruction of historical exit codes.
+UTC start: 2026-12-01T17:35:44.876089+00:00
+Base: f598cd9bd1338bfb714f28ea12755f6b0af886a7
+Environment class: MOCK_TESTED / LOCAL_INTEGRATION_TESTED; no KVM claim.
+Paths below use <worktree>, <repo>, <home> substitutions.
+Only explicitly listed environment overrides are recorded; ambient secrets are never dumped.
+Old evidence is retained unchanged. Missing historical exit codes remain unknown.
+
+UTC: 2026-12-01T17:35:44.892884+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uname -srmo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/kernel.log
+
+UTC: 2026-12-01T17:35:44.934282+00:00
+CWD: <worktree>
+ENV:
+COMMAND: cat /etc/os-release
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/os.log
+
+UTC: 2026-12-01T17:35:44.974059+00:00
+CWD: <worktree>
+ENV:
+COMMAND: node --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/node-version.log
+
+UTC: 2026-12-01T17:35:45.082020+00:00
+CWD: <worktree>
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pnpm-version.log
+
+UTC: 2026-12-01T17:35:46.625184+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/uv-version.log
+
+UTC: 2026-12-01T17:35:46.678669+00:00
+CWD: <worktree>
+ENV:
+COMMAND: go version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-version.log
+
+UTC: 2026-12-01T17:35:47.061453+00:00
+CWD: <worktree>
+ENV:
+COMMAND: postgres --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/postgres-version.log
+
+UTC: 2026-12-01T17:35:47.157660+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /usr/bin/python3 --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-bootstrap.log
+
+UTC: 2026-12-01T17:35:47.184636+00:00
+CWD: <worktree>
+ENV:
+COMMAND: node -p 'require.resolve('"'"'turbo/package.json'"'"')'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/turbo-resolve.log
+
+UTC: 2026-12-01T17:35:47.397927+00:00
+CWD: <worktree>
+ENV:
+COMMAND: cat <worktree>/node_modules/.pnpm/turbo@2.11.7/node_modules/turbo/docs/README.md
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/turbo-docs.log
+
+UTC: 2026-12-01T17:35:47.461304+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv venv --python <repo>/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 /tmp/workflo-c1-replay
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/venv.log
+
+UTC: 2026-12-01T17:35:48.860770+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python /tmp/workflo-c1-replay/bin/python pytest pytest-asyncio pytest-timeout pytest-cov -e packages/workflo-schema -e packages/workflo-utils -e packages/sandbox-isolation -e packages/sandbox-runtime -e supervisor -e packages/probe-engine -e packages/cortex-auth -e apps/sandbox-executor -e 'apps/workflo-cli[dev]' -e 'apps/control-plane[dev]' -e workflo-ai-integration -e apps/worker-engine -e worker
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/install.log
+
+UTC: 2026-12-01T17:36:01.318286+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-version.log
+
+UTC: 2026-12-01T17:36:01.409194+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip freeze --python /tmp/workflo-c1-replay/bin/python
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-packages.log
+
+UTC: 2026-12-01T17:36:01.490279+00:00
+CWD: <worktree>/packages/db
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/js-tool-versions.log
+
+UTC: 2026-12-01T17:36:05.140482+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python packages/workflo-schema/scripts/export_schemas.py --check
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/schema-export.log
+
+UTC: 2026-12-01T17:36:09.089655+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q packages/workflo-schema/tests
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/schema.log
+
+UTC: 2026-12-01T17:36:17.969084+00:00
+CWD: <worktree>/apps/workflo-cli
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q tests/ --timeout=120
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-cli.log
+
+UTC: 2026-12-01T17:36:31.670192+00:00
+CWD: <worktree>/apps/control-plane
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/control-plane.log
+
+UTC: 2026-12-01T17:37:21.252854+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q apps/worker-engine/tests
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/worker-engine.log
+
+UTC: 2026-12-01T17:37:58.181073+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q packages/sandbox-runtime/tests/test_gateway_smoke.py
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/gateway.log
+
+UTC: 2026-12-01T17:38:02.297712+00:00
+CWD: <worktree>
+ENV:
+COMMAND: /tmp/workflo-c1-replay/bin/python -m pytest -q worker/tests
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/worker.log
+
+UTC: 2026-12-01T17:38:12.525842+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV:
+COMMAND: go test -race -count=1 -json ./...
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-test.log
+
+UTC: 2026-12-01T17:38:52.909295+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV:
+COMMAND: gofmt -l cmd internal
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/gofmt.log
+
+UTC: 2026-12-01T17:38:53.043943+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV:
+COMMAND: go vet ./...
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-vet.log
+
+UTC: 2026-12-01T17:39:11.049719+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV: CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+COMMAND: go build -trimpath -o /tmp/workflo-c1-linux ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-linux.log
+
+UTC: 2026-12-01T17:39:58.915563+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64
+COMMAND: go build -trimpath -o /tmp/workflo-c1-darwin ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-darwin.log
+
+UTC: 2026-12-01T17:40:30.288378+00:00
+CWD: <worktree>/apps/workflo-cli-go
+ENV: CGO_ENABLED=0 GOOS=windows GOARCH=amd64
+COMMAND: go build -trimpath -o /tmp/workflo-c1-windows ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-windows.log
+
+UTC: 2026-12-01T17:41:04.539166+00:00
+CWD: <worktree>
+ENV: TURBO_FORCE=true
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm check
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pnpm-check.log
+
+UTC: 2026-12-01T17:45:01.552269+00:00
+CWD: <worktree>/packages/db
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/vitest-db-with-setup.log
+
+UTC: 2026-12-01T17:45:16.702972+00:00
+CWD: <worktree>/packages/db
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run --config c1-no-setup.config.ts tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/vitest-db-without-setup.log
+
+UTC: 2026-12-01T17:45:28.050777+00:00
+CWD: <worktree>/packages/events
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/vitest-events-with-setup.log
+
+UTC: 2026-12-01T17:45:45.580332+00:00
+CWD: <worktree>/packages/events
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run --config c1-no-setup.config.ts tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/vitest-events-without-setup.log
+
+UTC: 2026-12-01T17:45:56.801335+00:00
+CWD: <worktree>/packages/executor
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/vitest-executor-with-setup.log
+
+UTC: 2026-12-01T17:46:12.859881+00:00
+CWD: <worktree>/packages/executor
+ENV:
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run --config c1-no-setup.config.ts tests/c1-exitcode-diagnostic.test.ts
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/vitest-executor-without-setup.log
+
+UTC: 2026-12-01T17:46:23.782739+00:00
+CWD: <worktree>
+ENV:
+COMMAND: initdb -D /tmp/workflo-c1-pg -A trust --no-locale -U c1_admin
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-init.log
+
+UTC: 2026-12-01T17:46:24.818700+00:00
+CWD: <worktree>
+ENV:
+COMMAND: pg_ctl -D /tmp/workflo-c1-pg -l /tmp/workflo-c1-pg.log -o '-h 127.0.0.1 -p 55432' -w start
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-start.log
+
+UTC: 2026-12-01T17:46:24.995946+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U c1_admin -d postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE workflo_owner LOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE workflo_runtime LOGIN NOSUPERUSER NOBYPASSRLS;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-roles.log
+
+UTC: 2026-12-01T17:46:25.066971+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U c1_admin -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE workflo_c1 OWNER workflo_owner;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-database.log
+
+UTC: 2026-12-01T17:46:25.137799+00:00
+CWD: <worktree>/apps/control-plane
+ENV: DATABASE_URL=postgresql+asyncpg://workflo_owner@127.0.0.1:55432/workflo_c1
+COMMAND: /tmp/workflo-c1-replay/bin/python -m app.db.bootstrap_schema
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/pg-bootstrap.log
+
+UTC: 2026-12-01T17:46:28.970814+00:00
+CWD: <worktree>
+ENV:
+COMMAND: pg_ctl -D /tmp/workflo-c1-pg -m fast -w stop
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-stop.log
+
+UTC: 2026-12-01T17:47:19.775917+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python /tmp/workflo-c1-replay/bin/python asyncpg
+ACTUAL EXIT CODE: 2
+OUTPUT: replay/install-asyncpg.log
+
+UTC: 2026-12-01T17:48:17.791268+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv venv --python <repo>/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 <repo>/.worktrees/.toolchains/c1-replay/venv
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/venv-restored.log
+
+UTC: 2026-12-01T17:48:18.066590+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python asyncpg -e packages/workflo-schema -e packages/workflo-utils -e packages/sandbox-isolation -e apps/sandbox-executor -e 'apps/control-plane[dev]'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/install-control-plane-restored.log
+
+UTC: 2026-12-01T17:48:32.389394+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python asyncpg
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/install-asyncpg-restored.log
+
+UTC: 2026-12-01T17:48:32.899172+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip freeze --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-packages-postgres.log
+
+UTC: 2026-12-01T17:48:33.704625+00:00
+CWD: <worktree>
+ENV:
+COMMAND: initdb -D <repo>/.worktrees/.toolchains/c1-replay/pg-ukoz61uy -A trust --no-locale -U c1_admin
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/pg-init-restored.log
+
+UTC: 2026-12-01T17:49:24.924843+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python asyncpg -e packages/workflo-schema -e packages/workflo-utils -e packages/sandbox-isolation -e apps/sandbox-executor -e 'apps/control-plane[dev]'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/install-control-plane-restored-attempt-2.log
+
+UTC: 2026-12-01T17:49:33.211276+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip install --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python asyncpg
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/install-asyncpg-restored-attempt-2.log
+
+UTC: 2026-12-01T17:49:33.715347+00:00
+CWD: <worktree>
+ENV:
+COMMAND: uv pip freeze --python <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/python-packages-postgres-attempt-2.log
+
+UTC: 2026-12-01T17:49:34.495900+00:00
+CWD: <worktree>
+ENV:
+COMMAND: initdb -D /tmp/workflo-c1-pg-sjmptdsl -A trust --no-locale -U c1_admin
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-init-restored-attempt-2.log
+
+UTC: 2026-12-01T17:49:35.332645+00:00
+CWD: <worktree>
+ENV:
+COMMAND: pg_ctl -D /tmp/workflo-c1-pg-sjmptdsl -l /tmp/workflo-c1-pg-sjmptdsl/server.log -o '-h 127.0.0.1 -p 55432' -w start
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-start-restored.log
+
+UTC: 2026-12-01T17:49:35.505912+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U c1_admin -d postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE workflo_owner LOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE workflo_runtime LOGIN NOSUPERUSER NOBYPASSRLS;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-roles-restored.log
+
+UTC: 2026-12-01T17:49:35.572260+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U c1_admin -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE workflo_c1 OWNER workflo_owner;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-database-restored.log
+
+UTC: 2026-12-01T17:49:35.651964+00:00
+CWD: <worktree>/apps/control-plane
+ENV: DATABASE_URL=postgresql+asyncpg://workflo_owner@127.0.0.1:55432/workflo_c1
+COMMAND: <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python -m app.db.bootstrap_schema
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-bootstrap-restored.log
+
+UTC: 2026-12-01T17:49:46.495633+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U workflo_owner -d workflo_c1 -v ON_ERROR_STOP=1 -c 'GRANT USAGE ON SCHEMA public TO workflo_runtime; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO workflo_runtime;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-grants.log
+
+UTC: 2026-12-01T17:49:46.557442+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U workflo_owner -d workflo_c1 -v ON_ERROR_STOP=1 -c 'SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname IN ('"'"'workflo_owner'"'"','"'"'workflo_runtime'"'"'); SELECT tablename, tableowner FROM pg_tables WHERE schemaname='"'"'public'"'"'; SELECT count(*) AS policy_count FROM pg_policies; SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relrowsecurity;'
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-state.log
+
+UTC: 2026-12-01T17:49:46.618994+00:00
+CWD: <worktree>/apps/control-plane
+ENV: WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55432/workflo_c1
+COMMAND: <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python -m pytest -q tests/test_postgres_rls_integration.py
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/rls-test.log
+
+UTC: 2026-12-01T17:50:19.752004+00:00
+CWD: <worktree>/apps/control-plane
+ENV: WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55432/workflo_c1
+COMMAND: <repo>/.worktrees/.toolchains/c1-replay/venv/bin/python -m pytest -q tests/test_c1_rls_diagnostic.py
+ACTUAL EXIT CODE: 1
+OUTPUT: replay/rls-diagnostic.log
+
+UTC: 2026-12-01T17:50:47.206244+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U workflo_runtime -d workflo_c1 -f <worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe.sql
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/sql-isolation-probe.log
+
+UTC: 2026-12-01T17:50:47.281351+00:00
+CWD: <worktree>
+ENV:
+COMMAND: psql -X -h 127.0.0.1 -p 55432 -U workflo_runtime -d workflo_c1 -f <worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe-2.sql
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/sql-isolation-probe-2.log
+
+UTC: 2026-12-01T17:50:47.348172+00:00
+CWD: <worktree>
+ENV:
+COMMAND: pg_ctl -D /tmp/workflo-c1-pg-sjmptdsl -m fast -w stop
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/pg-stop-restored.log
+
+Common replay environment: CI=true; TURBO_TELEMETRY_DISABLED=1.
+PATH prepends <repo>/.worktrees/.toolchains/{go/bin,pg16/bin,pnpm/node_modules/.bin}, then <home>/.local/bin.
+Supplement environment: CI=true; NEXT_TELEMETRY_DISABLED=1; same tool PATH.
+
+UTC: 2026-12-01T17:51:02.768414+00:00
+CWD: <worktree>
+COMMAND: npm --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/npm-version.log
+
+UTC: 2026-12-01T17:51:02.804495+00:00
+CWD: <worktree>
+COMMAND: git --version
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/git-version.log
+
+UTC: 2026-12-01T17:51:02.927943+00:00
+CWD: <worktree>
+COMMAND: git rev-parse HEAD
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/replay-base.log
+
+UTC: 2026-12-01T17:51:56.369871+00:00
+CWD: <worktree>/apps/dashboard
+COMMAND: npm run lint
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/dashboard-lint.log
+
+UTC: 2026-12-01T17:53:26.189933+00:00
+CWD: <worktree>/apps/dashboard
+COMMAND: npm run build
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/dashboard-build.log
+
+UTC: 2026-12-01T17:53:47.627980+00:00
+CWD: <worktree>/apps/workflo-cli-go
+COMMAND: env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o <repo>/.worktrees/.toolchains/c1-replay/workflo-linux ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-linux-retained.log
+
+UTC: 2026-12-01T17:54:12.122075+00:00
+CWD: <worktree>/apps/workflo-cli-go
+COMMAND: env CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o <repo>/.worktrees/.toolchains/c1-replay/workflo-darwin ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-darwin-retained.log
+
+UTC: 2026-12-01T17:54:35.936114+00:00
+CWD: <worktree>/apps/workflo-cli-go
+COMMAND: env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o <repo>/.worktrees/.toolchains/c1-replay/workflo-windows ./cmd/workflo
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/go-build-windows-retained.log
+
+UTC: 2026-12-01T17:54:35.975583+00:00
+CWD: <worktree>
+COMMAND: readelf -l <repo>/.worktrees/.toolchains/c1-replay/workflo-linux
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/linux-elf.log
+
+UTC: 2026-12-01T17:54:36.836335+00:00
+CWD: <worktree>
+COMMAND: sha256sum <repo>/.worktrees/.toolchains/c1-replay/workflo-linux <repo>/.worktrees/.toolchains/c1-replay/workflo-darwin <repo>/.worktrees/.toolchains/c1-replay/workflo-windows
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/binary-digests.log
+
+CWD: <repo>
+COMMAND: git --no-optional-locks status --porcelain
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/original-checkout-check.txt (digest/count only)
+
+CWD: <repo>
+COMMAND: git --no-optional-locks diff
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/original-checkout-check.txt (digest/count only)
+
+UTC: 2026-12-01T17:55:45.220362+00:00
+CWD: <worktree>
+COMMAND: git --no-optional-locks status --short
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/worktree-status.log
+
+UTC: 2026-12-01T17:55:48.800978+00:00
+CWD: <worktree>
+COMMAND: git diff --check
+ACTUAL EXIT CODE: 2
+OUTPUT: replay/diff-check.log
+
+UTC: 2026-12-01T17:56:52.896636+00:00
+CWD: <worktree>
+COMMAND: git diff -- apps/dashboard/next-env.d.ts apps/dashboard/tsconfig.json
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/dashboard-generated-diff.log
+
+UTC: 2026-12-01T17:56:53.227332+00:00
+CWD: <worktree>
+COMMAND: git restore --source=HEAD --worktree -- apps/dashboard/next-env.d.ts apps/dashboard/tsconfig.json
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/restore-dashboard-generated.log
+
+UTC: 2026-12-01T17:56:59.718094+00:00
+CWD: <worktree>
+COMMAND: git diff --check
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/diff-check-final.log
+
+UTC: 2026-12-01T17:57:03.805990+00:00
+CWD: <worktree>
+COMMAND: git --no-optional-locks status --short
+ACTUAL EXIT CODE: 0
+OUTPUT: replay/worktree-status-final.log

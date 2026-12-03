@@ -23,7 +23,7 @@ Then read only the relevant source specifications and accepted ADRs for the task
 - relevant docs/adr/ records and implementation runbooks
 - exact task/PR contract and acceptance tests
 
-The Pilot Master Context supersedes the former fixed five-model staffing and per-model allocation for this pilot. Select one capable implementation agent based on actual repository/tool/test capability; use one active production writer at a time. Automated tests/CI are the default feedback loop. Use targeted independent review only when risk warrants it. The USD 7.50 total model/API ceiling and USD 0.75 owner-controlled reserve remain in force unless the owner changes them.
+The Pilot Master Context supersedes the former fixed five-model staffing and per-model allocation for this pilot. Owner decision PILOT-007 (30 November 2026): the single production implementation agent is the Codex CLI agent defined in docs/pilot/EXECUTION-RUNBOOK.md, and ChatGPT (GPT-6) is the review-only independent reviewer. No other agent makes production-code changes. Execution follows docs/pilot/IMPLEMENTATION-MASTER-PLAN.md and docs/pilot/EXECUTION-RUNBOOK.md. Automated tests/CI are the default feedback loop. Use targeted independent review only when risk warrants it. The USD 7.50 total model/API ceiling and USD 0.75 owner-controlled reserve remain in force unless the owner changes them.
 
 Do not treat historical agent-workplans, old model-specific role assignments or root agent-workspace/ compatibility pages as current staffing authority.
 

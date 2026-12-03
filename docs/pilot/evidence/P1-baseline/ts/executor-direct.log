@@ -1,0 +1,14 @@
+
+ RUN  v2.1.9 <worktree>/packages/executor
+
+ ✓ tests/adversarial.test.ts (4 tests) 40031ms
+   ✓ adversarial execution paths > app crashes at startup → CRASHED → run FAILED → teardown still verified 9046ms
+   ✓ adversarial execution paths > app never listens → READY_TIMEOUT → FAILED 4956ms
+   ✓ adversarial execution paths > tests fail → TEST_RESULTS FAILED, run is NOT infra-failed 13063ms
+   ✓ adversarial execution paths > child daemon does not survive teardown 12964ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  13:08:32
+   Duration  54.33s (transform 4.29s, setup 0ms, collect 4.08s, tests 40.03s, environment 0ms, prepare 2.97s)
+
