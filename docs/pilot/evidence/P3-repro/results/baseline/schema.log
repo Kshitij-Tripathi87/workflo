@@ -1,0 +1,24 @@
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+=============================== warnings summary ===============================
+packages/workflo-schema/src/workflo_schema/results.py:49
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/workflo-schema/src/workflo_schema/results.py:49: PytestCollectionWarning: cannot collect test class 'TestResult' because it has a __init__ constructor (from: tests/test_results.py)
+    class TestResult(BaseModel):
+
+packages/workflo-schema/src/workflo_schema/run_spec.py:9
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/workflo-schema/src/workflo_schema/run_spec.py:9: PytestCollectionWarning: cannot collect test class 'TestTargets' because it has a __init__ constructor (from: tests/test_run_spec.py)
+    class TestTargets(BaseModel):
+
+tests/test_agentic_contracts.py::test_cross_object_validation_rejects_tool_and_budget_escalation
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/workflo-schema/src/workflo_schema/contracts/agentic.py:128: PydanticDeprecatedSince211: Accessing the 'model_fields' attribute on the instance is deprecated. Instead, you should access this attribute from the model class. Deprecated in Pydantic V2.11 to be removed in V3.0.
+    return all(getattr(self, name) <= getattr(ceiling, name) for name in self.model_fields)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+312 passed, 3 warnings in 6.38s
+/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))

@@ -1,0 +1,48 @@
+{
+  "target": "ts",
+  "source_revision": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+  "results": [
+    {
+      "name": "typescript-root",
+      "utc": "2026-12-02T16:39:07.801276+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm",
+        "check"
+      ],
+      "actual_exit": 1,
+      "environment": {
+        "CI": "true",
+        "GOTOOLCHAIN": "local",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TURBO_FORCE": "true"
+      },
+      "overrides": {},
+      "log": "typescript-root.log"
+    },
+    {
+      "name": "ci09-process-regression",
+      "utc": "2026-12-02T16:43:30.755930+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "node",
+        "tests/verification/ci-09/regression.mjs"
+      ],
+      "actual_exit": 0,
+      "environment": {
+        "CI": "true",
+        "GOTOOLCHAIN": "local",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TURBO_FORCE": "true"
+      },
+      "overrides": {},
+      "log": "ci09-process-regression.log"
+    }
+  ],
+  "build_artifacts": [],
+  "fresh_turbo_execution": true,
+  "overall_exit": 1,
+  "scope": "foundation/local development checks only",
+  "real_kvm": "BLOCKED / NOT RUN: separately authorized host and P8/P10 tasks required",
+  "acceptance": "not production security, signer, KVM, M1 or release acceptance"
+}

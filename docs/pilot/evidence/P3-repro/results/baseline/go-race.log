@@ -1,0 +1,114 @@
+?       github.com/Kshitij-Tripathi87/workflo/apps/workflo-cli-go/cmd/workflo   [no test files]
+=== RUN   TestHelpAndVersion
+--- PASS: TestHelpAndVersion (0.00s)
+=== RUN   TestDoctorDoesNotClaimEligibility
+--- PASS: TestDoctorDoesNotClaimEligibility (0.00s)
+=== RUN   TestUnsupportedAndBadCommandsFailClosed
+--- PASS: TestUnsupportedAndBadCommandsFailClosed (0.00s)
+=== RUN   TestWriteFailuresAreNotReportedAsSuccess
+--- PASS: TestWriteFailuresAreNotReportedAsSuccess (0.00s)
+=== RUN   TestArgumentsNotEchoedInErrors
+--- PASS: TestArgumentsNotEchoedInErrors (0.00s)
+=== RUN   TestDoctorChecksOnlyExplicitControlPlane
+--- PASS: TestDoctorChecksOnlyExplicitControlPlane (0.02s)
+=== RUN   TestDoctorUnavailableAndBadOptions
+--- PASS: TestDoctorUnavailableAndBadOptions (0.00s)
+=== RUN   TestDoctorHelp
+--- PASS: TestDoctorHelp (0.00s)
+=== RUN   TestInvalidOptionsNeverContactServer
+--- PASS: TestInvalidOptionsNeverContactServer (0.00s)
+=== RUN   TestDryRunPreview
+--- PASS: TestDryRunPreview (0.00s)
+=== RUN   TestDryRunRequiresExplicitSafeSelection
+=== RUN   TestDryRunRequiresExplicitSafeSelection/0
+=== RUN   TestDryRunRequiresExplicitSafeSelection/1
+=== RUN   TestDryRunRequiresExplicitSafeSelection/2
+=== RUN   TestDryRunRequiresExplicitSafeSelection/3
+=== RUN   TestDryRunRequiresExplicitSafeSelection/4
+=== RUN   TestDryRunRequiresExplicitSafeSelection/5
+=== RUN   TestDryRunRequiresExplicitSafeSelection/6
+=== RUN   TestDryRunRequiresExplicitSafeSelection/7
+=== RUN   TestDryRunRequiresExplicitSafeSelection/8
+=== RUN   TestDryRunRequiresExplicitSafeSelection/9
+=== RUN   TestDryRunRequiresExplicitSafeSelection/10
+=== RUN   TestDryRunRequiresExplicitSafeSelection/11
+=== RUN   TestDryRunRequiresExplicitSafeSelection/12
+=== RUN   TestDryRunRequiresExplicitSafeSelection/13
+--- PASS: TestDryRunRequiresExplicitSafeSelection (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/0 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/1 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/2 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/3 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/4 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/5 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/6 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/7 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/8 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/9 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/10 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/11 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/12 (0.00s)
+    --- PASS: TestDryRunRequiresExplicitSafeSelection/13 (0.00s)
+=== RUN   TestDryRunTextOutputAndWriteFailure
+--- PASS: TestDryRunTextOutputAndWriteFailure (0.00s)
+=== RUN   TestRunHelpExplainsPreview
+--- PASS: TestRunHelpExplainsPreview (0.00s)
+=== RUN   FuzzDryRunNeverEchoesInvalidArguments
+=== RUN   FuzzDryRunNeverEchoesInvalidArguments/seed#0
+=== RUN   FuzzDryRunNeverEchoesInvalidArguments/seed#1
+=== RUN   FuzzDryRunNeverEchoesInvalidArguments/seed#2
+--- PASS: FuzzDryRunNeverEchoesInvalidArguments (0.00s)
+    --- PASS: FuzzDryRunNeverEchoesInvalidArguments/seed#0 (0.00s)
+    --- PASS: FuzzDryRunNeverEchoesInvalidArguments/seed#1 (0.00s)
+    --- PASS: FuzzDryRunNeverEchoesInvalidArguments/seed#2 (0.00s)
+PASS
+ok      github.com/Kshitij-Tripathi87/workflo/apps/workflo-cli-go/internal/cli  1.068s
+=== RUN   TestCheckHealth
+--- PASS: TestCheckHealth (0.02s)
+=== RUN   TestInvalidOriginsFailClosed
+=== RUN   TestInvalidOriginsFailClosed/http://127.0.0.1:1
+=== RUN   TestInvalidOriginsFailClosed/http://localhost:1
+=== RUN   TestInvalidOriginsFailClosed/http://example.com
+=== RUN   TestInvalidOriginsFailClosed/https://fake-secret@example.com
+=== RUN   TestInvalidOriginsFailClosed/https://example.com?api_key=fake-secret
+=== RUN   TestInvalidOriginsFailClosed/https://example.com/#fake-secret
+=== RUN   TestInvalidOriginsFailClosed/https://example.com/prefix
+=== RUN   TestInvalidOriginsFailClosed/https://example.com/%2F
+=== RUN   TestInvalidOriginsFailClosed/https://
+=== RUN   TestInvalidOriginsFailClosed/file:///etc/passwd
+=== RUN   TestInvalidOriginsFailClosed/https://example.com:invalid
+--- PASS: TestInvalidOriginsFailClosed (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/http://127.0.0.1:1 (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/http://localhost:1 (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/http://example.com (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://fake-secret@example.com (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://example.com?api_key=fake-secret (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://example.com/#fake-secret (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://example.com/prefix (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://example.com/%2F (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https:// (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/file:///etc/passwd (0.00s)
+    --- PASS: TestInvalidOriginsFailClosed/https://example.com:invalid (0.00s)
+=== RUN   TestBadResponsesAreRejected
+=== RUN   TestBadResponsesAreRejected/wrong_status
+=== RUN   TestBadResponsesAreRejected/wrong_service
+=== RUN   TestBadResponsesAreRejected/malformed
+=== RUN   TestBadResponsesAreRejected/trailing_object
+=== RUN   TestBadResponsesAreRejected/oversized
+--- PASS: TestBadResponsesAreRejected (0.01s)
+    --- PASS: TestBadResponsesAreRejected/wrong_status (0.00s)
+    --- PASS: TestBadResponsesAreRejected/wrong_service (0.00s)
+    --- PASS: TestBadResponsesAreRejected/malformed (0.00s)
+    --- PASS: TestBadResponsesAreRejected/trailing_object (0.00s)
+    --- PASS: TestBadResponsesAreRejected/oversized (0.00s)
+=== RUN   TestRedirectAndInvalidTLSAreRejected
+2026/12/02 15:41:19 http: TLS handshake error from 127.0.0.1:51672: remote error: tls: bad certificate
+--- PASS: TestRedirectAndInvalidTLSAreRejected (0.11s)
+=== RUN   TestCancelledRequestDoesNotSucceed
+--- PASS: TestCancelledRequestDoesNotSucceed (0.05s)
+=== RUN   TestConcurrentHealthChecks
+--- PASS: TestConcurrentHealthChecks (0.01s)
+=== RUN   TestOversizedResponseHeadersAreRejected
+--- PASS: TestOversizedResponseHeadersAreRejected (0.00s)
+PASS
+ok      github.com/Kshitij-Tripathi87/workflo/apps/workflo-cli-go/internal/controlplane 1.252s

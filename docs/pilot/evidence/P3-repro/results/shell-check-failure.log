@@ -1,0 +1,5 @@
+make: Entering directory '/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro'
+/nonexistent-workflo-python scripts/ci/foundation/run.py check --venv "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro" --pnpm "pnpm" --go "go"
+/bin/sh: 1: /nonexistent-workflo-python: not found
+make: *** [Makefile:17: check] Error 127
+make: Leaving directory '/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro'

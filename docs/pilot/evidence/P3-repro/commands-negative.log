@@ -1,0 +1,39 @@
+UTC: 2026-12-02T15:25:15.282799+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES: PIP_CONFIG_FILE=/dev/null
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python -m pip download --no-deps --only-binary=:all: --require-hashes --index-url=https://pypi.org/simple -r /tmp/workflo-foundation-negative-zskzhmbh/invalid-requirements.txt -d /tmp/workflo-foundation-negative-zskzhmbh/wheels
+ACTUAL EXIT: 1
+OUTPUT: results/bad-wheel-hash.log
+
+UTC: 2026-12-02T15:25:34.830339+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/toolchain.py --archive /tmp/workflo-foundation-negative-zskzhmbh/invalid-requirements.txt --go-root /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go
+ACTUAL EXIT: 1
+OUTPUT: results/bad-go-hash.log
+
+UTC: 2026-12-02T15:25:35.981996+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: make test-ts PYTHON=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 PNPM=/nonexistent-workflo-pnpm FOUNDATION_ENV=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro REPORT_DIR=/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/missing-pnpm
+ACTUAL EXIT: 2
+OUTPUT: results/missing-pnpm-root.log
+
+UTC: 2026-12-02T15:25:37.896648+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: bash scripts/check.sh PYTHON=/nonexistent-workflo-python
+ACTUAL EXIT: 2
+OUTPUT: results/shell-check-failure.log
+
+UTC: 2026-12-02T15:25:37.974812+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=
+COMMAND: make test-rls PYTHON=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 FOUNDATION_ENV=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro REPORT_DIR=/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/missing-url
+ACTUAL EXIT: 2
+OUTPUT: results/rls-url-missing-root.log

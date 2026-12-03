@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm typecheck
-pnpm test
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+exec make -C "$repo_root" check "$@"

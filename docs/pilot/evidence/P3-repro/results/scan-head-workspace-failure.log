@@ -1,0 +1,25 @@
+Source: GitHub CI run 46862646410, workspace job 143395670437
+Run head: 5804391ea0f798ba7eff385c3ea023e3cc98bc21
+Selected test failure/exit lines, fetched via GitHub connector. No credential configuration or values retained.
+2026-12-02T10:37:07.3376476Z  ❯ tests/adversarial.test.ts (4 tests | 1 failed) 21929ms
+2026-12-02T10:37:07.3378719Z    ✓ adversarial execution paths > app crashes at startup → CRASHED → run FAILED → teardown still verified 6117ms
+2026-12-02T10:37:07.3379816Z    ✓ adversarial execution paths > app never listens → READY_TIMEOUT → FAILED 4789ms
+2026-12-02T10:37:07.3382366Z    × adversarial execution paths > child daemon does not survive teardown 5463ms
+2026-12-02T10:37:07.3383140Z      → expected 'CRASHED' to be 'READY' // Object.is equality
+2026-12-02T10:37:07.3384710Z    ✓ health probe against a real server > READY_TIMEOUT when nothing listens 613ms
+2026-12-02T10:37:07.3387327Z    ✓ golden path: fixture repo → READY → tests PASS → teardown VERIFIED → chain VALID > full pipeline emits a verifiable ledger 5830ms
+2026-12-02T10:37:07.3394263Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+2026-12-02T10:37:07.3396042Z  FAIL  tests/adversarial.test.ts > adversarial execution paths > child daemon does not survive teardown
+2026-12-02T10:37:07.3398628Z AssertionError: expected 'CRASHED' to be 'READY' // Object.is equality
+2026-12-02T10:37:07.3400128Z Expected: "READY"
+2026-12-02T10:37:07.3400715Z Received: "CRASHED"
+2026-12-02T10:37:07.3401290Z  ❯ tests/adversarial.test.ts:116:32
+2026-12-02T10:37:07.3403020Z     116|       expect(report.readiness).toBe("READY");
+2026-12-02T10:37:07.3406870Z  Test Files  1 failed | 3 passed (4)
+2026-12-02T10:37:07.3407693Z       Tests  1 failed | 14 passed (15)
+2026-12-02T10:37:07.3411352Z ##[error]AssertionError: expected 'CRASHED' to be 'READY' // Object.is equality
+2026-12-02T10:37:07.3413051Z  ELIFECYCLE  Test failed. See above for more details.
+2026-12-02T10:37:07.3481507Z  ELIFECYCLE  Test failed. See above for more details.
+2026-12-02T10:37:07.3705266Z  ELIFECYCLE  Command failed with exit code 1.
+2026-12-02T10:37:07.3927512Z ##[error]Process completed with exit code 1.
+Disposition: OPEN, additional executor readiness failure; do not attribute it to BL-02 or suppress/retry it into acceptance.

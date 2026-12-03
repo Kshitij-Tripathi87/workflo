@@ -87,6 +87,12 @@ pass, actual secret/dependency finding gates stay red and source-only inventorie
 retain unresolved coverage. Evidence in `evidence/P3.6/`; exact-head CI and review
 pending. C2 decisions are separately proposed in PR #104, without ratification.
 
+P3.1/P3.2 is issued as #107 on `impl/p3-repro`, base `5804391`: scoped hashed
+Python CI setup and meaningful check/baseline targets are locally tested. Official
+current Go distribution identity verifies; historical provenance remains qualified.
+Real-PG BL-02, uncached executor readiness failures, scan findings and Node runtime
+variance remain OPEN; no overall green P3 or production-security acceptance.
+
 | Work | Proposed paths | Acceptance required before closure |
 | --- | --- | --- |
 | P3.1 provenance and frozen dependencies | Toolchain/setup scripts, relevant lockfiles and CI setup only; exact paths frozen on issue | Artifact-specific official toolchain checksums/provenance; dependency versions and frozen installs; no unsupported retrospective provenance claim |

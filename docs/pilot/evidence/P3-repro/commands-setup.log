@@ -1,0 +1,15 @@
+UTC: 2026-12-02T13:34:43.245587+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/setup.py --venv /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro
+ACTUAL EXIT: 0
+OUTPUT: results/setup.log
+
+UTC: 2026-12-02T13:44:34.524337+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python -m pip freeze --all
+ACTUAL EXIT: 0
+OUTPUT: results/setup-freeze.log

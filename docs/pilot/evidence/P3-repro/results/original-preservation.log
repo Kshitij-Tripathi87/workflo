@@ -1,0 +1,7 @@
+2026-12-02; wrapper command-start timestamp not captured. CWD <repo>.
+COMMAND: rtk proxy wsl -d Ubuntu --exec <toolchains>/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 <worktree>/docs/pilot/evidence/P3-CI09/CHECK.py preservation
+ACTUAL EXIT: 0
+status_sha256=d0b40fe3812d257178dc85eab36ca28e4035836a03866a27d632f6c4e25df2ba
+status_lines=1225
+diff_sha256=30a35da96078fc85924c0ae8b2e3400a0c5e94d7149dd0ef2447672921986566
+PASS: original status and tracked diff exactly match preservation record

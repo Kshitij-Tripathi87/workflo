@@ -1,26 +1,39 @@
-.PHONY: bootstrap check test baseline dirs python-install python-test
+PYTHON ?= python3
+PNPM ?= pnpm
+GO ?= go
+FOUNDATION_ENV ?= $(abspath ../.toolchains/foundation-$(notdir $(CURDIR)))
+FOUNDATION_ARGS = --venv "$(FOUNDATION_ENV)" --pnpm "$(PNPM)" --go "$(GO)" $(if $(REPORT_DIR),--output "$(REPORT_DIR)",) $(if $(FRESH),--fresh,)
+
+.PHONY: bootstrap check test baseline dirs python-install python-test test-ts test-go test-rls
 
 bootstrap:
-	pnpm install
-	mkdir -p var/transparency secrets
+	$(PYTHON) scripts/ci/foundation/setup.py --venv "$(FOUNDATION_ENV)"
+	$(PNPM) install --frozen-lockfile --ignore-scripts
 
 dirs:
-	mkdir -p var/transparency secrets
+	mkdir -p var/transparency
 
 check:
-	pnpm check
+	$(PYTHON) scripts/ci/foundation/run.py check $(FOUNDATION_ARGS)
 
-test:
-	pnpm test
+test: check
 
-# The Python half of the repository is ~20 separate setuptools projects, not a
-# single workspace. Without this step every suite fails with ModuleNotFoundError
-# and looks like a code defect. See scripts/python-env.sh.
+# The foundation kit contains fourteen local projects and hashed external wheels.
+# Adjacent product/training environments remain outside this setup scope.
 python-install:
-	./scripts/python-env.sh install
+	$(PYTHON) scripts/ci/foundation/setup.py --venv "$(FOUNDATION_ENV)"
 
 python-test:
-	./scripts/python-env.sh test
+	$(PYTHON) scripts/ci/foundation/run.py python $(FOUNDATION_ARGS)
 
 baseline:
-	./scripts/baseline.sh
+	$(PYTHON) scripts/ci/foundation/run.py baseline $(FOUNDATION_ARGS)
+
+test-ts:
+	$(PYTHON) scripts/ci/foundation/run.py ts $(FOUNDATION_ARGS)
+
+test-go:
+	$(PYTHON) scripts/ci/foundation/run.py go $(FOUNDATION_ARGS)
+
+test-rls:
+	$(PYTHON) scripts/ci/foundation/run.py rls $(FOUNDATION_ARGS)

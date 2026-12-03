@@ -1,0 +1,9 @@
+CREATE ROLE
+CREATE ROLE
+CREATE DATABASE
+REVOKE
+GRANT
+You are now connected to database "workflo_rls_ci" as user "postgres".
+GRANT
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES

@@ -1,0 +1,30 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_real_postgres_forced_rls_and_api_key_auth ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x71b524a5e410>
+
+    @pytest.mark.asyncio
+    async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
+        """A real Postgres role can authenticate a key without retaining global row access."""
+        if not POSTGRES_URL:
+>           pytest.fail(
+                "WORKFLO_TEST_POSTGRES_URL is mandatory in CI; "
+                "configure the real PostgreSQL runtime role"
+            )
+E           Failed: WORKFLO_TEST_POSTGRES_URL is mandatory in CI; configure the real PostgreSQL runtime role
+
+tests/test_postgres_rls_integration.py:35: Failed
+=============================== warnings summary ===============================
+../../../.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_postgres_rls_integration.py::test_real_postgres_forced_rls_and_api_key_auth - Failed: WORKFLO_TEST_POSTGRES_URL is mandatory in CI; configure the real PostgreSQL runtime role
+1 failed, 1 warning in 12.29s
+/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))

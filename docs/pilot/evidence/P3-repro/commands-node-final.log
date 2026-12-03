@@ -1,0 +1,7 @@
+UTC: 2026-12-02T14:50:23.965293+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: pnpm install --frozen-lockfile --ignore-scripts
+ACTUAL EXIT: 0
+OUTPUT: results/node-final-pnpm-frozen-install.log

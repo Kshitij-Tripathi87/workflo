@@ -1,0 +1,55 @@
+[
+  {
+    "artifact": 15594871669,
+    "sha256": "140b856677b8618f949318a59595945605319a64c4cb1545935338b9bdca5ae6",
+    "sha256_verified": true,
+    "kind": "secrets",
+    "run": 46862646510,
+    "run_head": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+    "redacted_pattern_findings": 17
+  },
+  {
+    "artifact": 15594497979,
+    "sha256": "9b7cb09d8fc4520bc6f9d0530467f0039ba6cb063d884c1e8c310fe92f6aa56f",
+    "sha256_verified": true,
+    "kind": "dependencies",
+    "run": 46862646510,
+    "run_head": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+    "vulnerable_package_occurrences": 21
+  },
+  {
+    "artifact": 15593487724,
+    "sha256": "264a3209231c4b8988ea76ba148f3a0cc161b345917bccc4547efb9a0f90e238",
+    "sha256_verified": true,
+    "kind": "sbom",
+    "run": 46862646510,
+    "run_head": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+    "source_revision": "e6bd0fa2bd697225894d20f0026e1802ab58c911",
+    "coverage": [
+      {
+        "name": "cli",
+        "path": "apps/workflo-cli-go",
+        "cataloged_packages": 2,
+        "declared_unresolved_runtime_dependencies": 0,
+        "excluded": "build and optional extras, transitive packages, runtime/image contents",
+        "sha256": "498b593b4f8b78d7596e1bcc4912953806f5bf769a455d4c0616a50a41fe2ee0"
+      },
+      {
+        "name": "runner",
+        "path": "worker",
+        "cataloged_packages": 0,
+        "declared_unresolved_runtime_dependencies": 2,
+        "excluded": "build and optional extras, transitive packages, runtime/image contents",
+        "sha256": "d00ae6192a414d9d7e45a70cd80fb09372fbb74d25c149af1a4e5218dc8b2b32"
+      },
+      {
+        "name": "guest",
+        "path": "apps/worker-engine",
+        "cataloged_packages": 0,
+        "declared_unresolved_runtime_dependencies": 12,
+        "excluded": "build and optional extras, transitive packages, runtime/image contents",
+        "sha256": "374839ebb69b0af097de27f19571be5e5c7e2679939adc9ebfafb41c7dce6118"
+      }
+    ]
+  }
+]

@@ -1,0 +1,4 @@
+/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 scripts/ci/foundation/run.py rls --venv "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro" --pnpm "pnpm" --go "go" --output "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/missing-url"
+postgres-rls: actual exit 1
+Actual command evidence: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/missing-url/summary.json
+make: *** [Makefile:39: test-rls] Error 1

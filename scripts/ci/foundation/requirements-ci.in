@@ -1,0 +1,101 @@
+# Linux amd64 CPython3.11 foundation CI test kit; not a production deployment lock.
+# Frozen source input identities; regenerate explicitly after a reviewed input change.
+# 77ef265fc87f17c1e73ab726fd80c523bbe8254963bf9cda1ff24f4fbf1387ae  packages/workflo-schema/pyproject.toml
+# 1e79dacce00f4abadb85022ac4f6f76febd6049efc3336511c002131614faddb  packages/workflo-utils/pyproject.toml
+# ad532e2392e6e48d07cc9721482d89ca150dca2b5c123a53c7095eb5ef78d515  packages/sandbox-isolation/pyproject.toml
+# 8ced15c2bac564a147c51b52fd374aab66fa3ae9b18d599497a9ea43ed28744b  packages/probe-engine/pyproject.toml
+# bbb24758fcd394568670b76dbd7c0a2b89ef656d0623d31eee02af92a1fabc71  workflo-ai-integration/pyproject.toml
+# 68652fa66a0d2be16b802e6493418ab98a576348712bb4060be3af32c90d9ea2  packages/sandbox-runtime/pyproject.toml
+# c5a458d0328d0ec09a072febf80b1fed1c9a6eb70bcfd4d5b5e3d2f0f72126ab  apps/sandbox-executor/pyproject.toml
+# 89f27a87742a456d7f92198f6205b592d2dac03d7665326e2d7e7fdd3a8d72a6  supervisor/pyproject.toml
+# d8fdba64bbf2c3482c95dc777b220aa44d1d0b4757bc9d1271c434f5c88a31bf  packages/cortex-auth/pyproject.toml
+# 0a1af00a8eae6444675633109f3f33859bfe06177958d95c734395df866a28fc  apps/control-plane/pyproject.toml
+# ce626a9ea45aa2735a10921c9f2aa6c9d5bbbc7e40a38f61f381691bf9fcd78e  apps/workflo-cli/pyproject.toml
+# 529fbdd70737aa4381913816cb1b6510583a2da5771c46078aba6d892a76dcb6  apps/validation-cli/pyproject.toml
+# 1e6d3c7490f8b28552254966ee229f7f6c00740168794e417beecce00d7e9867  worker/pyproject.toml
+# 5601feadfebc9885919ae850e6d60324d40601480cd4690f0ab6fa8777ff7479  apps/worker-engine/pyproject.toml
+# cf2381f48c9f03afecb310abd1cec692c972560337da4de0341dbe7298d901a3  P3.5/results/packages.log
+aiosqlite==0.22.1
+aiosqlite>=0.19.0
+alembic==1.20.1
+alembic>=1.13.0
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+argon2-cffi-bindings==26.2.0
+argon2-cffi==25.1.0
+argon2-cffi>=23.1.0
+asyncpg==0.32.0
+asyncpg>=0.29.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+click>=8.0
+click>=8.1.0
+coverage==7.18.0
+cryptography==51.0.0
+cryptography>=42.0.0
+fastapi==0.165.0
+fastapi>=0.109.0
+greenlet==3.5.6
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.9.0
+httpx==0.29.0
+httpx>=0.26.0
+idna==3.20
+iniconfig==2.3.1
+jinja2>=3.1.0
+mako==1.4.3
+markupsafe==3.0.4
+opentelemetry-api==1.45.3
+packaging==26.4
+pip==26.3
+playwright>=1.61.0
+pluggy==1.7.0
+prompt_toolkit>=3.0
+psutil>=5.9
+pycparser==3.12
+pydantic-core==2.50.5
+pydantic-settings==2.16.3
+pydantic-settings>=2.1.0
+pydantic==2.14.4
+pydantic>=2.0
+pydantic>=2.5.0
+pygments==2.21.0
+pytest-asyncio==1.5.0
+pytest-asyncio>=0.21
+pytest-asyncio>=0.23.0
+pytest-cov==7.1.0
+pytest-cov>=4.0
+pytest-json-report>=1.5.0
+pytest-mock>=3.10
+pytest-mock>=3.11.0
+pytest-timeout>=2.1.0
+pytest==9.2.0
+pytest>=7.0
+pytest>=7.4
+pytest>=7.4.0
+python-dotenv==1.2.4
+python-multipart==0.0.34
+python-multipart>=0.0.6
+pyyaml==6.0.4
+pyyaml>=6.0
+pyyaml>=6.0.0
+redis>=5.0.0
+requests>=2.31.0
+respx>=0.20.0
+rich>=13.0.0
+setuptools==84.2.1
+sqlalchemy==2.1.9
+sqlalchemy[asyncio]>=2.0.0
+starlette==1.10.0
+tenacity>=8.2.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.55.0
+uvicorn[standard]>=0.27.0
+uvloop==0.23.0
+watchfiles==1.3.0
+websockets==17.4
+wheel==0.48.0

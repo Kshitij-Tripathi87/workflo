@@ -1,0 +1,256 @@
+{
+  "target": "baseline",
+  "source_revision": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+  "results": [
+    {
+      "name": "typescript-root",
+      "utc": "2026-12-02T15:28:46.355435+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm",
+        "check"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "typescript-root.log"
+    },
+    {
+      "name": "ci09-process-regression",
+      "utc": "2026-12-02T15:28:55.877571+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "node",
+        "tests/verification/ci-09/regression.mjs"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "ci09-process-regression.log"
+    },
+    {
+      "name": "schema-export",
+      "utc": "2026-12-02T15:33:17.806498+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "packages/workflo-schema/scripts/export_schemas.py",
+        "--check"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "schema-export.log"
+    },
+    {
+      "name": "schema",
+      "utc": "2026-12-02T15:33:23.064122+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "packages/workflo-schema/tests"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "schema.log"
+    },
+    {
+      "name": "python-cli",
+      "utc": "2026-12-02T15:33:44.057082+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "apps/workflo-cli/tests"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "python-cli.log"
+    },
+    {
+      "name": "worker-host",
+      "utc": "2026-12-02T15:34:11.600411+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "worker/tests"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "worker-host.log"
+    },
+    {
+      "name": "worker-engine",
+      "utc": "2026-12-02T15:34:34.350006+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "apps/worker-engine/tests"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "worker-engine.log"
+    },
+    {
+      "name": "gateway",
+      "utc": "2026-12-02T15:39:20.099928+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "packages/sandbox-runtime/tests/test_gateway_smoke.py"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "gateway.log"
+    },
+    {
+      "name": "control-plane",
+      "utc": "2026-12-02T15:39:35.707405+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/control-plane",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q"
+      ],
+      "actual_exit": 1,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "control-plane.log"
+    },
+    {
+      "name": "go-version",
+      "utc": "2026-12-02T15:41:02.305322+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "version"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-version.log"
+    },
+    {
+      "name": "go-format",
+      "utc": "2026-12-02T15:41:02.658966+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/gofmt",
+        "-l",
+        "cmd",
+        "internal"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-format.log"
+    },
+    {
+      "name": "go-race",
+      "utc": "2026-12-02T15:41:02.865326+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "test",
+        "-race",
+        "-count=1",
+        "-v",
+        "./..."
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-race.log"
+    },
+    {
+      "name": "go-vet",
+      "utc": "2026-12-02T15:41:20.211749+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "vet",
+        "./..."
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-vet.log"
+    },
+    {
+      "name": "go-build-linux-amd64",
+      "utc": "2026-12-02T15:41:28.917169+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "build",
+        "-o",
+        "/tmp/workflo-foundation-builds-t1kxmllq/workflo-linux-amd64",
+        "./cmd/workflo"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-build-linux-amd64.log"
+    },
+    {
+      "name": "go-build-darwin-arm64",
+      "utc": "2026-12-02T15:42:31.501887+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "build",
+        "-o",
+        "/tmp/workflo-foundation-builds-t1kxmllq/workflo-darwin-arm64",
+        "./cmd/workflo"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-build-darwin-arm64.log"
+    },
+    {
+      "name": "go-build-windows-amd64",
+      "utc": "2026-12-02T15:43:11.774720+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli-go",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go",
+        "build",
+        "-o",
+        "/tmp/workflo-foundation-builds-t1kxmllq/workflo-windows-amd64",
+        "./cmd/workflo"
+      ],
+      "actual_exit": 0,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "go-build-windows-amd64.log"
+    }
+  ],
+  "build_artifacts": [
+    {
+      "path": "/tmp/workflo-foundation-builds-t1kxmllq/workflo-linux-amd64",
+      "size_bytes": 8948674,
+      "sha256": "68284ecb2c6e8f5a2ec64d03dc7ad0f044238786543e1c59fa4c1f5e07f1ed45",
+      "scope": "development cross-build; not platform install/release acceptance"
+    },
+    {
+      "path": "/tmp/workflo-foundation-builds-t1kxmllq/workflo-darwin-arm64",
+      "size_bytes": 8605042,
+      "sha256": "131eb517f1c035b7b6de735e320ab52a042e0a616dcf265edae9c009ed91afee",
+      "scope": "development cross-build; not platform install/release acceptance"
+    },
+    {
+      "path": "/tmp/workflo-foundation-builds-t1kxmllq/workflo-windows-amd64",
+      "size_bytes": 9011200,
+      "sha256": "34593dcdb98d21d874ae62e9a6ee859ded4d73e3725b278818ebf68aa5c781f7",
+      "scope": "development cross-build; not platform install/release acceptance"
+    }
+  ],
+  "overall_exit": 1,
+  "scope": "foundation/local development checks only",
+  "real_kvm": "BLOCKED / NOT RUN: separately authorized host and P8/P10 tasks required",
+  "acceptance": "not production security, signer, KVM, M1 or release acceptance"
+}

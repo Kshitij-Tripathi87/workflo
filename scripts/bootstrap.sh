@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p var/transparency secrets
-pnpm install
-echo "Workflo bootstrap complete."
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+exec make -C "$repo_root" bootstrap "$@"

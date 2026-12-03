@@ -1,0 +1,5 @@
+/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 scripts/ci/foundation/run.py ts --venv "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro" --pnpm "pnpm" --go "go" --output "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/ts-fresh" --fresh
+typescript-root: actual exit 1
+ci09-process-regression: actual exit 0
+Actual command evidence: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/ts-fresh/summary.json
+make: *** [Makefile:33: test-ts] Error 1

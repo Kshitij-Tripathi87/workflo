@@ -1,0 +1,19 @@
+/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 scripts/ci/foundation/run.py baseline --venv "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro" --pnpm "pnpm" --go "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go" --output "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/baseline"
+typescript-root: actual exit 0
+ci09-process-regression: actual exit 0
+schema-export: actual exit 0
+schema: actual exit 0
+python-cli: actual exit 0
+worker-host: actual exit 0
+worker-engine: actual exit 0
+gateway: actual exit 0
+control-plane: actual exit 1
+go-version: actual exit 0
+go-format: actual exit 0
+go-race: actual exit 0
+go-vet: actual exit 0
+go-build-linux-amd64: actual exit 0
+go-build-darwin-arm64: actual exit 0
+go-build-windows-amd64: actual exit 0
+Actual command evidence: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/baseline/summary.json
+make: *** [Makefile:30: baseline] Error 1

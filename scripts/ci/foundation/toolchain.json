@@ -1,0 +1,18 @@
+{
+  "platform": "linux-amd64",
+  "python": "3.11.18",
+  "pnpm": "9.12.0",
+  "go": {
+    "version": "1.25.5",
+    "url": "https://go.dev/dl/go1.25.5.linux-amd64.tar.gz",
+    "sha256": "9e9b755d63b36acf30c12a9a3fc379243714c1c6d3dd72861da637f336ebb35b",
+    "identity_source": "Official go.dev/dl JSON index observed 2026-12-02; not retrospective authentication of the historical go-bin wheel"
+  },
+  "build_tools": ["setuptools==84.2.1", "wheel==0.48.0", "pip==26.3"],
+  "projects": [
+    "packages/workflo-schema", "packages/workflo-utils", "packages/sandbox-isolation",
+    "packages/probe-engine", "workflo-ai-integration", "packages/sandbox-runtime",
+    "apps/sandbox-executor", "supervisor", "packages/cortex-auth", "apps/control-plane",
+    "apps/workflo-cli", "apps/validation-cli", "worker", "apps/worker-engine"
+  ]
+}

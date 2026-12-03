@@ -1,0 +1,403 @@
+
+db deliberate failure: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/db; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/db
+
+ ❯ tests/ci09-regression.test.ts (1 test | 1 failed) 27ms
+   × CI09 sentinel 26ms
+     → expected 1 to be 2 // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  16:43:39
+   Duration  11.40s (transform 935ms, setup 0ms, collect 323ms, tests 27ms, environment 0ms, prepare 3.92s)
+
+
+db success: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/db; exit=0
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/db
+
+ ✓ tests/ci09-regression.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:43:58
+   Duration  11.64s (transform 1.16s, setup 0ms, collect 359ms, tests 2ms, environment 0ms, prepare 3.30s)
+
+
+db setup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/db; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/db
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:44:16
+   Duration  5.39s (transform 900ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+db startup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/db; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/db
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:44:29
+   Duration  2.92s (transform 143ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+db teardown failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/db; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/db
+
+ ✓ tests/ci09-regression.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:44:39
+   Duration  7.85s (transform 206ms, setup 0ms, collect 360ms, tests 2ms, environment 0ms, prepare 3.22s)
+
+
+events deliberate failure: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/events; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/events
+
+ ❯ tests/ci09-regression.test.ts (1 test | 1 failed) 27ms
+   × CI09 sentinel 26ms
+     → expected 1 to be 2 // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  16:44:53
+   Duration  11.36s (transform 1.90s, setup 0ms, collect 328ms, tests 27ms, environment 0ms, prepare 3.34s)
+
+
+events success: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/events; exit=0
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/events
+
+ ✓ tests/ci09-regression.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:45:12
+   Duration  11.18s (transform 1.90s, setup 0ms, collect 337ms, tests 2ms, environment 0ms, prepare 3.29s)
+
+
+events setup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/events; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/events
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:45:30
+   Duration  6.41s (transform 1.80s, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+events startup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/events; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/events
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:45:43
+   Duration  2.83s (transform 123ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+events teardown failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/events; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/events
+
+ ✓ tests/ci09-regression.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:45:53
+   Duration  8.49s (transform 208ms, setup 0ms, collect 357ms, tests 2ms, environment 0ms, prepare 3.38s)
+
+
+executor deliberate failure: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/executor; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/executor
+
+ ❯ tests/ci09-regression.test.ts (1 test | 1 failed) 27ms
+   × CI09 sentinel 26ms
+     → expected 1 to be 2 // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  16:46:09
+   Duration  11.97s (transform 1.90s, setup 0ms, collect 376ms, tests 27ms, environment 0ms, prepare 3.35s)
+
+
+executor success: ["exec","vitest","run","tests/ci09-regression.test.ts"]; cwd=packages/executor; exit=0
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/executor
+
+ ✓ tests/ci09-regression.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:46:30
+   Duration  14.94s (transform 2.32s, setup 0ms, collect 443ms, tests 2ms, environment 0ms, prepare 4.13s)
+
+
+executor setup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/executor; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/executor
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:46:55
+   Duration  8.18s (transform 2.42s, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+executor startup failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/executor; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/executor
+
+
+ Test Files  no tests
+      Tests  no tests
+   Start at  16:47:12
+   Duration  3.88s (transform 161ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)
+
+
+executor teardown failure: ["exec","vitest","run","--config","ci09-regression.config.ts","tests/ci09-regression.test.ts"]; cwd=packages/executor; exit=1
+
+ RUN  v2.1.9 /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/executor
+
+ ✓ tests/ci09-regression.test.ts (1 test) 3ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:47:24
+   Duration  8.84s (transform 233ms, setup 0ms, collect 355ms, tests 3ms, environment 0ms, prepare 3.72s)
+
+CI09: 15 process-exit and cleanup cases passed
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/ci09-regression.test.ts > CI09 sentinel
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/ci09-regression.test.ts:2:39
+      1| import { test, expect } from "vitest";
+      2| test("CI09 sentinel", () => expect(1).toBe(2));
+       |                                       ^
+      3|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: CI09 deliberate setup failure
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:6:11
+      1| import setup from "./global-setup";
+      2| export default async () => { const stop = await setup(); try { throw n…
+       |                                                                                                                                                                                                                                                                                                                                                        ^
+      3|
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+ ❯ CAC.run ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1486:3
+
+
+
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+AggregateError: PostgreSQL startup/cleanup failed
+ ❯ Module.startPostgres ../../tests/verification/ci-09/postgres.ts:110:13
+    108|       });
+    109|       child.on("message", (message: unknown) => {
+    110|         const data = message as {
+       |             ^
+    111|           type?: string;
+    112|           pid?: number;
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:4:3
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ Error: Error: PostgreSQL failed to start, [Circular] ] }
+
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: Error: EACCES: permission denied, unlink '/tmp/workflo-ci09-8G1b81/PG_VERSION'
+    at ChildProcess.<anonymous> (/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/tests/verification/ci-09/postgres.ts:40:17)
+    at ChildProcess.emit (node:events:526:24)
+    at emit (node:internal/child_process:1004:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/ci09-regression.test.ts > CI09 sentinel
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/ci09-regression.test.ts:2:39
+      1| import { test, expect } from "vitest";
+      2| test("CI09 sentinel", () => expect(1).toBe(2));
+       |                                       ^
+      3|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: CI09 deliberate setup failure
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:6:11
+      1| import setup from "./global-setup";
+      2| export default async () => { const stop = await setup(); try { throw n…
+       |                                                                                                                                                                                                                                                                                                                                                        ^
+      3|
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+ ❯ CAC.run ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1486:3
+
+
+
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+AggregateError: PostgreSQL startup/cleanup failed
+ ❯ Module.startPostgres ../../tests/verification/ci-09/postgres.ts:110:13
+    108|       });
+    109|       child.on("message", (message: unknown) => {
+    110|         const data = message as {
+       |             ^
+    111|           type?: string;
+    112|           pid?: number;
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:4:3
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@26.6.11/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ Error: Error: PostgreSQL failed to start, [Circular] ] }
+
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: Error: EACCES: permission denied, unlink '/tmp/workflo-ci09-7AO3B2/PG_VERSION'
+    at ChildProcess.<anonymous> (/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/tests/verification/ci-09/postgres.ts:40:17)
+    at ChildProcess.emit (node:events:526:24)
+    at emit (node:internal/child_process:1004:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/ci09-regression.test.ts > CI09 sentinel
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/ci09-regression.test.ts:2:39
+      1| import { test, expect } from "vitest";
+      2| test("CI09 sentinel", () => expect(1).toBe(2));
+       |                                       ^
+      3|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: CI09 deliberate setup failure
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:6:11
+      1| import setup from "./global-setup";
+      2| export default async () => { const stop = await setup(); try { throw n…
+       |                                                                                                                                                                                                                                                                                                                                                        ^
+      3|
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+ ❯ CAC.run ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1486:3
+
+
+
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+AggregateError: PostgreSQL startup/cleanup failed
+ ❯ Module.startPostgres ../../tests/verification/ci-09/postgres.ts:110:13
+    108|       });
+    109|       child.on("message", (message: unknown) => {
+    110|         const data = message as {
+       |             ^
+    111|           type?: string;
+    112|           pid?: number;
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:104:5
+ ❯ __vite_ssr_exports__.default [as setup] tests/ci09-setup-failure.ts:4:3
+ ❯ WorkspaceProject.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:9926:24
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10794:7
+ ❯ ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10816:7
+ ❯ Vitest.runFiles ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12
+ ❯ Vitest.start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7
+ ❯ startVitest ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7
+ ❯ start ../../node_modules/.pnpm/vitest@2.1.9_@types+node@24.19.2/node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:1506:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ Error: Error: PostgreSQL failed to start, [Circular] ] }
+
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: Error: EACCES: permission denied, unlink '/tmp/workflo-ci09-VyAUl1/PG_VERSION'
+    at ChildProcess.<anonymous> (/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/tests/verification/ci-09/postgres.ts:40:17)
+    at ChildProcess.emit (node:events:526:24)
+    at emit (node:internal/child_process:1004:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)

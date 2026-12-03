@@ -1,0 +1,1 @@
+{"url": "https://go.dev/dl/go1.25.5.linux-amd64.tar.gz", "archive_sha256": "9e9b755d63b36acf30c12a9a3fc379243714c1c6d3dd72861da637f336ebb35b", "distribution_files_verified": 14500, "version": "go version go1.25.5 linux/amd64", "scope": "fresh observed official archive/file identity, not historical wheel or release acceptance"}

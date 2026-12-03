@@ -1,0 +1,26 @@
+{
+  "target": "rls",
+  "source_revision": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+  "results": [
+    {
+      "name": "postgres-rls",
+      "utc": "2026-12-02T15:25:39.387370+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/control-plane",
+      "command": [
+        "/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_postgres_rls_integration.py"
+      ],
+      "actual_exit": 1,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "postgres-rls.log"
+    }
+  ],
+  "build_artifacts": [],
+  "overall_exit": 1,
+  "scope": "foundation/local development checks only",
+  "real_kvm": "BLOCKED / NOT RUN: separately authorized host and P8/P10 tasks required",
+  "acceptance": "not production security, signer, KVM, M1 or release acceptance"
+}

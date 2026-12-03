@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/control-plane.yml"
+      - "scripts/ci/foundation/**"
       - "apps/control-plane/**"
       - "apps/sandbox-executor/**"
       - "packages/workflo-schema/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/control-plane.yml"
+      - "scripts/ci/foundation/**"
       - "apps/control-plane/**"
       - "apps/sandbox-executor/**"
       - "packages/sandbox-isolation/**"
@@ -50,18 +52,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.11"
-      - name: Install dependencies
-        # Order matters: the control plane depends on workflo-executor
-        # (apps/sandbox-executor), which depends on sandbox-isolation. None of
-        # these are on PyPI, so each must be installed from its local path first.
-        # [dev] supplies pytest; without it the test step cannot run.
+          python-version: "3.11.18"
+      - name: Install hashed foundation CI environment
         run: |
-          pip install -e ./packages/workflo-schema
-          pip install -e ./packages/workflo-utils
-          pip install -e ./packages/sandbox-isolation
-          pip install -e ./apps/sandbox-executor
-          pip install -e "./apps/control-plane[dev,postgres]" "asyncpg==0.32.0"
+          python scripts/ci/foundation/setup.py --venv "$RUNNER_TEMP/foundation-venv"
+          echo "$RUNNER_TEMP/foundation-venv/bin" >> "$GITHUB_PATH"
       - name: Provision separate PostgreSQL fixture roles
         env:
           PGPASSWORD: ci-admin

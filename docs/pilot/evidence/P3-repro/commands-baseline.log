@@ -1,0 +1,47 @@
+UTC: 2026-12-02T15:28:33.639010+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pg16/bin/initdb -D /tmp/workflo-repro-pg-93ew1w57/data -A scram-sha-256 --no-locale -U postgres --pwfile /tmp/workflo-repro-pg-93ew1w57/password
+ACTUAL EXIT: 0
+OUTPUT: results/pg-init.log
+
+UTC: 2026-12-02T15:28:34.934508+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pg16/bin/pg_ctl -D /tmp/workflo-repro-pg-93ew1w57/data -l /tmp/workflo-repro-pg-93ew1w57/server.log -o '-h 127.0.0.1 -p 55433' -w start
+ACTUAL EXIT: 0
+OUTPUT: results/pg-start.log
+
+UTC: 2026-12-02T15:28:35.126451+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES: PGPASSWORD=ci-admin
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pg16/bin/psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55433 -U postgres -d postgres -f /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/control-plane/tests/postgres_ci_setup.sql
+ACTUAL EXIT: 0
+OUTPUT: results/pg-roles.log
+
+UTC: 2026-12-02T15:28:35.309737+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/control-plane
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES: DATABASE_URL=postgresql+asyncpg://workflo_owner:ci-owner@127.0.0.1:55433/workflo_rls_ci
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/bin/python -m app.db.bootstrap_schema
+ACTUAL EXIT: 0
+OUTPUT: results/pg-bootstrap.log
+
+UTC: 2026-12-02T15:28:43.898876+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES: WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime:ci-runtime@127.0.0.1:55433/workflo_rls_ci
+COMMAND: make baseline PYTHON=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/python/cpython-3.11.18-linux-x86_64-gnu/bin/python3 FOUNDATION_ENV=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro GO=/mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/go/bin/go REPORT_DIR=/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/docs/pilot/evidence/P3-repro/results/baseline
+ACTUAL EXIT: 2
+OUTPUT: results/make-baseline.log
+
+UTC: 2026-12-02T15:43:40.284891+00:00
+CWD: /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro
+ENV: PYTHONDONTWRITEBYTECODE=1; PATH prepends approved pnpm/bin, go/bin and local uv
+OVERRIDES:
+COMMAND: /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/pg16/bin/pg_ctl -D /tmp/workflo-repro-pg-93ew1w57/data -m fast -w stop
+ACTUAL EXIT: 0
+OUTPUT: results/pg-stop.log

@@ -1,0 +1,602 @@
+Collecting aiosqlite==0.22.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1))
+  Downloading aiosqlite-0.22.1-py3-none-any.whl (17 kB)
+Collecting alembic==1.20.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 4))
+  Downloading alembic-1.20.1-py3-none-any.whl (270 kB)
+Collecting annotated-doc==0.0.7 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 7))
+  Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+Collecting annotated-types==0.8.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 10))
+  Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Collecting anyio==4.16.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 13))
+  Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Collecting argon2-cffi==25.1.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 16))
+  Downloading argon2_cffi-25.1.0-py3-none-any.whl (14 kB)
+Collecting argon2-cffi-bindings==26.2.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 19))
+  Downloading argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (26 kB)
+Collecting asyncpg==0.32.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 61))
+  Downloading asyncpg-0.32.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (3.3 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.3/3.3 MB 49.7 MB/s  0:00:00
+Collecting certifi==2026.11.20 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 144))
+  Using cached certifi-2026.11.20-py3-none-any.whl (127 kB)
+Collecting cffi==2.1.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 147))
+  Downloading cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (217 kB)
+Collecting charset-normalizer==3.5.3 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 248))
+  Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (263 kB)
+Collecting click==8.5.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 421))
+  Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Collecting coverage==7.18.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 424))
+  Downloading coverage-7.18.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (265 kB)
+Collecting cryptography==51.0.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 544))
+  Downloading cryptography-51.0.0-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 51.2 MB/s  0:00:00
+Collecting fastapi==0.165.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 607))
+  Downloading fastapi-0.165.0-py3-none-any.whl (159 kB)
+Collecting greenlet==3.5.6 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 610))
+  Downloading greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 624.4/624.4 kB 33.1 MB/s  0:00:00
+Collecting h11==0.16.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 690))
+  Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Collecting httpcore==1.0.9 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 693))
+  Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Collecting httptools==0.9.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 696))
+  Downloading httptools-0.9.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (499 kB)
+Collecting httpx==0.29.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 815))
+  Using cached httpx-0.29.0-py3-none-any.whl (73 kB)
+Collecting idna==3.20 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 818))
+  Using cached idna-3.20-py3-none-any.whl (69 kB)
+Collecting iniconfig==2.3.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 821))
+  Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Collecting jinja2==3.1.6 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 824))
+  Using cached jinja2-3.1.6-py3-none-any.whl (134 kB)
+Collecting mako==1.4.3 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 827))
+  Downloading mako-1.4.3-py3-none-any.whl (80 kB)
+Collecting markdown-it-py==4.3.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 830))
+  Downloading markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+Collecting markupsafe==3.0.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 833))
+  Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Collecting mdurl==0.1.2 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 985))
+  Using cached mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Collecting opentelemetry-api==1.45.3 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 988))
+  Downloading opentelemetry_api-1.45.3-py3-none-any.whl (60 kB)
+Collecting packaging==26.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 991))
+  Using cached packaging-26.4-py3-none-any.whl (140 kB)
+Requirement already satisfied: pip==26.3 in /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 994)) (26.3)
+Collecting playwright==1.65.3 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 997))
+  Downloading playwright-1.65.3-py3-none-manylinux1_x86_64.whl (54.4 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 54.4/54.4 MB 53.1 MB/s  0:00:01
+Collecting pluggy==1.7.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1007))
+  Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+Collecting prompt-toolkit==3.0.53 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1010))
+  Using cached prompt_toolkit-3.0.53-py3-none-any.whl (392 kB)
+Collecting psutil==7.2.2 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1013))
+  Using cached psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl (155 kB)
+Collecting pycparser==3.12 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1035))
+  Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+Collecting pydantic==2.14.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1038))
+  Using cached pydantic-2.14.4-py3-none-any.whl (494 kB)
+Collecting pydantic-core==2.50.5 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1041))
+  Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 50.3 MB/s  0:00:00
+Collecting pydantic-settings==2.16.3 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1182))
+  Downloading pydantic_settings-2.16.3-py3-none-any.whl (82 kB)
+Collecting pygments==2.21.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1185))
+  Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Collecting pytest==9.2.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1188))
+  Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+Collecting pytest-asyncio==1.5.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1191))
+  Downloading pytest_asyncio-1.5.0-py3-none-any.whl (17 kB)
+Collecting pytest-cov==7.1.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1194))
+  Downloading pytest_cov-7.1.0-py3-none-any.whl (22 kB)
+Collecting pytest-json-report==1.5.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1197))
+  Downloading pytest_json_report-1.5.0-py3-none-any.whl (13 kB)
+Collecting pytest-metadata==3.1.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1200))
+  Downloading pytest_metadata-3.1.1-py3-none-any.whl (11 kB)
+Collecting pytest-mock==3.17.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1203))
+  Downloading pytest_mock-3.17.0-py3-none-any.whl (11 kB)
+Collecting pytest-timeout==2.4.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1206))
+  Downloading pytest_timeout-2.4.0-py3-none-any.whl (14 kB)
+Collecting python-dotenv==1.2.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1209))
+  Using cached python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Collecting python-multipart==0.0.34 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1212))
+  Downloading python_multipart-0.0.34-py3-none-any.whl (32 kB)
+Collecting pyyaml==6.0.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1215))
+  Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (828 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 828.0/828.0 kB 46.2 MB/s  0:00:00
+Collecting redis==8.2.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1291))
+  Downloading redis-8.2.0-py3-none-any.whl (732 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 732.9/732.9 kB 43.6 MB/s  0:00:00
+Collecting requests==2.34.2 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1294))
+  Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Collecting respx==0.23.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1297))
+  Downloading respx-0.23.1-py2.py3-none-any.whl (25 kB)
+Collecting rich==15.0.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1300))
+  Using cached rich-15.0.0-py3-none-any.whl (310 kB)
+Collecting setuptools==84.2.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1303))
+  Using cached setuptools-84.2.1-py3-none-any.whl (876 kB)
+Collecting sqlalchemy==2.1.9 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1306))
+  Downloading sqlalchemy-2.1.9-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.7 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.7/4.7 MB 51.0 MB/s  0:00:00
+Collecting starlette==1.10.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1379))
+  Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+Collecting tenacity==9.2.1 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1382))
+  Downloading tenacity-9.2.1-py3-none-any.whl (32 kB)
+Collecting typing-extensions==4.16.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1385))
+  Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Collecting typing-inspection==0.4.5 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1388))
+  Using cached typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Collecting urllib3==2.8.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1391))
+  Using cached urllib3-2.8.0-py3-none-any.whl (135 kB)
+Collecting uvicorn==0.55.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1394))
+  Downloading uvicorn-0.55.0-py3-none-any.whl (87 kB)
+Collecting uvloop==0.23.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1397))
+  Downloading uvloop-0.23.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.0 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.0/4.0 MB 40.5 MB/s  0:00:00
+Collecting watchfiles==1.3.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1459))
+  Using cached watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+Collecting wcwidth==0.9.5 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1493))
+  Using cached wcwidth-0.9.5-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (822 kB)
+Collecting websockets==17.4 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1523))
+  Downloading websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+Collecting wheel==0.48.0 (from -r /mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/requirements-ci.txt (line 1678))
+  Using cached wheel-0.48.0-py3-none-any.whl (33 kB)
+Installing collected packages: websockets, wcwidth, uvloop, urllib3, typing-extensions, tenacity, setuptools, redis, pyyaml, python-multipart, python-dotenv, pygments, pycparser, psutil, pluggy, packaging, mdurl, markupsafe, iniconfig, idna, httptools, h11, greenlet, coverage, click, charset-normalizer, certifi, asyncpg, annotated-types, annotated-doc, aiosqlite, wheel, uvicorn, typing-inspection, sqlalchemy, requests, pytest, pydantic-core, prompt-toolkit, playwright, opentelemetry-api, markdown-it-py, mako, jinja2, httpcore, cffi, anyio, watchfiles, starlette, rich, pytest-timeout, pytest-mock, pytest-metadata, pytest-cov, pytest-asyncio, pydantic, httpx, cryptography, argon2-cffi-bindings, alembic, respx, pytest-json-report, pydantic-settings, fastapi, argon2-cffi
+  Attempting uninstall: setuptools
+    Found existing installation: setuptools 79.0.1
+    Uninstalling setuptools-79.0.1:
+      Successfully uninstalled setuptools-79.0.1
+
+Successfully installed aiosqlite-0.22.1 alembic-1.20.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 argon2-cffi-25.1.0 argon2-cffi-bindings-26.2.0 asyncpg-0.32.0 certifi-2026.11.20 cffi-2.1.1 charset-normalizer-3.5.3 click-8.5.1 coverage-7.18.0 cryptography-51.0.0 fastapi-0.165.0 greenlet-3.5.6 h11-0.16.0 httpcore-1.0.9 httptools-0.9.0 httpx-0.29.0 idna-3.20 iniconfig-2.3.1 jinja2-3.1.6 mako-1.4.3 markdown-it-py-4.3.0 markupsafe-3.0.4 mdurl-0.1.2 opentelemetry-api-1.45.3 packaging-26.4 playwright-1.65.3 pluggy-1.7.0 prompt-toolkit-3.0.53 psutil-7.2.2 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pydantic-settings-2.16.3 pygments-2.21.0 pytest-9.2.0 pytest-asyncio-1.5.0 pytest-cov-7.1.0 pytest-json-report-1.5.0 pytest-metadata-3.1.1 pytest-mock-3.17.0 pytest-timeout-2.4.0 python-dotenv-1.2.4 python-multipart-0.0.34 pyyaml-6.0.4 redis-8.2.0 requests-2.34.2 respx-0.23.1 rich-15.0.0 setuptools-84.2.1 sqlalchemy-2.1.9 starlette-1.10.0 tenacity-9.2.1 typing-extensions-4.16.0 typing-inspection-0.4.5 urllib3-2.8.0 uvicorn-0.55.0 uvloop-0.23.0 watchfiles-1.3.0 wcwidth-0.9.5 websockets-17.4 wheel-0.48.0
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/workflo-schema
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/workflo-utils
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/sandbox-isolation
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/probe-engine
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/workflo-ai-integration
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/sandbox-runtime
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/expand.py:126: BuildBackendWarning: File '/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/sandbox-runtime/README.md' cannot be found
+    return '\n'.join(
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/sandbox-executor
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/supervisor
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/cortex-auth
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/control-plane
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/workflo-cli
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/validation-cli
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/worker
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Obtaining file:///mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/apps/worker-engine
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+Building wheels for collected packages: workflo-schema, workflo-utils, sandbox-isolation, workflo-probe-engine, workflo-ai-integration, sandbox-runtime, workflo-executor, workflo-supervisor, cortex-auth, workflo-control-plane, workflo-cli, validate-phase2, workflo-worker-host, workflo-worker
+  Building editable for workflo-schema (pyproject.toml): started
+  Building editable for workflo-schema (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-schema: filename=workflo_schema-1.1.1-0.editable-py3-none-any.whl size=1483 sha256=7fd289359997bbe4443ce75c83e0dafb4e3c84bf3110b0fb4d55f9a14959fa7a
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/9e/fa/26/6bd290a34dfca295d13b5f5d3773e1553f98b8eac19520d34e
+  Building editable for workflo-utils (pyproject.toml): started
+  Building editable for workflo-utils (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-utils: filename=workflo_utils-0.2.0-0.editable-py3-none-any.whl size=1443 sha256=5f3591cb13f2aedb42a16d1f2fe981e64322467b2d7c9d1f71f632d8b06cceea
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/f3/8d/25/3d9c733f941e534c40d10bc8e7db8e09acfc7d016164ad5af7
+  Building editable for sandbox-isolation (pyproject.toml): started
+  Building editable for sandbox-isolation (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for sandbox-isolation: filename=sandbox_isolation-1.1.1-0.editable-py3-none-any.whl size=1568 sha256=2d051a1351651c631d5d22c60197c38a423369cf3a3b3c9137b00807b1f9bedd
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/04/09/a5/6411d4a5c1ff8cd0b76328cc540fe5967fa972cb43920579d7
+  Building editable for workflo-probe-engine (pyproject.toml): started
+  Building editable for workflo-probe-engine (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-probe-engine: filename=workflo_probe_engine-1.1.1-0.editable-py3-none-any.whl size=1589 sha256=411dad7deb126fbb50e6b37d3a3b2d51735976be9c8d761c5ed47cdaf9a74899
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/17/35/75/bc83d227dc43ec927aed0b11478ad0cf2c1c360e390beb43c8
+  Building editable for workflo-ai-integration (pyproject.toml): started
+  Building editable for workflo-ai-integration (pyproject.toml): finished with status 'done'
+  Created wheel for workflo-ai-integration: filename=workflo_ai_integration-0.1.0-0.editable-py3-none-any.whl size=1871 sha256=526133a718168ea7662a8b9ce806174e5eac497a3641aa08ed9c3788f232f841
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/53/f4/5e/abe9dbd2f5c13d7c0aa0fa7965d50ba3d2b744fcd037cd554d
+  Building editable for sandbox-runtime (pyproject.toml): started
+  Building editable for sandbox-runtime (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/expand.py:126: BuildBackendWarning: File '/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/packages/sandbox-runtime/README.md' cannot be found
+    return '\n'.join(
+  Created wheel for sandbox-runtime: filename=sandbox_runtime-0.1.0-0.editable-py3-none-any.whl size=1548 sha256=1e125583f83a68d8a422f3dbca04d1413076ea0b8c4d56eb0c1a17b12b6391c9
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/f1/72/7c/7a896843f35fe23750921e52314c5dfc8509632c89894c2dcd
+  Building editable for workflo-executor (pyproject.toml): started
+  Building editable for workflo-executor (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-executor: filename=workflo_executor-1.1.1-0.editable-py3-none-any.whl size=1563 sha256=2dd050cc4d77ba9863e4806e803dd474009fe523ebb570007b60a76157e97f46
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/c8/05/e7/f5b87d10e2788d060dd0b3d9337dd256d2ed4359bfb86214ce
+  Building editable for workflo-supervisor (pyproject.toml): started
+  Building editable for workflo-supervisor (pyproject.toml): finished with status 'done'
+  Created wheel for workflo-supervisor: filename=workflo_supervisor-0.1.0-0.editable-py3-none-any.whl size=1462 sha256=df4ea0a15492d6188d98cae225c9a191711254b3d9a50bc144a505178c48bb1e
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/1a/ba/7e/8ef7567f7ea031cb5b09dd16a1342dac662b397ebd9cd1982a
+  Building editable for cortex-auth (pyproject.toml): started
+  Building editable for cortex-auth (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for cortex-auth: filename=cortex_auth-1.1.1-0.editable-py3-none-any.whl size=1478 sha256=7ea3875cf2b0f25f6052682e3ba3c8e1ec072712b6baa09736d4db41cefc759c
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/6e/74/67/f53a8b67bf3530b0f33001a486c261fc25806e94b5bdceef67
+  Building editable for workflo-control-plane (pyproject.toml): started
+  Building editable for workflo-control-plane (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-control-plane: filename=workflo_control_plane-0.1.0-0.editable-py3-none-any.whl size=1776 sha256=34a4ac916f493a4930fb84a24fef372b525787a1cf9785931708dae4ced5198b
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/66/b6/bf/e848f879fbed06180bd849e5e2a263401144f6d81d098a5676
+  Building editable for workflo-cli (pyproject.toml): started
+  Building editable for workflo-cli (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-cli: filename=workflo_cli-1.1.1-0.editable-py3-none-any.whl size=1826 sha256=acf76c6c7ec7232c7cc33cfa47227f3b05776e1c8ed4a7e7f811d2872006167d
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/20/81/7a/a9e210b7f4def38b67f1fd815d4c9a4b7081269d485474732f
+  Building editable for validate-phase2 (pyproject.toml): started
+  Building editable for validate-phase2 (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/command/editable_wheel.py:354: BuildBackendWarning: Editable installation.
+  !!
+
+          ********************************************************************************
+          Please be careful with folders in your working directory with the same
+          name as your package as they may take precedence during imports.
+          ********************************************************************************
+
+  !!
+    with strategy, WheelFile(wheel_path, "w") as wheel_obj:
+  Created wheel for validate-phase2: filename=validate_phase2-0.1.0-0.editable-py3-none-any.whl size=3291 sha256=26b5ccfaa8643e679428510f34370232c5cf1964f72013ec77a954580a49b8f4
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/0b/8b/44/4478154ef0918f7be3c17ba545a14fa900a92a8aae28646696
+  Building editable for workflo-worker-host (pyproject.toml): started
+  Building editable for workflo-worker-host (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-worker-host: filename=workflo_worker_host-0.1.0-0.editable-py3-none-any.whl size=1534 sha256=04e041df54472ef8da4fce1f2876f599891128782eb84860b599d619333ef078
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/a9/a6/55/a8be5581ed16805bc3da765bdefe79d47d7f458474e0b1a47b
+  Building editable for workflo-worker (pyproject.toml): started
+  Building editable for workflo-worker (pyproject.toml): finished with status 'done'
+  /mnt/c/Users/21330/Documents/workflo/.worktrees/.toolchains/foundation-impl-p3-repro/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  Created wheel for workflo-worker: filename=workflo_worker-0.1.0-0.editable-py3-none-any.whl size=1573 sha256=bbd5d42a30a6ec3c5736ec14ccfd7d8ff37445578e752709b18b4469fdc87b8b
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2e6kxufz/wheels/97/9a/3a/b7f7aad1aadc008cd2df796ae325f799ebe72633236164c76d
+Successfully built workflo-schema workflo-utils sandbox-isolation workflo-probe-engine workflo-ai-integration sandbox-runtime workflo-executor workflo-supervisor cortex-auth workflo-control-plane workflo-cli validate-phase2 workflo-worker-host workflo-worker
+Installing collected packages: workflo-worker-host, workflo-worker, workflo-utils, workflo-supervisor, workflo-schema, workflo-probe-engine, workflo-executor, workflo-control-plane, workflo-cli, workflo-ai-integration, validate-phase2, sandbox-runtime, sandbox-isolation, cortex-auth
+
+Successfully installed cortex-auth-1.1.1 sandbox-isolation-1.1.1 sandbox-runtime-0.1.0 validate-phase2-0.1.0 workflo-ai-integration-0.1.0 workflo-cli-1.1.1 workflo-control-plane-0.1.0 workflo-executor-1.1.1 workflo-probe-engine-1.1.1 workflo-schema-1.1.1 workflo-supervisor-0.1.0 workflo-utils-0.2.0 workflo-worker-0.1.0 workflo-worker-host-0.1.0
+No broken requirements found.
+PASS: hashed external wheels, 14 local projects, dependency consistency and retained P3.5 pins

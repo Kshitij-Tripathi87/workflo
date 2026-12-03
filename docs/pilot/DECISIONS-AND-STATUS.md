@@ -404,3 +404,26 @@ Status: **LOCAL_TOOL_TESTED, findings OPEN; CI/independent acceptance pending**.
 P3 remains incomplete/red; BL-02 remains blocked in P5.7 pending C2 and specific
 C3 approval. C2 packet is separately proposed in PR #104, not ratified. Go
 provenance/frozen dependencies, scripts and cgroup follow-ups remain unfinished.
+
+## PILOT-017 — scoped frozen CI setup and foundation commands (2026-12-02)
+
+Task #107, branch `impl/p3-repro`, base `5804391`. Fourteen-project Linux
+CPython3.11.18 CI kit uses hashed external wheels, retained P3.5 pins and pinned
+build tools; repeat package inventory and final lock bytes match. Shared setup
+serves control-plane, architecture and native CI. Meaningful Make/shell targets
+replace placeholders, preserve failures and omit the legacy unfrozen npm lifecycle
+hook. Fresh official Go1.25.5 archive/file/inventory verification covers 14,500
+files; historical go-bin provenance is not retroactively accepted.
+
+Evidence `evidence/P3-repro/`: Python/schema/Go checks pass; real PostgreSQL
+remains 185 passed/one BL-02 failure. First TS result was cached; final-driver
+fresh TS executes and fails the existing executor startup-readiness assertion
+(14 passed/one failed). Prior scanner-head CI also has a daemon-readiness failure.
+Both are OPEN, without assertion/timeout weakening or frozen-runtime patches.
+Direct CI09 fifteen-case regressions pass. Source inventories/scan findings stay
+qualified; local Node26 and existing CI Node22 are not claimed harmonized.
+
+Status: **LOCAL_TESTED WITH KNOWN RED GATES; exact-head CI/independent acceptance
+pending**. Overall P3 is incomplete. BL-02 remains P5.7 blocked by C2 and specific
+C3 authorization. C2 packet #104 remains proposed; donor integration, P5, real KVM,
+signing/release/merge and original-checkout reconciliation remain unauthorized.

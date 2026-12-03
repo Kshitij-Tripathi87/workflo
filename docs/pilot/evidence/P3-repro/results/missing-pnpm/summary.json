@@ -1,0 +1,23 @@
+{
+  "target": "ts",
+  "source_revision": "5804391ea0f798ba7eff385c3ea023e3cc98bc21",
+  "results": [
+    {
+      "name": "pnpm-version",
+      "utc": "2026-12-02T15:25:37.603212+00:00",
+      "cwd": "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro",
+      "command": [
+        "/nonexistent-workflo-pnpm",
+        "--version"
+      ],
+      "actual_exit": 127,
+      "environment": "CI=true GOTOOLCHAIN=local PYTHONDONTWRITEBYTECODE=1",
+      "log": "pnpm-version.log"
+    }
+  ],
+  "build_artifacts": [],
+  "overall_exit": 1,
+  "scope": "foundation/local development checks only",
+  "real_kvm": "BLOCKED / NOT RUN: separately authorized host and P8/P10 tasks required",
+  "acceptance": "not production security, signer, KVM, M1 or release acceptance"
+}

@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/toolchain.py", line 59, in <module>
+    main()
+  File "/mnt/c/Users/21330/Documents/workflo/.worktrees/impl-p3-repro/scripts/ci/foundation/toolchain.py", line 25, in main
+    raise RuntimeError('Official Go archive SHA256 mismatch')
+RuntimeError: Official Go archive SHA256 mismatch
