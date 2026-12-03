@@ -776,7 +776,7 @@ Completed (recorded in `docs/pilot/DECISIONS-AND-STATUS.md`):
 
 Next, in order:
 
-1. **Checkpoint C1:** independent reviewer ACCEPTED the baseline at `2deb946` (PILOT-011). Record explicit product-owner authorization before executing foundation-only P3 and P2/C2 reconciliation; see `NEXT-STAGE-CONTRACTS.md`.
+1. **Checkpoint C1:** independent reviewer ACCEPTED the baseline at `2deb946` (PILOT-011). Product-owner authorization for foundation-only P3 and P2/C2 reconciliation is recorded in PILOT-012; see `NEXT-STAGE-CONTRACTS.md` and issued task contracts. BL-02/P5 and donor integration remain excluded.
 2. After C1: P3 foundation fixes that change no product semantics — CI-09 vitest exit-code masking, PostgreSQL service in `control-plane.yml`, dependency/secret scanning.
 3. **Checkpoint C2:** ratify ADR-0015…0020; decide the open items in the interface draft (§12).
 4. After C2 and Tier 3 approval: P5 security fixes (BL-02, SEC-01/02/03/05).
