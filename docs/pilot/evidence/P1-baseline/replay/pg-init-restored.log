@@ -1,0 +1,20 @@
+The files belonging to this database system will be owned by user "Lupin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default database encoding has accordingly been set to "SQL_ASCII".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory <repo>/.worktrees/.toolchains/c1-replay/pg-ukoz61uy ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 20
+selecting default shared_buffers ... 400kB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... 2026-12-01 17:48:35.444 UTC [649] FATAL:  data directory "<repo>/.worktrees/.toolchains/c1-replay/pg-ukoz61uy" has invalid permissions
+2026-12-01 17:48:35.444 UTC [649] DETAIL:  Permissions should be u=rwx (0700) or u=rwx,g=rx (0750).
+child process exited with exit code 1
+initdb: removing contents of data directory "<repo>/.worktrees/.toolchains/c1-replay/pg-ukoz61uy"

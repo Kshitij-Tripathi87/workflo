@@ -1,0 +1,192 @@
+/tmp/wf-venvs/cp/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /tmp/wf-venvs/cp/bin/python
+rootdir: <worktree>/apps/control-plane
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 1 item
+
+tests/_diag_rls_tmp_test.py::test_real_postgres_forced_rls_and_api_key_auth FAILED [100%]
+
+=================================== FAILURES ===================================
+________________ test_real_postgres_forced_rls_and_api_key_auth ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2d8e63b890>
+
+    @pytest.mark.asyncio
+    async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
+        """A real Postgres role can authenticate a key without retaining global row access."""
+        monkeypatch.setattr(settings, "rls_enabled", True)
+        monkeypatch.setattr(settings, "master_kek_hex", "a" * 64)
+        monkeypatch.setattr(settings, "kek_provider", "static")
+        envelope.reset_provider()
+    
+        runtime_engine = create_async_engine(POSTGRES_URL, pool_size=2, max_overflow=0)
+        sessions = async_sessionmaker(runtime_engine, expire_on_commit=False)
+        monkeypatch.setattr(database, "engine", runtime_engine)
+    
+        try:
+            db_check = await database.verify_production_database()
+            assert db_check["status"] == "verified"
+            assert db_check["runtime_role"] == "workflo_runtime"
+            assert db_check["rls_policies"] == 9  # DIAGNOSTIC COPY: stale count only
+    
+            # Create two tenants as the normal, non-owner runtime role. The app
+            # must bind the target project before writing under FORCE RLS.
+            async with sessions() as session:
+                service = ApiKeyService(session)
+>               key_a, record_a = await service.create_key(
+                    "p4-tenant-a", label="tenant-a", scopes=["run_tests"]
+                )
+
+tests/_diag_rls_tmp_test.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+app/services/api_key_service.py:48: in create_key
+    await self.db.refresh(record)
+/tmp/wf-venvs/cp/lib/python3.11/site-packages/sqlalchemy/ext/asyncio/session.py:532: in refresh
+    await greenlet_spawn(
+/tmp/wf-venvs/cp/lib/python3.11/site-packages/sqlalchemy/util/concurrency.py:216: in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sqlalchemy.orm.session.Session object at 0x7f2d8d8db050>
+instance = <app.db.models.ApiKey object at 0x7f2d8d7f1110>
+attribute_names = None, with_for_update = None
+
+    def refresh(
+        self,
+        instance: object,
+        attribute_names: Optional[Iterable[str]] = None,
+        with_for_update: ForUpdateParameter = None,
+    ) -> None:
+        """Expire and refresh attributes on the given instance.
+    
+        The selected attributes will first be expired as they would when using
+        :meth:`_orm.Session.expire`; then a SELECT statement will be issued to
+        the database to refresh column-oriented attributes with the current
+        value available in the current transaction.
+    
+        :func:`_orm.relationship` oriented attributes will also be immediately
+        loaded if they were already eagerly loaded on the object, using the
+        same eager loading strategy that they were loaded with originally.
+    
+        .. versionadded:: 1.4 - the :meth:`_orm.Session.refresh` method
+           can also refresh eagerly loaded attributes.
+    
+        :func:`_orm.relationship` oriented attributes that would normally
+        load using the ``select`` (or "lazy") loader strategy will also
+        load **if they are named explicitly in the attribute_names
+        collection**, emitting a SELECT statement for the attribute using the
+        ``immediate`` loader strategy.  If lazy-loaded relationships are not
+        named in :paramref:`_orm.Session.refresh.attribute_names`, then
+        they remain as "lazy loaded" attributes and are not implicitly
+        refreshed.
+    
+        .. versionchanged:: 2.0.4  The :meth:`_orm.Session.refresh` method
+           will now refresh lazy-loaded :func:`_orm.relationship` oriented
+           attributes for those which are named explicitly in the
+           :paramref:`_orm.Session.refresh.attribute_names` collection.
+    
+        .. tip::
+    
+            While the :meth:`_orm.Session.refresh` method is capable of
+            refreshing both column and relationship oriented attributes, its
+            primary focus is on refreshing of local column-oriented attributes
+            on a single instance. For more open ended "refresh" functionality,
+            including the ability to refresh the attributes on many objects at
+            once while having explicit control over relationship loader
+            strategies, use the
+            :ref:`populate existing <orm_queryguide_populate_existing>` feature
+            instead.
+    
+        Note that a highly isolated transaction will return the same values as
+        were previously read in that same transaction, regardless of changes
+        in database state outside of that transaction.   Refreshing
+        attributes usually only makes sense at the start of a transaction
+        where database rows have not yet been accessed.
+    
+        :param attribute_names: optional.  An iterable collection of
+          string attribute names indicating a subset of attributes to
+          be refreshed.
+    
+        :param with_for_update: optional boolean ``True`` indicating FOR UPDATE
+          should be used, or may be a dictionary containing flags to
+          indicate a more specific set of FOR UPDATE flags for the SELECT;
+          flags should match the parameters of
+          :meth:`_query.Query.with_for_update`.
+          Supersedes the :paramref:`.Session.refresh.lockmode` parameter.
+    
+        .. seealso::
+    
+            :ref:`session_expire` - introductory material
+    
+            :meth:`.Session.expire`
+    
+            :meth:`.Session.expire_all`
+    
+            :ref:`orm_queryguide_populate_existing` - allows any ORM query
+            to refresh objects as they would be loaded normally.
+    
+        """
+        try:
+            state = attributes.instance_state(instance)
+        except exc.NO_STATE as err:
+            raise exc.UnmappedInstanceError(instance) from err
+    
+        self._expire_state(state, attribute_names)
+    
+        # this autoflush previously used to occur as a secondary effect
+        # of the load_on_ident below.   Meaning we'd organize the SELECT
+        # based on current DB pks, then flush, then if pks changed in that
+        # flush, crash.  this was unticketed but discovered as part of
+        # #8703.  So here, autoflush up front, dont autoflush inside
+        # load_on_ident.
+        self._autoflush()
+    
+        if with_for_update == {}:
+            raise sa_exc.ArgumentError(
+                "with_for_update should be the boolean value "
+                "True, or a dictionary with options.  "
+                "A blank dictionary is ambiguous."
+            )
+    
+        with_for_update = ForUpdateArg._from_argument(with_for_update)
+    
+        stmt: Select[Unpack[TupleAny]] = sql.select(object_mapper(instance))
+        if (
+            loading._load_on_ident(
+                self,
+                stmt,
+                state.key,
+                refresh_state=state,
+                with_for_update=with_for_update,
+                only_load_props=attribute_names,
+                require_pk_cols=True,
+                # technically unnecessary as we just did autoflush
+                # above, however removes the additional unnecessary
+                # call to _autoflush()
+                no_autoflush=True,
+                is_user_refresh=True,
+            )
+            is None
+        ):
+>           raise sa_exc.InvalidRequestError(
+                "Could not refresh instance '%s'" % instance_str(instance)
+            )
+E           sqlalchemy.exc.InvalidRequestError: Could not refresh instance '<ApiKey at 0x7f2d8d7f1110>'
+
+/tmp/wf-venvs/cp/lib/python3.11/site-packages/sqlalchemy/orm/session.py:3401: InvalidRequestError
+=============================== warnings summary ===============================
+../../../../../../../../../../tmp/wf-venvs/cp/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /tmp/wf-venvs/cp/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/_diag_rls_tmp_test.py::test_real_postgres_forced_rls_and_api_key_auth
+========================= 1 failed, 1 warning in 4.53s =========================

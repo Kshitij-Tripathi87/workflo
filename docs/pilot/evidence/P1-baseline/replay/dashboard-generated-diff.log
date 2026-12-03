@@ -1,0 +1,63 @@
+diff --git a/apps/dashboard/next-env.d.ts b/apps/dashboard/next-env.d.ts
+index 830fb59..ce4e94a 100644
+--- a/apps/dashboard/next-env.d.ts
++++ b/apps/dashboard/next-env.d.ts
+@@ -1,6 +1,7 @@
+ /// <reference types="next" />
+ /// <reference types="next/image-types/global" />
+-/// <reference path="./.next/types/routes.d.ts" />
++import "./.next/types/routes.d.ts";
++import "./.next/types/root-params.d.ts";
+
+ // NOTE: This file should not be edited
+ // see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
+diff --git a/apps/dashboard/tsconfig.json b/apps/dashboard/tsconfig.json
+index 109b22f..b09cc80 100644
+--- a/apps/dashboard/tsconfig.json
++++ b/apps/dashboard/tsconfig.json
+@@ -1,7 +1,11 @@
+ {
+   "compilerOptions": {
+     "target": "es5",
+-    "lib": ["dom", "dom.iterable", "esnext"],
++    "lib": [
++      "dom",
++      "dom.iterable",
++      "esnext"
++    ],
+     "allowJs": true,
+     "skipLibCheck": true,
+     "strict": true,
+@@ -11,11 +15,27 @@
+     "moduleResolution": "bundler",
+     "resolveJsonModule": true,
+     "isolatedModules": true,
+-    "jsx": "preserve",
++    "jsx": "react-jsx",
+     "incremental": true,
+-    "plugins": [{ "name": "next" }],
+-    "paths": { "@/*": ["./*"] }
++    "plugins": [
++      {
++        "name": "next"
++      }
++    ],
++    "paths": {
++      "@/*": [
++        "./*"
++      ]
++    }
+   },
+-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+-  "exclude": ["node_modules"]
++  "include": [
++    "next-env.d.ts",
++    "**/*.ts",
++    "**/*.tsx",
++    ".next/types/**/*.ts",
++    ".next/dev/types/**/*.ts"
++  ],
++  "exclude": [
++    "node_modules"
++  ]
+ }

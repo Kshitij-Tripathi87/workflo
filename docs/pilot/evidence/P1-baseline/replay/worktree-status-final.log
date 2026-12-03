@@ -1,0 +1,9 @@
+ M docs/pilot/DECISIONS-AND-STATUS.md
+ M docs/pilot/baseline/BASELINE-REPORT.md
+ M docs/pilot/baseline/DISPOSITION.md
+?? docs/pilot/evidence/P1-baseline/REPLAY.py
+?? docs/pilot/evidence/P1-baseline/REPORT.md
+?? docs/pilot/evidence/P1-baseline/SUPPLEMENT.py
+?? docs/pilot/evidence/P1-baseline/VERIFY.py
+?? docs/pilot/evidence/P1-baseline/commands.log
+?? docs/pilot/evidence/P1-baseline/replay/

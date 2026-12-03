@@ -1,0 +1,320 @@
+# M1 Interface Definitions — DRAFT for Checkpoint C2
+
+**Task:** P2-01 (draft only) · **Base:** `6391996` · **Status:** **DRAFT — NOT APPROVED. Nothing may consume these definitions until the owner approves D-08/D-09 and ratifies ADR-0015…0020.**  
+**Sources:** `docs/agent-workspace/API-CONTRACT-FREEZE-M1.md`, `CLI-PRODUCT-SPEC.md`, `MILESTONE-01-*.md`, ADR-0016/0017/0018/0020, current code (`workflo_schema.contracts.*`, `workflo_cli/exit_codes.py`, `apps/workflo-cli-go`).  
+**Compatibility rule:** `/v1` routes, `RunRequest`/`RunStatus`, `SourceSpecV1`, `SandboxAssignmentV1` and receipt v1–v4 verification remain unchanged.
+
+Items marked **[DECISION]** need an owner choice.
+
+---
+
+## 1. Principals
+
+| Principal | Credential | May call | May not |
+|---|---|---|---|
+| User (CLI) | OAuth device-flow bearer access token (`Authorization: Bearer`) | `/v2/me`, `/v2/projects`, `/v2/runs*` | Runner endpoints; act for another project |
+| Runner | Enrolled runner credential — **mechanism undecided (D-RA, §6.1)**: Option A mTLS client certificate, or Option B runner-held Ed25519 key with short-lived signed request tokens. Nothing in this draft selects one | `/v2/runners/me*`, `/v2/runner/claims`, `/v2/attempts/*` for its own leases | Create runs; read other runners' attempts |
+| API key | Existing `X-API-Key` | `/v1/*` only | Any `/v2` route |
+| Operator | User principal with project `admin` scope (bearer token as above) | `POST /v2/runner-enrollments` (§6.0), list/drain/revoke runners | Act as a runner |
+
+Scope (organization/project) is always derived server-side from the principal. Client-supplied IDs are lookup keys, never authority. Unauthorized resource IDs return `404 RESOURCE_NOT_FOUND`.
+
+## 2. Common conventions
+
+- JSON only; `Content-Type: application/json`; max request body 64 KiB (claims/complete: 1 MiB) **[DECISION]**.
+- Every response carries `X-Correlation-Id`; clients may send `X-Request-Id`.
+- Mutations that create state require `Idempotency-Key` (1–128 chars, `[A-Za-z0-9._:-]`). Fingerprint = `sha256` of the canonical JSON body (ADR-0016). Same key + same fingerprint → original response (`200`, header `Idempotent-Replay: true`); same key + different fingerprint → `409 IDEMPOTENCY_CONFLICT`. Scope: (project, principal). Retention ≥ 24 h **[DECISION]**.
+- Timestamps: ISO-8601 UTC, millisecond precision, `Z` (ADR-0016).
+- Digests: `sha256:<64 lowercase hex>`.
+- IDs: opaque strings with prefixes `run_`, `att_`, `rnr_`, `sbx_`, `corr_`.
+- Pagination (lists): `?limit=` (1–100, default 20) + opaque `cursor`; response `next_cursor`.
+
+## 3. Error envelope and registry
+
+```json
+{"error": {"code": "INVALID_COMMIT_ID", "message": "Commit must be a full 40-character lowercase SHA-1.", "retryable": false, "correlation_id": "corr_01J…"}}
+```
+
+Messages are fixed server strings: no exception text, secrets, tokens, URLs with credentials or guest-controlled content.
+
+| Code | HTTP | Retryable | Meaning |
+|---|---|---|---|
+| `UNAUTHENTICATED` | 401 | no | Missing/invalid/expired credential |
+| `FORBIDDEN` | 403 | no | Authenticated but lacks scope (used only where existence is not secret) |
+| `RESOURCE_NOT_FOUND` | 404 | no | Absent or not visible to principal |
+| `INVALID_REQUEST` | 400 | no | Schema/validation failure |
+| `INVALID_COMMIT_ID` | 400 | no | Not a full 40-hex SHA-1 |
+| `SCHEMA_VERSION_UNSUPPORTED` | 400 | no | Unknown `schema_version` |
+| `PAYLOAD_TOO_LARGE` | 413 | no | Body exceeds limit |
+| `IDEMPOTENCY_KEY_REQUIRED` | 428 | no | Missing header on a mutation |
+| `IDEMPOTENCY_CONFLICT` | 409 | no | Key reused with different body |
+| `INVALID_STATE` | 409 | no | Transition not allowed (e.g. cancel completed run) |
+| `QUOTA_EXCEEDED` | 429 | yes | Project quota |
+| `RATE_LIMITED` | 429 | yes | `Retry-After` set |
+| `REPOSITORY_ACCESS_DENIED` | 403 | no | Repository not authorized for project |
+| `PROFILE_NOT_APPROVED` | 422 | no | Unknown/unapproved profile version |
+| `POLICY_REJECTED` | 422 | no | Policy bundle invalid or not approved |
+| `IMAGE_DIGEST_NOT_APPROVED` | 422 | no | Guest/runtime digest not on allowlist |
+| `RUNNER_INELIGIBLE` | 422 | yes | No eligible strict runner for profile |
+| `NO_CAPACITY` | 503 | yes | Eligible runners exist but no capacity (run stays queued only if `queue_if_busy`) |
+| `RUNNER_REVOKED` | 403 | no | Runner credential revoked |
+| `ENROLLMENT_TOKEN_INVALID` | 401 | no | Expired/used/unknown enrollment token |
+| `LEASE_EXPIRED` | 409 | no | Lease no longer valid |
+| `STALE_ATTEMPT` | 409 | no | Attempt superseded/terminal |
+| `FENCING_TOKEN_INVALID` | 409 | no | Generation mismatch |
+| `SEQUENCE_INVALID` | 409 | no | Heartbeat/event sequence gap or replay |
+| `EVIDENCE_INVALID` | 422 | no | Manifest/scope/digest validation failed |
+| `RECEIPT_INVALID` | 422 | no | Receipt envelope/signature/binding invalid |
+| `TEARDOWN_NOT_VERIFIED` | 422 | no | Completion lacks a complete host teardown record |
+| `INTERNAL_ERROR` | 500 | yes | Unexpected; correlation ID only |
+
+## 3a. Authentication endpoints (reuse, no new auth surface in M1)
+
+**Proposal:** M1 reuses the existing OAuth 2.0 device authorization endpoints under `/v1/auth/*` (RFC 8628). No new `/v2` authentication endpoints are introduced. The duplicate `/oauth/*` endpoints are **not** used by the native CLI and are scheduled for consolidation in P5.1 (SEC-02) **[DECISION D-AUTH-1: confirm `/v1/auth/*` as the single supported device-flow surface]**.
+
+| Step | Existing endpoint | Native CLI use | Known defects to fix first (P5) |
+|---|---|---|---|
+| Request device code | `POST /v1/auth/device/code` (`client_id`, optional `scope`) → `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` | `workflo auth login` | — |
+| User approval | `GET`/`POST /device` HTML page on the control plane (user signs in via `/login`, approves `user_code`) | Opened in browser or printed with `--no-browser` | — |
+| Poll for token | `POST /v1/auth/device/token` → `authorization_pending` / `slow_down` / `access_denied` / `expired_token` or tokens | Respect `interval`, back off on `slow_down` | — |
+| Refresh | `POST /v1/auth/token/refresh` | Automatic, single-flight per profile | **SEC-01** O(N×PBKDF2) lookup; **SEC-03** no reuse detection |
+| Revoke | `POST /v1/auth/token/revoke` | `workflo auth logout` (then delete local credential) | — |
+| Identity | `GET /v2/me` (§5.1) — new | `workflo auth status` | — |
+
+Bearer usage: `/v2` user routes accept `Authorization: Bearer <access_token>` issued by the flow above. Today the CLI passes the access token as `X-API-Key` for `/v1`; `/v2` does not accept `X-API-Key`. Token lifetimes, `client_id` value for the native CLI (`workflo_cli` exists) and scopes (`run_tests`, `read_reports`, `admin`) **[DECISION D-AUTH-2]**. `/v1/auth/signup` and `/v1/auth/login` (password) are browser/back-office paths; the CLI never collects passwords.
+
+## 4. Source identity — `SourceSpecV2` (new; V1 unchanged)
+
+| Field | Type | Rule |
+|---|---|---|
+| `provider` | `"github"` | Only value accepted for M1 |
+| `repository` | string | Canonical `owner/name`, `^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$` |
+| `clone_url` | string | `https://github.com/<owner>/<name>(.git)?`; no userinfo, query, fragment |
+| `requested_ref` | string? | Convenience label (branch/tag) recorded for display only |
+| `object_format` | `"sha1"` | Reserved for future `sha256` |
+| `commit` | string | `^[0-9a-f]{40}$`; all-zero rejected |
+| `snapshot_digest` | digest? | Set by runner after acquisition; never by client |
+
+## 5. User API (`/v2`)
+
+### 5.1 `GET /v2/me`
+→ `200 {"user_id","display_name","project":{"project_id","name"},"scopes":[…],"token_expires_at"}`. M1 supports one personal workspace/project (D-12).
+
+### 5.2 `GET /v2/projects`
+→ `200 {"items":[{"project_id","name","role"}],"next_cursor":null}`.
+
+### 5.3 `POST /v2/runs` (Idempotency-Key required)
+
+Request:
+
+```json
+{
+  "schema_version": "2",
+  "project_id": "prj_…",
+  "source": {"provider": "github", "repository": "owner/repo", "clone_url": "https://github.com/owner/repo", "requested_ref": "main", "object_format": "sha1", "commit": "<40 hex>"},
+  "profile": {"id": "python-pytest", "version": "1.0.0"},
+  "policy": {"id": "pilot-default", "digest": "sha256:…"},
+  "runner_selector": {"runner_id": "rnr_…"},
+  "resources": {"vcpu": 2, "memory_mib": 2048, "disk_mib": 4096, "timeout_seconds": 900},
+  "inference": {"mode": "disabled"},
+  "queue_if_busy": true
+}
+```
+
+Rules: `project_id` must equal the principal's project (else 404). `runner_selector` is exactly one of `runner_id` or `pool_id`. Resources must be within policy maxima. `inference.mode` must be `disabled` for M1. Server re-validates repository authorization and commit existence before admission **[DECISION: does the server resolve/verify the commit via GitHub in M1, or trust the client-resolved SHA and let the runner fail with REPOSITORY_ACCESS_DENIED/INVALID_COMMIT_ID at acquisition?]**.
+
+Response `201` (or `200` on idempotent replay):
+
+```json
+{
+  "run_id": "run_…", "attempt_id": "att_…", "project_id": "prj_…",
+  "state": "ADMITTED",
+  "source": {"repository": "owner/repo", "commit": "<40 hex>"},
+  "profile": {"id": "python-pytest", "version": "1.0.0", "image_digest": "sha256:…"},
+  "policy_digest": "sha256:…",
+  "idempotency_key_digest": "sha256:…",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "correlation_id": "corr_…"
+}
+```
+
+Never returns `EXECUTING`/running at admission.
+
+### 5.4 `GET /v2/runs/{run_id}`
+
+```json
+{
+  "run_id": "run_…", "state": "EXECUTING", "cancel_requested": false,
+  "attempts": [{"attempt_id": "att_…", "number": 1, "state": "EXECUTING", "runner_id": "rnr_…", "sandbox_id": "sbx_…", "started_at": "…"}],
+  "outcome": null,
+  "source": {…}, "policy_digest": "sha256:…",
+  "receipt_available": false,
+  "updated_at": "…"
+}
+```
+
+`state` uses the ADR-0017 lifecycle (§8). `outcome` (when terminal) is `RunOutcomeV1`: `execution_status`, `cancelled`, `qa_verdict`, `trust_status`, `evidence_validation`, `teardown_verification`, `receipt_status`, plus derived `is_clean_success` and `is_full_pass`.
+
+### 5.5 `POST /v2/runs/{run_id}/cancel` (Idempotency-Key required)
+→ `202 {"run_id","state","cancel_requested":true}`. Cancellation is an intent; the response never claims the VM stopped. Terminal runs → `409 INVALID_STATE`. Pre-provisioning cancellation edge **[DECISION D-04]**.
+
+### 5.6 `GET /v2/runs/{run_id}/receipt`
+→ `200` raw stored DSSE envelope bytes (`application/vnd.workflo.receipt.v5+json`), byte-identical to what was signed; `404` until available.
+
+### 5.7 `GET /v2/runs/{run_id}/evidence`
+→ `200 {"manifest_digest","artifacts":[{"name","media_type","size_bytes","sha256","classification","download":{"url","expires_at"}?}]}`. M1 evidence stays on the runner by default; `download` present only when uploaded **[DECISION: evidence upload to control plane in M1, or runner-local + CLI fetch via runner?]**.
+
+## 6. Runner protocol V1 (`/v2`)
+
+### 6.0 Operator issues an enrollment token
+
+| Endpoint | Principal | Request | Response |
+|---|---|---|---|
+| `POST /v2/runner-enrollments` (Idempotency-Key required) | Operator (user with project `admin`) | `{"project_id","pool_id"?,"label","expires_in_seconds"(300–3600, default 900),"max_uses":1}` | `201 {"enrollment_id","enrollment_token","expires_at","project_id","pool_id"}` — token returned **once**, stored server-side only as a hash |
+| `GET /v2/runner-enrollments` | Operator | — | List metadata (no token values): id, label, created_by, expires_at, used_at, revoked_at |
+| `DELETE /v2/runner-enrollments/{id}` | Operator | — | `204`; revokes an unused token |
+
+CLI: `workflo runner enrollment create --project ID [--pool ID] [--ttl 15m]` prints the token once and the command to run on the runner host (`workflo-runner enroll --token …` or the Python runner equivalent in M1). Tokens are single-use, short-lived, bound to project/pool, never logged, and every issue/use/revoke is an audit event.
+
+### 6.1 Runner authentication alternatives (D-RA — undecided)
+
+| | Option A: mTLS client certificate | Option B: Ed25519 key + signed request tokens |
+|---|---|---|
+| Enrollment output | Control plane (internal CA) signs a CSR → short-lived client cert (e.g. 24 h) + renewal endpoint | Control plane records runner public key; runner signs short-lived (≤5 min) JWS tokens (`sub=runner_id`, `aud`, `iat`, `exp`, `jti`) per request |
+| Transport | TLS client auth at the reverse proxy / app | Ordinary TLS + `Authorization: Runner <jws>` |
+| Revocation | Short cert lifetime + server-side deny list | Server-side key revocation checked on every request; `jti` replay cache |
+| Operational cost | Needs CA, cert rotation, proxy config | No CA; simpler self-hosting; replay protection is app-level |
+| Key custody | Private key on runner host, never sent | Same |
+
+Either option keeps runner identity separate from user tokens and API keys. Recommendation for the owner to consider: Option B for the zero-infrastructure pilot, revisit A for hosted deployments — **not selected in this draft**.
+
+| Endpoint | Purpose | Key rules |
+|---|---|---|
+| `POST /v2/runners/enroll` | Exchange one-time token for runner identity | Token single-use, ≤ 1 h expiry, bound to project/pool; body carries runner public key + capability report; returns `runner_id` and credential metadata |
+| `GET /v2/runners/me` | Identity, pool, eligibility, revocation/drain state | Runner principal only |
+| `POST /v2/runners/me/capabilities` | Update capability/capacity report | Fields below |
+| `POST /v2/runner/claims` | Claim one eligible attempt | Long-poll ≤ 30 s; returns `204` if none; atomic, exclusive |
+| `POST /v2/attempts/{id}/heartbeat` | Renew lease | Requires `fencing_token` + monotonic `sequence`; returns new `lease_expires_at` and `cancel_requested` |
+| `POST /v2/attempts/{id}/events` | Append typed lifecycle/evidence metadata events | `RunEventV1` (ADR-0020), per-attempt monotonic `sequence_number`; duplicate (same seq + digest) idempotent; gap/replay → `SEQUENCE_INVALID` |
+| `POST /v2/attempts/{id}/complete` | Submit result, evidence manifest, teardown record, receipt | Current lease holder only; immutable terminal transition |
+| `POST /v2/attempts/{id}/fail` | Classified infrastructure failure | Current lease holder; retryable classes create a NEW attempt after fencing |
+| `POST /v2/runners/me/drain` | Stop new claims | Idempotent |
+| `POST /v2/runners/{id}/revoke` | Operator revokes runner | Immediate denial of claims/heartbeats/completions |
+
+**Capability report:** `os`, `arch`, `kernel`, `kvm: {present, rw}`, `firecracker: {version, sha256}`, `jailer: {version, sha256}`, `guest_images: [digest]`, `cgroup_v2`, `nftables`, `vsock`, `capacity: {vcpu, memory_mib, disk_mib, slots}`, `runner_version`, `protocol_versions`, `strict_eligible` (derived server-side, never trusted from runner alone **[DECISION: which capability claims require attestation vs self-report in M1]**).
+
+**Claim response:** `assignment` (signed, immutable) + `lease`:
+
+```json
+{
+  "assignment": {
+    "assignment_version": "1",
+    "run_id": "run_…", "attempt_id": "att_…", "sandbox_id": "sbx_…", "project_id": "prj_…",
+    "source": {SourceSpecV2 without snapshot_digest},
+    "profile": {"id": "python-pytest", "version": "1.0.0", "argv": ["python", "-m", "pytest", "-q", "--junitxml=/workflo/out/report.xml"], "workdir": "/workflo/src", "env_allowlist": ["PYTHONHASHSEED"]},
+    "guest": {"kernel_digest": "sha256:…", "rootfs_digest": "sha256:…", "runtime_image_digest": "sha256:…"},
+    "policy_digest": "sha256:…",
+    "resources": {"vcpu": 2, "memory_mib": 2048, "disk_mib": 4096, "pids_max": 512, "timeout_seconds": 900, "output_bytes_max": 1048576},
+    "network": {"egress": "deny_all"},
+    "capabilities": [],
+    "nonce": "base64url(32 bytes)", "issued_at": "…", "expires_at": "…"
+  },
+  "assignment_signature": {"keyid": "…", "alg": "ed25519", "sig": "base64"},
+  "lease": {"fencing_token": 7, "lease_expires_at": "…", "heartbeat_interval_seconds": 10}
+}
+```
+
+Assignment canonicalization per ADR-0016; signature over canonical bytes with the **assignment key** (distinct from the receipt key). Relationship to existing `SandboxAssignmentV1` **[DECISION: extend V1 compatibly vs new V2 model]**.
+
+**Completion body:** `outcome` (RunOutcomeV1), `evidence_manifest` (EvidenceManifestV1, digest-bound), `teardown_record` (8 MicroVM checks, host-measured), `guest_report` (labelled untrusted), `artifact_digests`, `runtime_digests` (firecracker, jailer, kernel, rootfs), `assignment_digest`, `receipt_envelope` (DSSE v5). Server rejects with `TEARDOWN_NOT_VERIFIED` / `EVIDENCE_INVALID` / `RECEIPT_INVALID` as applicable and never rewrites receipt bytes.
+
+## 7. Host ↔ guest protocol
+
+Retain the existing 7-type registry in `worker/src/workflo_worker_host/protocol.py` (versioned frames, attempt/sandbox binding, strict sequence, payload digests, 1 MiB frame cap, unknown types rejected). M1 additions, if any, are limited to: source-artifact delivery acknowledgement and bounded report transfer **[DECISION after P8 spike]**.
+
+## 8. Lifecycle (ADR-0017, pending ratification)
+
+`CREATED → ADMITTED → PROVISIONING → SOURCE_ACQUISITION → PREPARING → EXECUTING → EVALUATING → COLLECTING_EVIDENCE → TEARDOWN → VERIFYING_TEARDOWN → SIGNING → COMPLETED`; terminals `REJECTED`, `INFRASTRUCTURE_FAILED`, `EXECUTION_FAILED`, `TEARDOWN_FAILED`, `ATTESTATION_FAILED`; `CANCEL_REQUESTED` from the four active states → `TEARDOWN`. Authorities: admission (control plane), orchestrator (control plane from runner-reported, validated events), user (cancel request). Guest messages never drive transitions.
+
+## 9. Pilot profile and policy
+
+| Item | Draft value |
+|---|---|
+| Profile | `python-pytest@1.0.0` |
+| Interpreter | CPython 3.12.x pinned in rootfs (digest recorded) **[DECISION 3.11 vs 3.12]** |
+| Dependencies | M1: none installed in sealed stage; fixture repo uses stdlib + pytest preinstalled in image. Dependency preparation stage deferred |
+| argv | `["python","-m","pytest","-q","-p","no:cacheprovider","--junitxml=/workflo/out/report.xml"]` |
+| Env | Empty except `PYTHONHASHSEED=0`, `PYTHONDONTWRITEBYTECODE=1` |
+| Limits | 2 vCPU, 2048 MiB, 4096 MiB disk, 512 PIDs, 900 s, 1 MiB stdout+stderr each |
+| Exit mapping | pytest 0 → QA `pass`; 1 → `fail`; 5 (no tests) → `inconclusive`; 2/3/4 or timeout → `inconclusive` with execution `completed`; guest crash → `execution_failed` |
+| Network | `deny_all` |
+| Policy bundle | `pilot-default`, 12 ADR-0019 components with digests; produced in P2 after ratification |
+
+## 10. Native CLI contract (D-09)
+
+### 10.1 Commands (M1)
+
+| Command | Purpose | Network |
+|---|---|---|
+| `workflo --help` / `--version` | Help; version, commit, platform, protocol versions | none |
+| `workflo doctor [--control-plane URL] [--runner]` | Client readiness; optional health probe; runner eligibility report | optional |
+| `workflo auth login [--no-browser]` / `status` / `logout` | Device flow; credential store | yes |
+| `workflo run --repo URL --ref REF --profile ID@VER (--runner ID \| --pool ID) --test [--wait] [--output-dir DIR] [--dry-run] [--json] [--yes]` | Resolve full SHA, show plan, submit with idempotency key | yes (except `--dry-run`) |
+| `workflo status RUN_ID [--json] [--watch]` | Run + attempts + three outcomes | yes |
+| `workflo cancel RUN_ID` | Cancel intent | yes |
+| `workflo logs RUN_ID [--follow]` | Bounded sanitized events | yes |
+| `workflo evidence download RUN_ID --output-dir DIR` | Receipt + evidence | yes |
+| `workflo verify --offline --receipt FILE --evidence DIR --trust-key FILE [--json]` | Offline verification; v5 + v1–v4 | **never** |
+
+Existing Go behaviour (`run --dry-run --test` offline preview, `doctor --control-plane`, `--allow-insecure-loopback`) is preserved.
+
+### 10.2 Exit codes
+
+Proposal: keep the Python CLI's established numbering (`workflo_cli/exit_codes.py`) for compatibility and add codes above 6.
+
+| Code | Name | When |
+|---|---|---|
+| 0 | `OK` | Command succeeded; for `run --wait`/`verify`: clean success **and** QA pass |
+| 1 | `QA_FINDINGS` | Execution completed and trust verified, QA `fail`/`warn`/`inconclusive` |
+| 2 | `POLICY_REJECTED` | Admission/policy/profile/image rejection |
+| 3 | `EXECUTION_FAILED` | `execution_failed` / `infrastructure_failed` outcome |
+| 4 | `TRUST_FAILED` | Trust not `verified_clean`, teardown/attestation failure, or offline verification failure — **overrides any QA pass** |
+| 5 | `USAGE_OR_CONFIG_ERROR` | Bad flags, config, unsupported command |
+| 6 | `INFRASTRUCTURE_ERROR` | Local environment cannot satisfy the request (e.g. doctor ineligible) |
+| 7 | `AUTH_ERROR` | Not logged in, token expired/revoked, forbidden |
+| 8 | `CONNECTIVITY_ERROR` | Control plane unreachable, TLS failure, timeout |
+| 9 | `CANCELLED` | Run ended cancelled (after verified teardown) or user interrupt |
+| 10 | `INCOMPLETE` | `--wait` timed out or state unknown |
+
+**[DECISION]** confirm reuse of 0–6 semantics; note Python `EXIT_VERIFIED_WITH_FINDINGS=1` maps to `QA_FINDINGS`.
+
+### 10.3 JSON output
+
+`--json` writes exactly one JSON object to stdout, schema `workflo.cli.<command>.v1`, with `schema`, `ok`, `exit_code`, `data`, `error` (`{code,message}` using §3 codes or CLI codes `CLI_USAGE`, `CLI_CONFIG`, `CLI_AUTH`, `CLI_CONNECTIVITY`). Human output goes to stdout; diagnostics to stderr; tokens never printed.
+
+### 10.4 Configuration
+
+`~/.config/workflo/config.json` (OS-appropriate path), `{"schema_version":1,"control_plane":"https://…","default_project":null,"default_runner":null}`; unknown fields rejected; credentials only in OS credential store (disclosed 0600 file fallback). Relationship to Python CLI `workflo.yaml` / `~/.workflo/config.yaml` **[DECISION: migrate or keep separate]**.
+
+## 11. Golden fixtures to produce after approval (P2.11)
+
+- Requests/responses for every endpoint above, including each error code.
+- Idempotent replay and conflict pairs.
+- Assignment + signature vectors (test key).
+- Receipts: legacy v1–v4 samples (existing) and v5 valid/tampered/wrong-key/incomplete-teardown.
+- CLI transcripts (human and JSON) for each command and exit code.
+
+## 12. Decisions requested at C2
+
+1. Runner credential mechanism D-RA (§6.1 Option A mTLS vs Option B signed request tokens).
+1a. D-AUTH-1/D-AUTH-2: reuse `/v1/auth/*` device flow as the single CLI auth surface; token lifetimes, `client_id`, scopes.
+1b. Enrollment-token issuance contract (§6.0): TTL bounds, single-use, operator scope.
+2. Server-side commit verification in M1.
+3. Evidence location (runner-local vs uploaded).
+4. Pre-provisioning cancellation edge (D-04).
+5. Assignment model: extend V1 vs new V2.
+6. Capability attestation vs self-report in M1.
+7. Python 3.11 vs 3.12 in pilot guest.
+8. CLI exit-code table (§10.2) and config relationship to the Python CLI.
+9. Limits: body sizes, idempotency retention, default resources.
+10. Ratification of ADR-0015…0020 (prerequisite).

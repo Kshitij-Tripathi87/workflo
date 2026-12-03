@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="5.225" timestamp="2026-12-01T12:13:15.662436+00:00" hostname="<host>"><testcase classname="tests.test_postgres_rls_integration" name="test_real_postgres_forced_rls_and_api_key_auth" time="0.667"><failure message="assert 9 == 8">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7d9cc4a2ea90&gt;
+
+    @pytest.mark.asyncio
+    async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
+        """A real Postgres role can authenticate a key without retaining global row access."""
+        monkeypatch.setattr(settings, "rls_enabled", True)
+        monkeypatch.setattr(settings, "master_kek_hex", "a" * 64)
+        monkeypatch.setattr(settings, "kek_provider", "static")
+        envelope.reset_provider()
+    
+        runtime_engine = create_async_engine(POSTGRES_URL, pool_size=2, max_overflow=0)
+        sessions = async_sessionmaker(runtime_engine, expire_on_commit=False)
+        monkeypatch.setattr(database, "engine", runtime_engine)
+    
+        try:
+            db_check = await database.verify_production_database()
+            assert db_check["status"] == "verified"
+            assert db_check["runtime_role"] == "workflo_runtime"
+&gt;           assert db_check["rls_policies"] == 8
+E           assert 9 == 8
+
+tests/test_postgres_rls_integration.py:47: AssertionError</failure></testcase></testsuite></testsuites>

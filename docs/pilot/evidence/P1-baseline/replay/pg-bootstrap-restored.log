@@ -1,0 +1,3 @@
+Schema bootstrap complete. Apply the runtime DATABASE_URL only after
+the API role is non-owner, non-superuser, non-BYPASSRLS and has the
+required tenant RLS policies. Production startup verifies those facts.
