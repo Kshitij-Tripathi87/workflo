@@ -1,0 +1,40 @@
+     rolname     | rolsuper | rolbypassrls
+-----------------+----------+--------------
+ workflo_owner   | f        | f
+ workflo_runtime | f        | f
+(2 rows)
+
+    tablename     |  tableowner
+------------------+---------------
+ org_data_keys    | workflo_owner
+ organizations    | workflo_owner
+ projects         | workflo_owner
+ devices          | workflo_owner
+ api_keys         | workflo_owner
+ test_runs        | workflo_owner
+ audit_events     | workflo_owner
+ users            | workflo_owner
+ test_results     | workflo_owner
+ artifacts        | workflo_owner
+ device_codes     | workflo_owner
+ oauth_tokens     | workflo_owner
+ run_attempts     | workflo_owner
+ provisioned_keys | workflo_owner
+ dispatch_outbox  | workflo_owner
+(15 rows)
+
+ policy_count
+--------------
+            9
+(1 row)
+
+   relname    | relrowsecurity | relforcerowsecurity
+--------------+----------------+---------------------
+ projects     | t              | t
+ api_keys     | t              | t
+ test_runs    | t              | t
+ audit_events | t              | t
+ test_results | t              | t
+ artifacts    | t              | t
+ run_attempts | t              | t
+(7 rows)

@@ -1,0 +1,4 @@
+47c47
+<         assert db_check["rls_policies"] == 8
+---
+>         assert db_check["rls_policies"] == 9  # DIAGNOSTIC COPY: stale count only

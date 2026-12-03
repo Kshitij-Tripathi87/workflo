@@ -1,0 +1,223 @@
+{
+  "id": "3MsxCztG5cT8oRXKWgINRqUtl33",
+  "version": "1",
+  "turboVersion": "2.11.7",
+  "monorepo": true,
+  "globalCacheInputs": {
+    "rootKey": "I can’t see ya, but I know you’re here",
+    "files": {
+      "packages/workflo-schema/schemas/v1/agent-action-event.schema.json": "6d29b9224d0e844a4f20d1a2d976d95228b4be61",
+      "packages/workflo-schema/schemas/v1/agent-artifact-ref.schema.json": "b5aa813e7f56d4ca8890fd7aa54b452bab134749",
+      "packages/workflo-schema/schemas/v1/agent-capability-grant.schema.json": "0e764ea77ba3a97b20b5399ca0aaf9759b7e8a44",
+      "packages/workflo-schema/schemas/v1/agent-execution-record.schema.json": "eccf8b2c7140691de505c4a191f281b736c75e36",
+      "packages/workflo-schema/schemas/v1/agent-plan.schema.json": "2f16b7421518eec732b29c0169428f3e66fe29ae",
+      "packages/workflo-schema/schemas/v1/agent-profile-ref.schema.json": "e6615cffd304468df25dc6b5c7699b2e8299c6c4",
+      "packages/workflo-schema/schemas/v1/agent-profile-registry.schema.json": "402bc583555422f878c46af2ed0cf4ce0734845c",
+      "packages/workflo-schema/schemas/v1/agent-profile.schema.json": "2b9350e8c39c7b1142ad6ae3914e6cfd240801f0",
+      "packages/workflo-schema/schemas/v1/agent-task.schema.json": "e0ffe383052844df135453d1ffe776f35cf033ad",
+      "packages/workflo-schema/schemas/v1/agent-tool-definition.schema.json": "809ecffc29bf041feaf2892b8f526c1b01bc8167",
+      "packages/workflo-schema/schemas/v1/agentic-mission.schema.json": "6f19d4f1f7677891faec49481adee27dacceaab4",
+      "packages/workflo-schema/schemas/v1/dsse-envelope.schema.json": "5c6790cce81e8ea1ab3819613d71c4c7abfb7e25",
+      "packages/workflo-schema/schemas/v1/evidence-artifact.schema.json": "7776893f6d7fc5eb8aa4d6a65740503b75d7be8f",
+      "packages/workflo-schema/schemas/v1/evidence-manifest.schema.json": "bf2d4c52915626b00fd5101fccc930c757bcd07d",
+      "packages/workflo-schema/schemas/v1/execution-policy-bundle.schema.json": "ff80bcbe4fe88d93b0a2968824d770e11c21c2d5",
+      "packages/workflo-schema/schemas/v1/finding.schema.json": "df1d60916dfdedd9ab3c6b3070bfb826e873a067",
+      "packages/workflo-schema/schemas/v1/lifecycle-state.schema.json": "d2da26509cff92d6d2a6d0144122e08c00913e8e",
+      "packages/workflo-schema/schemas/v1/patch-approval.schema.json": "1c54cb1cd416c52a858c3b38ba32c28ff7efea11",
+      "packages/workflo-schema/schemas/v1/patch-proposal.schema.json": "3914c0d104898a115de65a26283ce54ae5ba131e",
+      "packages/workflo-schema/schemas/v1/receipt-v5-payload.schema.json": "b5dc47c25a26ac91cb31e6be703ecb38f41c6473",
+      "packages/workflo-schema/schemas/v1/run-event.schema.json": "7f3c0c3955ee2873daca599b48d5d54a2c1fd1a6",
+      "packages/workflo-schema/schemas/v1/run-outcome.schema.json": "e2fad3bf29fe439ad781ddd3349a57150a233411",
+      "packages/workflo-schema/schemas/v1/run-spec.schema.json": "c5ee3c6ca85f3546dcae1d368566841e2bc62c62",
+      "packages/workflo-schema/schemas/v1/teardown-verification.schema.json": "d3823c613db9a15df04c623924d6eeb7db50db9f",
+      "packages/workflo-schema/tests/fixtures/v1-golden.json": "45c94d110e348ac679decba00e949b581911ba04",
+      "tests/verification/ci-09/postgres-child.mjs": "72270da2b7a70cf7bde1bedc8bfa11d4a2ccc8d0",
+      "tests/verification/ci-09/postgres.ts": "fc0e0b38ee140380068cacd7f88e2987af07b9ea"
+    },
+    "hashOfExternalDependencies": "bb15796fe65fdaf7",
+    "hashOfInternalDependencies": "",
+    "environmentVariables": {
+      "specified": {
+        "env": [],
+        "passThroughEnv": null
+      },
+      "configured": [],
+      "inferred": [],
+      "passthrough": null
+    },
+    "engines": null
+  },
+  "packages": [
+    "@workflo/db"
+  ],
+  "envMode": "strict",
+  "frameworkInference": true,
+  "tasks": [
+    {
+      "taskId": "@workflo/contracts#build",
+      "task": "build",
+      "package": "@workflo/contracts",
+      "hash": "20ea6e9e3097a08a",
+      "inputs": {
+        "package.json": "889ac29bd664b374847a4fee68308af63dcc9d44",
+        "src/agent-events.ts": "2abaaa5aca0fed8b1acb0857fec4d4f435838829",
+        "src/agentic.ts": "c22027696c78ced843a085de1f831dc72c9725f2",
+        "src/explorer.ts": "11aa7d2f9f1b5d608c0db74bf97d207fcd051518",
+        "src/ids.ts": "7de960e06e59107f773980df402e594276aa0150",
+        "src/index.ts": "2ff417c99484a5ff985c95d1a7919dda7b22bb62",
+        "src/judge.ts": "b32c203b4280a7d131675a6ca5f1fba227a3e1d4",
+        "src/legacy-run.ts": "ed468f94f75b22fd77151a7e78fb7fc3440eddaf",
+        "src/receipt.ts": "b43fa630caed5c1dea69b367f5323b932d42bd8d",
+        "src/run.ts": "553ecaac69f4ea5bd4a9846952e3d8af75ce9269",
+        "src/tool-gateway.ts": "bf1d4147adf5072fdd261bc5eed66f4a9681e93e",
+        "tests/agent-events.test.ts": "b89adc63053874597fe5d4140c6d688741a8c9e1",
+        "tests/agentic.test.ts": "134af4234e6a48fc052442fdfd13527f08addb29",
+        "tests/explorer.test.ts": "34d1b54ccde0e120f15f6aafe0aee19f3228d7f1",
+        "tests/receipt.test.ts": "a08b45f6166b987fc49c2efa0c476ac85acf86a5",
+        "tests/run.test.ts": "341907d358e48fd5c3f327cdb97fd017874ee4f3",
+        "tests/tool-gateway.test.ts": "7593576eea90a77897fe9dc9cede6f97310298ee",
+        "tsconfig.json": "079567a185d8ecce6f11411eafa8475cd1389057",
+        "vitest.config.ts": "460ac50ea5c1a3e37fdde10f8298232506058963"
+      },
+      "hashOfExternalDependencies": "5504a0c2e53c05b1",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "command": "<NONEXISTENT>",
+      "cliArguments": [],
+      "outputs": [
+        ".next/**",
+        "dist/**"
+      ],
+      "excludedOutputs": null,
+      "logFile": "packages/contracts/.turbo/turbo-build.log",
+      "directory": "packages/contracts",
+      "dependencies": [],
+      "dependents": [
+        "@workflo/db#test"
+      ],
+      "with": [],
+      "resolvedTaskDefinition": {
+        "outputs": [
+          ".next/**",
+          "dist/**"
+        ],
+        "cache": true,
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [],
+        "outputLogs": "full",
+        "persistent": false,
+        "interruptible": false,
+        "env": [],
+        "passThroughEnv": null,
+        "interactive": false
+      },
+      "expandedOutputs": [],
+      "framework": "",
+      "envMode": "strict",
+      "environmentVariables": {
+        "specified": {
+          "env": [],
+          "passThroughEnv": null
+        },
+        "configured": [],
+        "inferred": [],
+        "passthrough": null
+      }
+    },
+    {
+      "taskId": "@workflo/db#test",
+      "task": "test",
+      "package": "@workflo/db",
+      "hash": "47b375e3650bb155",
+      "inputs": {
+        "migrations/0001_init.sql": "5528805720501f9bee3fa58a0feb5b4330a978d5",
+        "migrations/0002_evidence_chain.sql": "d50017f2b3ee84de91d8f5ace3f208f103db30c9",
+        "package.json": "f89c0ed42813a28886b5ecfbd7b6dbcb7a954a9b",
+        "src/client.ts": "dc788e625c1eea5ebd025a859e5628487f9dc254",
+        "src/index.ts": "864a0b7b572a4df4424c27d953077466a6bf4b9b",
+        "src/migrate.ts": "16831abf4dce6be3aea80b1bc708a7ade3335fcb",
+        "src/modules/audit.ts": "ae4c58729beee417581efb4a8072e700a71579c8",
+        "src/modules/evidence.ts": "e534e31d5d5be7ea8cef13ec612dce4ce68bfae6",
+        "src/modules/findings.ts": "5b13f209a067f43356fece06cc3e8ac0a0d6ef50",
+        "src/modules/github-connections.ts": "e9e4c76336719c97e7543e423ab07003b06431f6",
+        "src/modules/inference-usage.ts": "6f67d537a5fa820365d47dd6cf8211e6fbaef47f",
+        "src/modules/memberships.ts": "989f5ed6876f752aa180eadffa4458ea2123cd46",
+        "src/modules/missions.ts": "2cc849a3b2a3d332d796531f0c9a37f098bcb7c9",
+        "src/modules/orgs.ts": "91dafcb234ba3b16f52b4832131110b11c8fdd3a",
+        "src/modules/projects.ts": "c1e7daa951d6792149fdceeb1e0d93119f83d275",
+        "src/modules/receipts.ts": "eb3599c673f7cad495c8797e283d49ed6362355a",
+        "src/modules/runs.ts": "bfed46cd4ee97734008047437ff497024e617aef",
+        "src/modules/users.ts": "de47bf93ece1b2b82ec37d406dad0f1b8c805ef1",
+        "src/rls.ts": "cdf6fb7eb3fb4f8643ec88a649e588d67ec5cd1f",
+        "tests/append-only.test.ts": "9782a2d7582deb3b801e2a77b70ef04452802726",
+        "tests/findings.test.ts": "d652cf55f897b87b9e3f3d035b3f1aa05563571f",
+        "tests/github-connections.test.ts": "8cf0e27c71aa72dd0a5e230499975e7e7ca348d2",
+        "tests/global-setup.ts": "0c107582cc8504200d35dce9fbbc5269972eb408",
+        "tests/helpers.ts": "c0ef1d67a3383e079ed86019189b6b381bcc1e6f",
+        "tests/inference-audit-evidence.test.ts": "4a6299fe31007e2baa13f9a96881ac5e56b0425f",
+        "tests/migrations.test.ts": "2adfe29b7775be779966c871d73a36e72e3df8d0",
+        "tests/receipts.test.ts": "5cd2c0616db36869c9d86a05237de3c57295aad4",
+        "tests/rls.test.ts": "8fc6c6ba4cc3c990b8ccdec79b9c749efa4de087",
+        "tests/run-lifecycle.test.ts": "6534af5084c72d23cd0ab4b32522441c5f2c2c82",
+        "tsconfig.json": "b155bd18a4b33bdb32c7e44dbec6c22edd7d9439",
+        "vitest.config.ts": "0628213a40ba37eb22088c04660494aa3eab8371"
+      },
+      "hashOfExternalDependencies": "fbcb32a72cf777f3",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "command": "vitest run",
+      "cliArguments": [],
+      "outputs": null,
+      "excludedOutputs": null,
+      "logFile": "packages/db/.turbo/turbo-test.log",
+      "directory": "packages/db",
+      "dependencies": [
+        "@workflo/contracts#build"
+      ],
+      "dependents": [],
+      "with": [],
+      "resolvedTaskDefinition": {
+        "outputs": [],
+        "cache": true,
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [],
+        "outputLogs": "full",
+        "persistent": false,
+        "interruptible": false,
+        "env": [],
+        "passThroughEnv": null,
+        "interactive": false
+      },
+      "expandedOutputs": [],
+      "framework": "",
+      "envMode": "strict",
+      "environmentVariables": {
+        "specified": {
+          "env": [],
+          "passThroughEnv": null
+        },
+        "configured": [],
+        "inferred": [],
+        "passthrough": null
+      }
+    }
+  ],
+  "user": "",
+  "scm": {
+    "type": "git",
+    "sha": "221d7131fd0a5917b70a6dceb1130debc32703cd",
+    "branch": "impl/p3-ci09"
+  }
+}
