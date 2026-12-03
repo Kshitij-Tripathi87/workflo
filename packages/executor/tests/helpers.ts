@@ -49,21 +49,23 @@ export class LocalTestRunner implements SandboxRunner {
     const err: Buffer[] = [];
     child.stdout?.on("data", (d: Buffer) => out.push(d));
     child.stderr?.on("data", (d: Buffer) => err.push(d));
+    const completion = new Promise<Awaited<ReturnType<SpawnHandle["wait"]>>>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", (code, signal) =>
+        resolve({
+          code: code ?? -1,
+          stdout: Buffer.concat(out).toString("utf8"),
+          stderr: Buffer.concat(err).toString("utf8"),
+          signal,
+        }),
+      );
+    });
+
     return {
       pid: child.pid ?? -1,
       process: child,
-      wait: () =>
-        new Promise((resolve, reject) => {
-          child.on("error", reject);
-          child.on("exit", (code, signal) =>
-            resolve({
-              code: code ?? -1,
-              stdout: Buffer.concat(out).toString("utf8"),
-              stderr: Buffer.concat(err).toString("utf8"),
-              signal,
-            }),
-          );
-        }),
+      // Cache the terminal promise so concurrent and late callers observe the same result.
+      wait: () => completion,
       kill: (signal = "SIGKILL") => child.kill(signal),
     };
   }
