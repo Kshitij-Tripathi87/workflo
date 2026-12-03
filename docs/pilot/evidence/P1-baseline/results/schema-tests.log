@@ -1,0 +1,20 @@
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+=============================== warnings summary ===============================
+packages/workflo-schema/src/workflo_schema/results.py:49
+  <worktree>/packages/workflo-schema/src/workflo_schema/results.py:49: PytestCollectionWarning: cannot collect test class 'TestResult' because it has a __init__ constructor (from: tests/test_results.py)
+    class TestResult(BaseModel):
+
+packages/workflo-schema/src/workflo_schema/run_spec.py:9
+  <worktree>/packages/workflo-schema/src/workflo_schema/run_spec.py:9: PytestCollectionWarning: cannot collect test class 'TestTargets' because it has a __init__ constructor (from: tests/test_run_spec.py)
+    class TestTargets(BaseModel):
+
+tests/test_agentic_contracts.py::test_cross_object_validation_rejects_tool_and_budget_escalation
+  <worktree>/packages/workflo-schema/src/workflo_schema/contracts/agentic.py:128: PydanticDeprecatedSince211: Accessing the 'model_fields' attribute on the instance is deprecated. Instead, you should access this attribute from the model class. Deprecated in Pydantic V2.11 to be removed in V3.0.
+    return all(getattr(self, name) <= getattr(ceiling, name) for name in self.model_fields)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+312 passed, 3 warnings in 4.91s

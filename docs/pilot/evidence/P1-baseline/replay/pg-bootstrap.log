@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<worktree>/apps/control-plane/app/db/bootstrap_schema.py", line 24, in <module>
+    from app.db.database import engine
+  File "<worktree>/apps/control-plane/app/db/database.py", line 14, in <module>
+    engine = create_async_engine(db_url, echo=False, pool_size=10, max_overflow=20)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/workflo-c1-replay/lib/python3.11/site-packages/sqlalchemy/ext/asyncio/engine.py", line 126, in create_async_engine
+    sync_engine = _create_engine(url, **kw)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.engine.create.create_engine>", line 2, in create_engine
+  File "/tmp/workflo-c1-replay/lib/python3.11/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/tmp/workflo-c1-replay/lib/python3.11/site-packages/sqlalchemy/engine/create.py", line 602, in create_engine
+    dbapi = dbapi_meth(**dbapi_args)
+            ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/workflo-c1-replay/lib/python3.11/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 1157, in import_dbapi
+    return AsyncAdapt_asyncpg_dbapi(__import__("asyncpg"))
+                                    ^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'asyncpg'

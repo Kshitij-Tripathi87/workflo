@@ -1,0 +1,6 @@
+tests/verification/ci-09/postgres-child.mjs 279ms
+tests/verification/ci-09/postgres.ts 251ms
+tests/verification/ci-09/regression.mjs 15ms
+packages/db/tests/global-setup.ts 6ms
+packages/events/tests/global-setup.ts 5ms
+packages/executor/tests/global-setup.ts 5ms

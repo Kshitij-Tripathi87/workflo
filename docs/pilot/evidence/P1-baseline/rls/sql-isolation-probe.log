@@ -1,0 +1,46 @@
+=== setup as runtime role (orgs table has no RLS)
+INSERT 0 2
+BEGIN
+proj-a
+INSERT 0 1
+INSERT 0 1
+COMMIT
+BEGIN
+proj-b
+INSERT 0 1
+psql:/tmp/wf-evidence/rls/sql-isolation-probe.sql:9: ERROR:  duplicate key value violates unique constraint "api_keys_key_hash_key"
+ROLLBACK
+T1 no context sees projects (expect 0):
+0
+T2 no context sees api_keys (expect 0):
+0
+T3 tenant A sees only A:
+BEGIN
+proj-a
+key-a
+COMMIT
+T4 tenant A inserting key for B (expect RLS violation):
+BEGIN
+psql:/tmp/wf-evidence/rls/sql-isolation-probe.sql:19: ERROR:  new row violates row-level security policy for table "api_keys"
+ROLLBACK
+T5 tenant A updating B rows (expect UPDATE 0):
+BEGIN
+UPDATE 0
+ROLLBACK
+T6 tenant A moving own key to B (expect RLS violation):
+BEGIN
+psql:/tmp/wf-evidence/rls/sql-isolation-probe.sql:25: ERROR:  new row violates row-level security policy for table "api_keys"
+ROLLBACK
+T7 context resets after commit (expect 0):
+0
+T8 lookup GUC set by session exposes all api_keys (defense-in-depth note):
+BEGIN
+2
+ROLLBACK
+T9 runtime can disable RLS? (expect error):
+psql:/tmp/wf-evidence/rls/sql-isolation-probe.sql:32: ERROR:  must be owner of table api_keys
+T10 unprotected tenant-related tables readable without context:
+organizations|3
+org_data_keys|1
+users|0
+dispatch_outbox|0

@@ -1,0 +1,45 @@
+BEGIN
+INSERT 0 1
+INSERT 0 1
+COMMIT
+T3b tenant A sees (expect proj-a / key-a only):
+BEGIN
+ string_agg
+------------
+ proj-a
+(1 row)
+
+ string_agg
+------------
+ key-a
+(1 row)
+
+COMMIT
+T3c tenant B sees (expect proj-b / key-b only):
+BEGIN
+ string_agg
+------------
+ proj-b
+(1 row)
+
+ string_agg
+------------
+ key-b
+(1 row)
+
+COMMIT
+T5b tenant A updates/deletes B rows (expect UPDATE 0, DELETE 0):
+BEGIN
+UPDATE 0
+DELETE 0
+ROLLBACK
+T2b no context (expect 0 0):
+ count
+-------
+     0
+(1 row)
+
+ count
+-------
+     0
+(1 row)

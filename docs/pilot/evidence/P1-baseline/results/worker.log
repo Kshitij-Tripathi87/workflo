@@ -1,0 +1,7 @@
+sss..................................................................... [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+=========================== short test summary info ============================
+SKIPPED [2] worker/tests/integration/test_kvm_boot.py:41: /dev/kvm not rw-accessible to this identity (documented non-proof)
+SKIPPED [1] worker/tests/integration/test_kvm_boot.py:79: nft not installed — egress cannot be enforced (non-proof)
+143 passed, 3 skipped in 6.99s

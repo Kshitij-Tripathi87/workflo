@@ -1,0 +1,81 @@
+=== setup as runtime role (orgs table has no RLS)
+INSERT 0 2
+BEGIN
+ set_config
+------------
+ proj-a
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+COMMIT
+BEGIN
+ set_config
+------------
+ proj-b
+(1 row)
+
+INSERT 0 1
+psql:<worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe.sql:9: ERROR:  duplicate key value violates unique constraint "api_keys_key_hash_key"
+ROLLBACK
+T1 no context sees projects (expect 0):
+ count
+-------
+     0
+(1 row)
+
+T2 no context sees api_keys (expect 0):
+ count
+-------
+     0
+(1 row)
+
+T3 tenant A sees only A:
+BEGIN
+ string_agg
+------------
+ proj-a
+(1 row)
+
+ string_agg
+------------
+ key-a
+(1 row)
+
+COMMIT
+T4 tenant A inserting key for B (expect RLS violation):
+BEGIN
+psql:<worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe.sql:19: ERROR:  new row violates row-level security policy for table "api_keys"
+ROLLBACK
+T5 tenant A updating B rows (expect UPDATE 0):
+BEGIN
+UPDATE 0
+ROLLBACK
+T6 tenant A moving own key to B (expect RLS violation):
+BEGIN
+psql:<worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe.sql:25: ERROR:  new row violates row-level security policy for table "api_keys"
+ROLLBACK
+T7 context resets after commit (expect 0):
+ count
+-------
+     0
+(1 row)
+
+T8 lookup GUC set by session exposes all api_keys (defense-in-depth note):
+BEGIN
+ count
+-------
+     2
+(1 row)
+
+ROLLBACK
+T9 runtime can disable RLS? (expect error):
+psql:<worktree>/docs/pilot/evidence/P1-baseline/rls/sql-isolation-probe.sql:32: ERROR:  must be owner of table api_keys
+T10 unprotected tenant-related tables readable without context:
+    ?column?     | count
+-----------------+-------
+ organizations   |     3
+ org_data_keys   |     1
+ users           |     0
+ dispatch_outbox |     0
+(4 rows)
