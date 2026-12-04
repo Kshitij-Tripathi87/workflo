@@ -70,18 +70,21 @@ Messages are fixed server strings: no exception text, secrets, tokens, URLs with
 
 ## 3a. Authentication endpoints (reuse, no new auth surface in M1)
 
-**Proposal:** M1 reuses the existing OAuth 2.0 device authorization endpoints under `/v1/auth/*` (RFC 8628). No new `/v2` authentication endpoints are introduced. The duplicate `/oauth/*` endpoints are **not** used by the native CLI and are scheduled for consolidation in P5.1 (SEC-02) **[DECISION D-AUTH-1: confirm `/v1/auth/*` as the single supported device-flow surface]**.
+**D-AUTH-1 / C2-08 (owner decision, 4 December 2026):** M1 retains the existing `/oauth/*` device flow and the native client ID `workflo_cli`. Existing V1 authentication routes remain available for their current consumers. `/v2` uses bearer authorization on its resource routes.
 
-| Step | Existing endpoint | Native CLI use | Known defects to fix first (P5) |
-|---|---|---|---|
-| Request device code | `POST /v1/auth/device/code` (`client_id`, optional `scope`) → `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` | `workflo auth login` | — |
-| User approval | `GET`/`POST /device` HTML page on the control plane (user signs in via `/login`, approves `user_code`) | Opened in browser or printed with `--no-browser` | — |
-| Poll for token | `POST /v1/auth/device/token` → `authorization_pending` / `slow_down` / `access_denied` / `expired_token` or tokens | Respect `interval`, back off on `slow_down` | — |
-| Refresh | `POST /v1/auth/token/refresh` | Automatic, single-flight per profile | **SEC-01** O(N×PBKDF2) lookup; **SEC-03** no reuse detection |
-| Revoke | `POST /v1/auth/token/revoke` | `workflo auth logout` (then delete local credential) | — |
-| Identity | `GET /v2/me` (§5.1) — new | `workflo auth status` | — |
+The OAuth POST requests use `application/x-www-form-urlencoded`.
 
-Bearer usage: `/v2` user routes accept `Authorization: Bearer <access_token>` issued by the flow above. Today the CLI passes the access token as `X-API-Key` for `/v1`; `/v2` does not accept `X-API-Key`. Token lifetimes, `client_id` value for the native CLI (`workflo_cli` exists) and scopes (`run_tests`, `read_reports`, `admin`) **[DECISION D-AUTH-2]**. `/v1/auth/signup` and `/v1/auth/login` (password) are browser/back-office paths; the CLI never collects passwords.
+| Step | Existing endpoint and form fields | Native CLI behavior |
+|---|---|---|
+| Request device code | `POST /oauth/device/authorize` with `client_id` and space-separated `scope` → `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` | `workflo auth login` requests the code and displays the user code and same-origin verification URL. |
+| User approval | `GET`/`POST /device` on the control plane. The user signs in via `/login` and approves `user_code`. | Open the browser or print the URL with `--no-browser`. The CLI never collects the user's password. |
+| Poll for token | `POST /oauth/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, and `client_id` → `access_token`, `token_type`, `expires_in`, `refresh_token`, `scope` | Poll at the server-provided interval while authorization is pending. Back off on `slow_down` if returned. Terminal OAuth errors stop polling. The current server deletes a denied device code, so a later poll returns `invalid_grant`. |
+| Refresh | `POST /oauth/token` with `grant_type=refresh_token`, `refresh_token`, and `client_id` → the same token fields, including a rotated refresh token | The native refresh helper stores the replacement in the OS credential vault. Automatic refresh on `/v2` requests is future integration. |
+| Revoke | `POST /oauth/revoke` with `token`, `token_type_hint=refresh_token`, and `client_id` → `200` | `workflo auth logout` attempts revocation and removes the local credential even if the server cannot confirm revocation. |
+
+The Go client currently requests `openid`, `profile`, `offline_access`, `workflo:runs:create`, `workflo:runs:read`, `workflo:receipts:read`, and `workflo:projects:read`. It persists refresh credentials only in the OS credential vault. If the vault cannot save a new login, the client attempts revocation and returns an error. `workflo auth status` checks local credential presence without contacting the server. Future `GET /v2/me` (§5.1) checks server-side identity.
+
+The `/v2` contract requires `Authorization: Bearer <access_token>` for user routes. The server must check token validity, project binding, and route-specific authorization. A V1 `X-API-Key` cannot satisfy that contract. **D-AUTH-2 remains open** for the minimum scopes per `/v2` route, operator authorization, and token lifetime and revocation requirements. Existing token lookup and reuse findings (SEC-01, SEC-03) remain P5 work. Any review of overlapping legacy routes (SEC-02) must preserve the selected `/oauth/*` native surface.
 
 ## 4. Source identity — `SourceSpecV2` (new; V1 unchanged)
 
@@ -258,7 +261,7 @@ Retain the existing 7-type registry in `worker/src/workflo_worker_host/protocol.
 |---|---|---|
 | `workflo --help` / `--version` | Help; version, commit, platform, protocol versions | none |
 | `workflo doctor [--control-plane URL] [--runner]` | Client readiness; optional health probe; runner eligibility report | optional |
-| `workflo auth login [--no-browser]` / `status` / `logout` | Device flow; credential store | yes |
+| `workflo auth login [--no-browser]` / `status` / `logout` | Device flow, local credential status, and revocation plus local removal | login/logout only |
 | `workflo run --repo URL --ref REF --profile ID@VER (--runner ID \| --pool ID) --test [--wait] [--output-dir DIR] [--dry-run] [--json] [--yes]` | Resolve full SHA, show plan, submit with idempotency key | yes (except `--dry-run`) |
 | `workflo status RUN_ID [--json] [--watch]` | Run + attempts + three outcomes | yes |
 | `workflo cancel RUN_ID` | Cancel intent | yes |
@@ -271,6 +274,8 @@ Existing Go behaviour (`run --dry-run --test` offline preview, `doctor --control
 ### 10.2 Exit codes
 
 Proposal: keep the Python CLI's established numbering (`workflo_cli/exit_codes.py`) for compatibility and add codes above 6.
+
+The current Go `auth` commands return `6` for authentication errors. The table below is a proposal for the broader M1 CLI. C2 must resolve that numbering with the existing Go and Python behaviors before adopting it.
 
 | Code | Name | When |
 |---|---|---|
@@ -307,7 +312,7 @@ Proposal: keep the Python CLI's established numbering (`workflo_cli/exit_codes.p
 ## 12. Decisions requested at C2
 
 1. Runner credential mechanism D-RA (§6.1 Option A mTLS vs Option B signed request tokens).
-1a. D-AUTH-1/D-AUTH-2: reuse `/v1/auth/*` device flow as the single CLI auth surface; token lifetimes, `client_id`, scopes.
+1a. D-AUTH-2: decide `/v2` route scopes, operator authorization, and token lifetime and revocation requirements. D-AUTH-1 / C2-08 is recorded in §3a.
 1b. Enrollment-token issuance contract (§6.0): TTL bounds, single-use, operator scope.
 2. Server-side commit verification in M1.
 3. Evidence location (runner-local vs uploaded).

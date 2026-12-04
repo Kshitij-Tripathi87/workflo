@@ -93,7 +93,7 @@ before creation. Evidence class: DOCUMENT_REVIEW, not implementation testing.
 
 Reconcile and present explicit decisions for:
 
-1. `/oauth/*` vs `/v1/auth/*`, scopes, refresh/storage and credential-vault behavior.
+1. Apply the recorded D-AUTH-1 / C2-08 decision to retain `/oauth/*` for native device authentication. Reconcile §3a with the merged client and server, and retain D-AUTH-2 for `/v2` scopes, operator authorization, and token lifecycle requirements.
 2. Atomic Run + RunAttempt + DispatchOutbox admission versus queued-run-only donors.
 3. Runner identity/enrollment, request replay protection, leases/fencing and
    capability-report limits; authenticate reports without claiming host attestation.

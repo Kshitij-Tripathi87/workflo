@@ -368,3 +368,27 @@ This is not production security, KVM, M1 or release acceptance. P3 is not comple
 P3.5 must expose BL-02, whose P5.7 implementation remains blocked by C2 plus
 specific written C3 authorization and independent review. P2/C2 reconciliation,
 scans/SBOMs, scripts/provenance and compatible-mode cgroup follow-ups remain open.
+
+## C2-08 / D-AUTH-1 — Native OAuth route decision (2026-12-04)
+
+The owner selected the existing `/oauth/*` routes for the M1 native CLI. This
+supersedes the earlier C2-08 proposal to switch the native client to `/v1/auth/*`.
+The [M1 interface draft](contracts/M1-INTERFACE-DRAFT.md#3a-authentication-endpoints-reuse-no-new-auth-surface-in-m1)
+now records the device exchange, refresh and revoke forms, `workflo_cli` client
+ID, OS vault behavior, and local-only `auth status`.
+
+Verification used base `2ff95ee7ccaf18700d67bdaa6f59f1ca29f13402` and the
+`docs/m1-native-oauth-contract` branch. The task changes pilot documentation.
+
+| Check | Local result |
+|---|---|
+| Control plane `python -m pytest -q -ra` from `apps/control-plane` | 185 passed, 1 skipped. The skipped real-PostgreSQL RLS case requires `WORKFLO_TEST_POSTGRES_URL`. |
+| Frozen V1 API `python -m pytest -q packages/workflo-schema/tests/test_api.py` | 75 passed. |
+| Additional FastAPI OAuth checks | 5 passed. Verified route methods and form fields, V1 route presence, approved scopes and client binding, denied and expired device codes, refresh rotation and revocation. |
+| Native Go CLI `go test -count=1 -json ./...` and `go vet ./...` from `apps/workflo-cli-go` | 41 top-level tests passed, and vet passed. Windows Go 1.25.5, with the race detector disabled locally. |
+| Additional native Go OAuth checks with a mocked vault | 2 passed. Verified revocation after a vault failure and local credential removal when server revocation fails. |
+
+The `/v2` user routes are still draft contracts. Their bearer authorization,
+project isolation and route scopes cannot be exercised against this checkout.
+D-AUTH-2 remains open for those requirements, and the broader C2 draft retains
+its existing ratification status.
