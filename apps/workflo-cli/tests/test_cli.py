@@ -314,6 +314,64 @@ class TestCLI:
         assert "Fingerprint (SHA-256):" in result.output
 
 
+class TestCLIRefResolution:
+    """``--ref`` pins host-side; legacy ``--commit-sha`` stays untouched."""
+
+    def test_ref_is_resolved_before_dry_run(self, runner):
+        with patch(
+            "workflo_cli.ref_resolution.resolve_remote_ref", return_value="a" * 40
+        ) as resolver:
+            result = runner.invoke(cli, [
+                "run", "--repo", "https://github.com/example/repo.git",
+                "--ref", "release/v1", "--test", "--dry-run",
+            ])
+
+        assert result.exit_code == 0, result.output
+        resolver.assert_called_once_with(
+            "https://github.com/example/repo.git", "release/v1"
+        )
+        assert _parse_plan_json(result.output)["commit_sha"] == "a" * 40
+
+    def test_commit_sha_does_not_call_new_resolver(self, runner):
+        with patch("workflo_cli.ref_resolution.resolve_remote_ref") as resolver:
+            result = runner.invoke(cli, [
+                "run", "--repo", "https://github.com/example/repo.git",
+                "--commit-sha", "main", "--test", "--dry-run",
+            ])
+
+        assert result.exit_code == 0, result.output
+        resolver.assert_not_called()
+        assert _parse_plan_json(result.output)["commit_sha"] == "main"
+
+    def test_ref_and_commit_sha_are_mutually_exclusive(self, runner):
+        with patch("workflo_cli.ref_resolution.resolve_remote_ref") as resolver:
+            result = runner.invoke(cli, [
+                "run", "--repo", "https://github.com/example/repo.git",
+                "--ref", "main", "--commit-sha", "a" * 40,
+                "--test", "--dry-run",
+            ])
+
+        assert result.exit_code != 0
+        assert "mutually exclusive" in result.output
+        resolver.assert_not_called()
+
+    def test_ref_resolution_failure_does_not_start_a_run(self, runner):
+        from workflo_cli.ref_resolution import RefResolutionError
+
+        with patch(
+            "workflo_cli.ref_resolution.resolve_remote_ref",
+            side_effect=RefResolutionError("credentials unavailable"),
+        ), patch("workflo_cli.main.create_supervisor_client") as client:
+            result = runner.invoke(cli, [
+                "run", "--repo", "https://github.com/example/repo.git",
+                "--ref", "main", "--test",
+            ])
+
+        assert result.exit_code != 0
+        assert "credentials unavailable" in result.output
+        client.assert_not_called()
+
+
 class TestCLIDryRun:
     """Tests for --dry-run / --plan-only flag."""
 
