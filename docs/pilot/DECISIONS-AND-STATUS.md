@@ -392,3 +392,19 @@ The `/v2` user routes are still draft contracts. Their bearer authorization,
 project isolation and route scopes cannot be exercised against this checkout.
 D-AUTH-2 remains open for those requirements, and the broader C2 draft retains
 its existing ratification status.
+
+## D-AUTH-2 — M1 `/v2` authorization contract (2026-12-04)
+
+The [M1 contract §3b](contracts/M1-INTERFACE-DRAFT.md#3b-d-auth-2--m1-user-and-operator-authorization) records the authorized D-AUTH-2 design work. It defines the scopes for 11 user and operator routes, explicit operator consent and live owner checks, audience- and session-bound bearer authorization, a 15-minute access lifetime and 30-day absolute refresh limit, and per-transaction project binding. The [acceptance matrix](contracts/D-AUTH-2-ACCEPTANCE.md) defines the live checks to run when the router is available. This decision closes the D-AUTH-2 contract item. The broader C2 draft remains pending.
+
+Verification used base `2962728d2a786aa75998318914b0dd85e5aa14f1` on `docs/m1-v2-authorization`.
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q tests/test_auth.py tests/test_audit.py tests/test_identity_binding.py tests/test_key_provisioning.py` from the control plane | 39 passed. Existing V1 scope enforcement, application project boundaries, device binding and key provisioning. |
+| Supplemental OAuth and contract checks | 9 passed. Scope and revocation checks for the existing OAuth surface, complete 11-route matrix, and live OpenAPI confirmation that `/v2` routes are absent. Two diagnostic observations identify the token blockers below. |
+| `go test -count=1 ./...` from the native CLI | 41 top-level tests passed on Windows Go 1.25.5. |
+| PostgreSQL 16.16 with the checked-in schema and a non-owner, non-superuser, non-BYPASSRLS role | 5 direct checks passed. Both tenants could see only their own runs and artifacts, foreign updates/deletes/inserts were denied, and transaction-local context cleared on the reused connection. The disposable database was removed. |
+| `python -m pytest -q tests/test_postgres_rls_integration.py` on the same PostgreSQL instance | 1 failed. The test expects eight policies and found nine. A separate service probe reproduced BL-02: `ApiKeyService.create_key` committed then failed to refresh its row under forced RLS. |
+
+**Implementation blockers.** The current control plane does not mount an M1 `/v2` router. Its existing device endpoint advertises 900 seconds while the JWT was signed for 3,600 seconds in local configuration. The existing bearer verifier accepted the signed token after its stored expiry. Browser and device grants issued to the same user with the same scopes in the same second also produced the same JWT. Revoking the device grant left the token usable through the browser grant. Audience and unique token ID binding, stored-expiry enforcement, and grant-family revocation therefore require implementation before AUTH-02, AUTH-03 and AUTH-12 can pass against `/v2`. P5.7/BL-02 retains its separate authorization and review requirements.

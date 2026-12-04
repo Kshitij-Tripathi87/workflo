@@ -12,10 +12,10 @@ Items marked **[DECISION]** need an owner choice.
 
 | Principal | Credential | May call | May not |
 |---|---|---|---|
-| User (CLI) | OAuth device-flow bearer access token (`Authorization: Bearer`) | `/v2/me`, `/v2/projects`, `/v2/runs*` | Runner endpoints; act for another project |
+| User (CLI) | Workflo `/v2` audience OAuth device-flow access token (`Authorization: Bearer`) | User routes in §5, subject to §3b | Runner endpoints; act for another project |
 | Runner | Enrolled runner credential — **mechanism undecided (D-RA, §6.1)**: Option A mTLS client certificate, or Option B runner-held Ed25519 key with short-lived signed request tokens. Nothing in this draft selects one | `/v2/runners/me*`, `/v2/runner/claims`, `/v2/attempts/*` for its own leases | Create runs; read other runners' attempts |
 | API key | Existing `X-API-Key` | `/v1/*` only | Any `/v2` route |
-| Operator | User principal with project `admin` scope (bearer token as above) | `POST /v2/runner-enrollments` (§6.0), list/drain/revoke runners | Act as a runner |
+| Operator | Verified user with `workflo:runners:manage` and current personal-project owner authority (§3b) | Enrollment-token management (§6.0) and runner revocation (§6.2) | Authenticate as a runner or operate on another project |
 
 Scope (organization/project) is always derived server-side from the principal. Client-supplied IDs are lookup keys, never authority. Unauthorized resource IDs return `404 RESOURCE_NOT_FOUND`.
 
@@ -39,8 +39,8 @@ Messages are fixed server strings: no exception text, secrets, tokens, URLs with
 
 | Code | HTTP | Retryable | Meaning |
 |---|---|---|---|
-| `UNAUTHENTICATED` | 401 | no | Missing/invalid/expired credential |
-| `FORBIDDEN` | 403 | no | Authenticated but lacks scope (used only where existence is not secret) |
+| `UNAUTHENTICATED` | 401 | no | Missing, invalid, expired, revoked or wrong-kind credential |
+| `FORBIDDEN` | 403 | no | Authenticated but lacks the route scope or required operator authority. This check precedes resource lookup. |
 | `RESOURCE_NOT_FOUND` | 404 | no | Absent or not visible to principal |
 | `INVALID_REQUEST` | 400 | no | Schema/validation failure |
 | `INVALID_COMMIT_ID` | 400 | no | Not a full 40-hex SHA-1 |
@@ -84,7 +84,35 @@ The OAuth POST requests use `application/x-www-form-urlencoded`.
 
 The Go client currently requests `openid`, `profile`, `offline_access`, `workflo:runs:create`, `workflo:runs:read`, `workflo:receipts:read`, and `workflo:projects:read`. It persists refresh credentials only in the OS credential vault. If the vault cannot save a new login, the client attempts revocation and returns an error. `workflo auth status` checks local credential presence without contacting the server. Future `GET /v2/me` (§5.1) checks server-side identity.
 
-The `/v2` contract requires `Authorization: Bearer <access_token>` for user routes. The server must check token validity, project binding, and route-specific authorization. A V1 `X-API-Key` cannot satisfy that contract. **D-AUTH-2 remains open** for the minimum scopes per `/v2` route, operator authorization, and token lifetime and revocation requirements. Existing token lookup and reuse findings (SEC-01, SEC-03) remain P5 work. Any review of overlapping legacy routes (SEC-02) must preserve the selected `/oauth/*` native surface.
+§3b defines authorization for the new `/v2` resource routes. Existing token lookup and reuse findings (SEC-01, SEC-03) remain P5 work. Any review of overlapping legacy routes (SEC-02) must preserve the selected `/oauth/*` native surface.
+
+## 3b. D-AUTH-2 — M1 user and operator authorization
+
+**Decision for the M1 contract, 4 December 2026.** The table lists all user and operator routes specified for this slice. Required scopes on the same row are conjunctive. The normal CLI login retains its current scopes. It can use `workflo:runs:create` to submit or cancel a run in its own personal project. Reading a receipt requires `workflo:receipts:read`. Reading evidence requires both run and receipt read authority because it exposes the artifacts separately from the signed receipt.
+
+| Method and route | Required scope(s) | Project or resource binding |
+|---|---|---|
+| `GET /v2/me` | `workflo:projects:read` | Return the authenticated subject and its current personal project. |
+| `GET /v2/projects` | `workflo:projects:read` | List only the bound personal project. |
+| `POST /v2/runs` | `workflo:runs:create` | Body project must match. Runner or pool selectors must belong to that project. |
+| `GET /v2/runs/{run_id}` | `workflo:runs:read` | Lookup by server-bound project and run ID. |
+| `POST /v2/runs/{run_id}/cancel` | `workflo:runs:create` | Apply cancellation and idempotency checks to the scoped run. |
+| `GET /v2/runs/{run_id}/receipt` | `workflo:receipts:read` | Resolve the receipt through the scoped run. |
+| `GET /v2/runs/{run_id}/evidence` | `workflo:runs:read`, `workflo:receipts:read` | Resolve evidence through the scoped run and attempt before issuing any download URL. |
+| `POST /v2/runner-enrollments` | `workflo:runners:manage` + owner | Body project and any pool selector must belong to the current personal project. |
+| `GET /v2/runner-enrollments` | `workflo:runners:manage` + owner | Query enrollment metadata only in the bound project. |
+| `DELETE /v2/runner-enrollments/{id}` | `workflo:runners:manage` + owner | Lookup by bound project and enrollment ID. |
+| `POST /v2/runners/{id}/revoke` | `workflo:runners:manage` + owner | Lookup by bound project and runner ID. |
+
+**User access token.** Accept `Authorization: Bearer <access_token>` exclusively. A token must have a valid signature from the control plane, issuer `cortex-control-plane`, audience `workflo-v2`, client `workflo_cli`, an expiry, and a unique token ID (`jti`). Only a completed native `/oauth/*` device authorization, or refresh within that device session, may issue this audience. Bind the token ID and token digest to an active persisted session. Its subject, client, organization and project must match the signed claims and the current user-to-personal-project binding. Resolve effective scopes from the intersection of the signed and stored scopes. Require fresh device login for sessions issued before this audience and binding exist. API-key headers, browser login tokens, refresh tokens, runner credentials and enrollment tokens cannot authenticate a user route.
+
+**Operator authorization.** The device-consent screen shows the actual requested scopes and the bound personal project. The server grants `workflo:runners:manage` only when the current owner explicitly approves that grant. The standard login and requests with omitted scopes exclude this scope. Verify the current owner binding on every operator call using the server's user, project and organization records. A scope on its own, a caller-supplied role, and the V1 `admin` API-key scope confer no operator authority. Shared projects and delegated operators require a later membership contract.
+
+**Token lifetime and revocation.** A `/v2` access token expires 15 minutes after issuance. Reject it at the earlier of the signed expiry and stored access expiry. A native device session has an absolute refresh deadline of 30 days from its first grant. Refresh rotates the credential atomically, preserves the session identity and deadline, and can retain or reduce scopes. Rotation retires the old access and refresh pair. Reuse of a rotated refresh credential invalidates the session family. Serialize refresh per saved CLI session. After an authentication `401`, the CLI can refresh once and retry the same request with its original idempotency key. A `403` or `404` ends the request, and a definitive refresh rejection requires a new login. Logout, user or project invalidation, and session revocation take effect on the next authorization check. Check persisted state per request so a still-signed token cannot survive revocation. Existing V1 token behavior follows its compatibility contract.
+
+**Isolation and errors.** Authenticate first (`401 UNAUTHENTICATED`), then check route scope and operator authority (`403 FORBIDDEN`). That denial is the same for existing and missing IDs. Next, scope lookups and mutations to the authenticated project. Absent or foreign project, run, runner, enrollment, receipt and evidence identifiers return the same `404 RESOURCE_NOT_FOUND` response. Perform these checks before idempotency lookup or issuing artifact access. Bind PostgreSQL transaction-local RLS context from verified server state before tenant reads or writes, including on each new transaction. Keep the database query explicitly project-scoped and use a non-owner runtime role without RLS bypass. Bind any later tool or MCP invocation to the same user, project, scope and audit rules. Keep credentials in the authenticated transport and keep them out of tool arguments, outputs and audit events.
+
+[Authorization acceptance cases](D-AUTH-2-ACCEPTANCE.md) cover the route matrix and negative cases. Runner credential selection remains in §6.1.
 
 ## 4. Source identity — `SourceSpecV2` (new; V1 unchanged)
 
@@ -104,7 +132,7 @@ The `/v2` contract requires `Authorization: Bearer <access_token>` for user rout
 → `200 {"user_id","display_name","project":{"project_id","name"},"scopes":[…],"token_expires_at"}`. M1 supports one personal workspace/project (D-12).
 
 ### 5.2 `GET /v2/projects`
-→ `200 {"items":[{"project_id","name","role"}],"next_cursor":null}`.
+→ `200 {"items":[{"project_id","name","role":"owner"}],"next_cursor":null}` for the bound personal project. The role is derived from server state.
 
 ### 5.3 `POST /v2/runs` (Idempotency-Key required)
 
@@ -173,7 +201,7 @@ Never returns `EXECUTING`/running at admission.
 
 | Endpoint | Principal | Request | Response |
 |---|---|---|---|
-| `POST /v2/runner-enrollments` (Idempotency-Key required) | Operator (user with project `admin`) | `{"project_id","pool_id"?,"label","expires_in_seconds"(300–3600, default 900),"max_uses":1}` | `201 {"enrollment_id","enrollment_token","expires_at","project_id","pool_id"}` — token returned **once**, stored server-side only as a hash |
+| `POST /v2/runner-enrollments` (Idempotency-Key required) | Operator (§3b) | `{"project_id","pool_id"?,"label","expires_in_seconds"(300–3600, default 900),"max_uses":1}` | `201 {"enrollment_id","enrollment_token","expires_at","project_id","pool_id"}` — token returned **once**, stored server-side only as a hash |
 | `GET /v2/runner-enrollments` | Operator | — | List metadata (no token values): id, label, created_by, expires_at, used_at, revoked_at |
 | `DELETE /v2/runner-enrollments/{id}` | Operator | — | `204`; revokes an unused token |
 
@@ -312,7 +340,7 @@ The current Go `auth` commands return `6` for authentication errors. The table b
 ## 12. Decisions requested at C2
 
 1. Runner credential mechanism D-RA (§6.1 Option A mTLS vs Option B signed request tokens).
-1a. D-AUTH-2: decide `/v2` route scopes, operator authorization, and token lifetime and revocation requirements. D-AUTH-1 / C2-08 is recorded in §3a.
+1a. D-AUTH-1 / C2-08 and D-AUTH-2 are recorded in §3a–§3b. Implementation and acceptance remain tracked separately.
 1b. Enrollment-token issuance contract (§6.0): TTL bounds, single-use, operator scope.
 2. Server-side commit verification in M1.
 3. Evidence location (runner-local vs uploaded).
