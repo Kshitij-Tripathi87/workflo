@@ -45,6 +45,7 @@ class ApiKeyService:
         )
         self.db.add(record)
         await self.db.commit()
+        await set_tenant_context(self.db, project_id)
         await self.db.refresh(record)
 
         return raw_key, record
