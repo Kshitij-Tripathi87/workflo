@@ -96,6 +96,23 @@ def test_git_failure_is_bounded_and_does_not_leak_url_credentials(monkeypatch):
     assert len(message) < 800
 
 
+def test_git_failure_does_not_reflect_secrets_from_stderr(monkeypatch):
+    marker = "SYNTHETIC_SECRET_MARKER"
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _completed(
+            stderr=f"fatal: credential={marker}", returncode=128
+        ),
+    )
+
+    with pytest.raises(RefResolutionError) as caught:
+        resolve_remote_ref(REPO, "main")
+    message = str(caught.value)
+    assert marker not in message
+    assert "Git exit 128" in message
+
+
 def test_missing_ref_and_invalid_ref_have_safe_errors(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed())
     with pytest.raises(RefResolutionError, match="was not found"):

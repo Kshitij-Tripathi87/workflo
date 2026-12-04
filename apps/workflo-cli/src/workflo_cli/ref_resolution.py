@@ -19,7 +19,6 @@ _FULL_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 # Keep this in sync with the sandbox connector.  In particular, never allow a
 # leading dash: refs are subprocess arguments and must not become Git options.
 _SAFE_REF_RE = re.compile(r"^(?!-)[A-Za-z0-9._][A-Za-z0-9._/-]{0,199}$")
-_URL_USERINFO_RE = re.compile(r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^/@\s]+@")
 
 
 class RefResolutionError(ValueError):
@@ -41,20 +40,6 @@ def _validate_ref(ref: Optional[str]) -> str:
     ):
         raise RefResolutionError(f"Unsafe or invalid Git ref: {ref!r}.")
     return ref
-
-
-def _redact_git_error(stderr: str, repo_url: str) -> str:
-    """Keep Git's useful diagnostic without reflecting repository credentials."""
-    message = stderr.replace(repo_url, "<repository>")
-    message = _URL_USERINFO_RE.sub(r"\g<scheme><credentials>@", message)
-    message = "".join(
-        char for char in message if ord(char) >= 32 and ord(char) != 127
-    )
-    # Git diagnostics can be multi-line and can contain terminal control
-    # characters.  Collapse them before including the bounded tail in a CLI
-    # error; never include the full subprocess command (it contains repo_url).
-    message = " ".join(message.split())
-    return message[-500:] or "Git did not provide an error diagnostic."
 
 
 def _select_commit(rows: dict[str, str], ref: str) -> Optional[str]:
@@ -168,9 +153,8 @@ def resolve_remote_ref(
         raise RefResolutionError(f"Could not run Git to resolve {ref!r}: {exc}") from exc
 
     if proc.returncode != 0:
-        diagnostic = _redact_git_error(proc.stderr or "", repo_url)
         raise RefResolutionError(
-            f"Could not resolve Git ref {ref!r}: {diagnostic} "
+            f"Could not resolve Git ref {ref!r} (Git exit {proc.returncode}). "
             "Check that the ref exists and repository credentials are available "
             "non-interactively."
         )
