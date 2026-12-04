@@ -26,7 +26,7 @@ def run(name,args,cwd=ROOT,overrides=None):
     if output.exists(): raise RuntimeError('Refusing to overwrite '+name)
     env=ENV.copy(); env.update(overrides or {})
     with (HERE/'commands.log').open('a') as log:
-        log.write(f'UTC: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\nCWD: {clean(str(cwd))}\nENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin\nOVERRIDES: {clean(shlex.join([k+"="+v for k,v in (overrides or {}).items()]))}\nCOMMAND: {clean(shlex.join(args))}\n')
+        log.write(f'UTC: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\nCWD: {clean(str(cwd))}\nENV: CI=true; PATH prepends pg16/bin and <home>/.local/bin\nOVERRIDE KEYS: {", ".join(sorted(overrides or {}))}\nCOMMAND: {clean(shlex.join(args))}\n')
     result=subprocess.run(args,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=1200)
     run.last=result.stdout.decode(errors='replace')
     output.write_text(clean(run.last))
