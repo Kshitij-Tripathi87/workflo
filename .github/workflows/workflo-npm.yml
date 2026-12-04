@@ -1,0 +1,178 @@
+name: npm package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/npm-workflo/**"
+      - "apps/workflo-cli/**"
+      - "apps/sandbox-executor/**"
+      - "packages/cortex-auth/**"
+      - "packages/sandbox-isolation/**"
+      - "packages/probe-engine/**"
+      - "packages/workflo-schema/**"
+  pull_request:
+    paths:
+      - "packages/npm-workflo/**"
+      - ".github/workflows/workflo-npm.yml"
+  release:
+    types: [published]
+
+jobs:
+  build-and-smoke:
+    # Build vendor wheels, pack tarball, run structural smoke test.
+    # Runs on PRs touching the package, pushes to main, and releases.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "20"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      # build-wheels.py shells out to `python -m build`; the runner's Python
+      # does not ship it, so without this step the job died on its first
+      # command with "The 'build' package is required".
+      - name: Install wheel build backend
+        run: python -m pip install --upgrade build
+
+      - name: Build vendor wheels
+        working-directory: packages/npm-workflo
+        run: python scripts/build-wheels.py
+
+      - name: Pack tarball
+        working-directory: packages/npm-workflo
+        run: |
+          # `npm pack --pack-destination` does not create the directory.
+          mkdir -p dist
+          IPATH=$(pwd)
+          npm pack --pack-destination dist
+          ls -la "$IPATH/dist"
+
+      - name: Structural smoke test
+        working-directory: packages/npm-workflo
+        run: node scripts/smoke-test.js
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: npm-tarball
+          path: packages/npm-workflo/dist/*.tgz
+          retention-days: 7
+
+  install-matrix:
+    # Global install from the built tarball across Node versions and OSes.
+    # Validates postinstall (venv + wheels) actually works end-to-end.
+    needs: build-and-smoke
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ["18", "20", "22"]
+
+    steps:
+      - name: Download tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: npm-tarball
+          path: dist
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install tarball globally
+        shell: bash
+        run: |
+          # Absolute path on purpose: npm parses a bare relative path
+          # ("dist/x.tgz") as a GitHub shorthand and runs
+          # `git ls-remote ssh://git@github.com/dist/x.tgz.git`, which fails
+          # with exit 128 on every matrix leg.
+          TARBALL=$(find "$PWD/dist" -type f -name "*.tgz" | head -1)
+          echo "Installing: $TARBALL"
+          ls -la dist || true
+          echo "node $(node --version) / npm $(npm --version)"
+          echo "python: $(python --version 2>&1) at $(command -v python || echo none)"
+          echo "npm prefix: $(npm config get prefix)"
+          LOG="$RUNNER_TEMP/npm-install.log"
+          if npm install -g "$TARBALL" --foreground-scripts >"$LOG" 2>&1; then
+            cat "$LOG"
+          else
+            STATUS=$?
+            cat "$LOG"
+            # Job logs live on Azure blob storage, which is unreachable from
+            # this sandbox; annotations come from api.github.com, so mirror the
+            # failure there.
+            ESCAPED=$(tail -c 3000 "$LOG" | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=npm install -g failed (${{ matrix.os }} / node ${{ matrix.node }})::${ESCAPED}"
+            echo "--- interpreter probes ---"
+            python -m venv --help >/dev/null 2>&1 && echo "venv module: OK" || echo "venv module: MISSING"
+            python -m pip --version 2>&1 || true
+            python -c "import ensurepip; print('ensurepip: OK')" 2>&1 || echo "ensurepip: MISSING"
+            exit $STATUS
+          fi
+
+      - name: Verify CLI
+        shell: bash
+        run: |
+          workflo --version
+          workflo --help
+          workflo run --dry-run --repo https://github.com/psf/requests.git --test
+
+  publish:
+    # Publishes to npm ONLY on a GitHub Release (tag-based). Requires the
+    # NPM_TOKEN secret (classic token with publish rights on @cortexstudio).
+    # Provenance requires this job to run on the repo's own runner with
+    # id-token: write (GitHub-hosted runners).
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: [build-and-smoke, install-matrix]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # npm provenance (OIDC)
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "20"
+          registry-url: https://registry.npmjs.org
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install wheel build backend
+        run: python -m pip install --upgrade build
+
+      - name: Build + pack (fresh, reproducible)
+        working-directory: packages/npm-workflo
+        run: |
+          python scripts/build-wheels.py
+          node scripts/smoke-test.js
+          mkdir -p dist
+          npm pack --pack-destination dist
+
+      - name: Publish to npm
+        working-directory: packages/npm-workflo
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance dist/*.tgz
+
+      - name: Verify publication
+        run: npm view @cortexstudio/workflo version

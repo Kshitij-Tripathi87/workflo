@@ -1,0 +1,102 @@
+name: Architecture Review
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # Required for SARIF upload
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0 # Full history for merge-base baseline
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      # FAIL-LOUD: a missing or renamed gate dependency must abort the
+      # workflow. Silently swallowing install failures would let the pipeline
+      # report "gates ran" when they may not have actually executed.
+      #
+      # Every install is a local path with its dev extras. The gates shell out
+      # to `python -m pytest` inside the clone, so the test tooling (including
+      # pytest-asyncio for the control-plane suite) has to be installed here;
+      # plain `pip install -e <local path>` also cannot resolve sibling
+      # distributions by name, so the packages go in dependency order.
+      - name: Install validation CLI and gate dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -e "./packages/workflo-schema"
+          pip install -e "./packages/workflo-utils"
+          pip install -e "./packages/sandbox-isolation"
+          pip install -e "./packages/probe-engine"
+          pip install -e "./workflo-ai-integration"
+          pip install -e "./packages/sandbox-runtime"
+          pip install -e "./apps/sandbox-executor"
+          pip install -e "./supervisor"
+          pip install -e "./packages/cortex-auth[dev]"
+          pip install -e "./apps/control-plane[dev]"
+          pip install -e "./apps/workflo-cli[dev]"
+          pip install -e "./apps/validation-cli[dev]"
+
+      - name: Run architecture review
+        id: validate
+        env:
+          MODEL_ENDPOINT: ${{ secrets.VLLM_ENDPOINT }}
+          MODEL_NAME: ${{ vars.VLLM_MODEL }}
+        run: |
+          validate-phase2 \
+            --repo . \
+            --output ./reports \
+            --formats sarif,md,json,html
+        continue-on-error: true # Reports are still written on failure
+
+      # The LLM half of the review is optional; the gates are not. Say so in
+      # the run summary instead of letting a gates-only run look like a full
+      # review that found nothing.
+      - name: Summarise review coverage
+        if: always()
+        run: |
+          {
+            echo "## Architecture review"
+            echo
+            if [ -s ./reports/validation_report.sarif ]; then
+              echo "- Reports: written to \`./reports\` (sarif, md, json, html)"
+            else
+              echo "- Reports: **none written** — the pipeline stopped before reporting"
+            fi
+            if [ -n "${MODEL_ENDPOINT:-}" ]; then
+              echo "- Model analysis: endpoint configured (\`${MODEL_NAME:-default model}\`)"
+            else
+              echo "- Model analysis: **skipped — \`VLLM_ENDPOINT\` is not configured**, so this run covers the gates only"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && hashFiles('reports/validation_report.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: ./reports/validation_report.sarif
+          category: validate-phase2
+
+      - name: Upload report artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: validation-reports
+          path: ./reports/
+          if-no-files-found: warn
+
+      - name: Fail job on critical findings or gate failures
+        if: steps.validate.outcome == 'failure'
+        run: |
+          echo "::error::Architecture review found critical/high issues or gate failures. See SARIF for details."
+          exit 1

@@ -1,0 +1,257 @@
+# Workflo Repository Restructuring and Shared Workspace Rules
+
+> **Staffing superseded — owner decision PILOT-007 (30 November 2026).** The single production implementation agent is the Codex CLI agent defined in `docs/pilot/EXECUTION-RUNBOOK.md`; ChatGPT (GPT-6) is the review-only independent reviewer. Model names, implementer/verifier assignments, per-model budgets and per-model write scopes in this document are historical and must not be used to dispatch work. Technical requirements, security rules, gates and acceptance criteria remain in force as scheduled by `docs/pilot/IMPLEMENTATION-MASTER-PLAN.md`.
+
+## 1. Objective
+
+Organize the existing Workflo monorepo so five agents can work in parallel without creating duplicate systems, changing unrelated Cortex Autopilot code, corrupting Git state or breaking existing release evidence.
+
+This is a controlled restructuring of ownership and new module boundaries. It is **not** permission to move the entire historical repository or delete working Python packages.
+
+## 2. Current repository facts
+
+The current main branch contains:
+
+- Python CLI at apps/workflo-cli.
+- npm wrapper at packages/npm-workflo, which currently creates a Python virtual environment and installs vendored wheels. It requires Python 3.11+ and invokes the Python executable.
+- Python control plane at apps/control-plane, using FastAPI, SQLAlchemy and PostgreSQL-oriented persistence. Current code also contains development defaults; production guards must be audited.
+- Firecracker/KVM host foundation under worker/ (Python).
+- Guest worker under apps/worker-engine (Python).
+- Shared Pydantic/schema contracts under packages/workflo-schema.
+- Development-only Docker and namespace paths under apps/sandbox-executor and packages/sandbox-runtime.
+- Next.js dashboard under apps/dashboard.
+- Local model scaffolding under workflo-ai-integration.
+- Adjacent Cortex Autopilot under backend/ and frontend/; do not extend those for Workflo Trust.
+
+The existing npm package is not yet a native binary distribution: bin/workflo.js launches a package-local Python virtualenv, and postinstall creates that environment and installs wheels. The new native release must eliminate this Python installation dependency for the CLI client.
+
+## 3. Proposed target tree
+
+Create new modules alongside existing paths; migrate incrementally.
+
+~~~text
+workflo/
+├── apps/
+│   ├── workflo-cli/                 # existing Python CLI; compatibility/reference until parity
+│   ├── workflo-cli-go/              # NEW canonical native CLI
+│   │   ├── cmd/workflo/
+│   │   ├── internal/app/
+│   │   ├── internal/commands/
+│   │   ├── internal/config/
+│   │   ├── internal/auth/
+│   │   ├── internal/api/
+│   │   ├── internal/source/
+│   │   ├── internal/output/
+│   │   └── internal/update/
+│   ├── workflo-runner-go/           # NEW canonical customer runner host agent
+│   │   ├── cmd/workflo-runner/
+│   │   ├── internal/agent/
+│   │   ├── internal/claim/
+│   │   ├── internal/firecracker/
+│   │   ├── internal/jailer/
+│   │   ├── internal/guestchannel/
+│   │   ├── internal/resources/
+│   │   ├── internal/network/
+│   │   ├── internal/teardown/
+│   │   └── internal/evidence/
+│   ├── control-plane/               # existing FastAPI backend; extend via API contracts
+│   ├── worker-engine/               # existing guest engine/adapters; preserve until migration is proven
+│   └── dashboard/                   # Next.js UI, substantial implementation after CLI gate
+├── packages/
+│   ├── workflo-schema/              # canonical Python schema source initially
+│   ├── workflo-protocol-go/         # NEW generated/validated Go bindings
+│   ├── workflo-policy-go/           # deterministic production policy evaluator (Sonnet-owned; MiniMax verifies)
+│   ├── npm-workflo/                 # migrate to native binary distribution
+│   ├── sandbox-runtime/             # dev/CI only
+│   └── sandbox-isolation/            # legacy/reference until migration disposition
+├── profiles/
+│   ├── python/
+│   ├── node/
+│   ├── go/
+│   └── java/
+├── tests/
+│   ├── contracts/
+│   ├── e2e/
+│   ├── installation/
+│   ├── security/
+│   ├── chaos/
+│   └── performance/
+├── security/
+│   ├── threat-model/
+│   ├── policies/
+│   └── adversarial-fixtures/
+├── docs/
+│   ├── adr/
+│   ├── agent-workspace/
+│   ├── architecture/
+│   └── release/
+├── go.work                         # NEW Go workspace; added only once modules exist
+└── go.work.sum                     # generated
+~~~
+
+The directory tree is a target proposal. Create only the directories needed for accepted implementation tickets. Do not create empty scaffolding everywhere.
+
+## 4. Five-model ownership map
+
+| Agent | Owned paths | Review only / forbidden paths |
+|---|---|---|
+| Sonnet 5.5 | All approved Workflo production implementation paths, but only the exact files in a READY task allowlist | Cannot approve its own security, receipt, privacy, KVM or release claims |
+| DeepSeek | tests/verification/deepseek/** — CLI, runner, lifecycle and real-KVM V&V | No production CLI, runner, control-plane or sandbox fixes |
+| GLM | tests/verification/glm/** — API/CLI contract, connector compatibility and packaging V&V | No production command, connector or installer changes |
+| MiniMax | tests/verification/minimax/** — security/privacy/adversarial tests and synthetic fixtures | No production policy, sandbox, network, credential or crypto changes |
+| Gemini | tests/verification/gemini/** — dashboard browser, accessibility and visual V&V | No production dashboard components, routes, CSS or API client changes |
+
+Sonnet is the only production-code writer in this operating model. Shared schema source remains human-approved; Sonnet may implement only an owner-approved schema delta. Verifiers test immutable implementation SHAs and report evidence; they do not patch the feature under assessment.
+
+## 5. One repository, separate worktrees
+
+All five agents use the same repository and shared workspace parent. They must **not** use the same mutable checkout at the same time. Shared physical Git index and working-tree state can cause accidental staging, checkout collisions and overwrites.
+
+Recommended parent:
+
+~~~text
+/workspace/
+├── workflo/                               # canonical integration checkout
+└── .workflo-worktrees/
+    ├── sonnet-implementation-task/
+    ├── deepseek-vv/
+    ├── glm-vv/
+    ├── gemini-vv/
+    └── minimax-vv/
+~~~
+
+This is one monorepo and one Git object database with separate working directories, not five repo copies.
+
+### Branch naming convention
+
+Branches are created per task, not as permanent branches for every model:
+
+- Sonnet production task: `agent/sonnet/<task-id>`.
+- DeepSeek verifier task: `agent/vv/deepseek/<task-id>`.
+- GLM verifier task: `agent/vv/glm/<task-id>`.
+- Gemini verifier task: `agent/vv/gemini/<task-id>`.
+- MiniMax verifier task: `agent/vv/minimax/<task-id>`.
+
+These are naming patterns, not pre-existing remote branches. Do not create a long-lived branch that lets a verifier drift away from the implementation SHA. The verifier branch must start at the exact Sonnet commit being tested and write only inside its own test-only path.
+
+Historical branches `agent/deepseek-native-cli-runner`, `agent/glm-cli-connectors-distribution`, `agent/minimax-sandbox-security-qa`, `agent/gemini-dashboard-frontend` and `agent/gpt6-luna-backend-platform` belong to the superseded implementation split. Do not continue them as current production workstreams.
+
+### Worktree bootstrap
+
+Create a Sonnet worktree from the approved base SHA, then create each verifier worktree from the exact product commit it will test:
+
+~~~bash
+git fetch origin --prune
+mkdir -p ../.workflo-worktrees
+
+# Sonnet production task (replace SN-00 with the READY task ID).
+git worktree add -b agent/sonnet/SN-00 \
+  ../.workflo-worktrees/sonnet-SN-00 origin/main
+
+# After Sonnet commits, replace TESTED_SHA with that immutable product commit.
+git worktree add -b agent/vv/deepseek/DVV-01 \
+  ../.workflo-worktrees/deepseek-DVV-01 TESTED_SHA
+git worktree add -b agent/vv/glm/GLMVV-01 \
+  ../.workflo-worktrees/glm-GLMVV-01 TESTED_SHA
+git worktree add -b agent/vv/gemini/GVV-01 \
+  ../.workflo-worktrees/gemini-GVV-01 TESTED_SHA
+git worktree add -b agent/vv/minimax/MMVV-01 \
+  ../.workflo-worktrees/minimax-MMVV-01 TESTED_SHA
+
+git worktree list
+~~~
+
+If a local branch already exists, do not use -b again. Check it out only in one worktree. The integrator must never check out an agent's branch in the canonical integration checkout while the agent is working.
+
+## 6. Branch/PR protocol
+
+- Every agent has one dedicated branch/worktree.
+- Each PR addresses bounded plan IDs and one coherent slice.
+- Main is protected; no agent direct-push to main.
+- The integrator merges one PR at a time and reruns affected gates.
+- No force push after review unless an owner explicitly requests it.
+- Keep agent branches rebased on a common integration base at defined checkpoints.
+- Contract changes are implemented as coordinated producer/consumer PRs or a single integration PR.
+- No PR may move source directories, rename the canonical worker or alter old receipt verification without an approved migration plan.
+
+## 7. Migration rules
+
+### Python-to-Go CLI
+
+1. Freeze current CLI command/flag/exit-code behavior as acceptance fixtures.
+2. Define Go API and config compatibility.
+3. Build Go CLI skeleton and one vertical command.
+4. Implement command parity in bounded groups.
+5. Add cross-platform installers.
+6. Run old Python and new Go CLI against the same safe fixtures and compare contracts.
+7. Make Go canonical only after parity, install and receipt verification gates pass.
+8. Keep old Python command available during a deprecation window; remove only through a later approved release.
+
+### Python-to-Go runner
+
+1. Keep the current worker/ code as the baseline.
+2. Freeze assignment, host operation and guest protocol schemas.
+3. Implement one Go host lifecycle operation at a time.
+4. Use the same real KVM fixtures and teardown evidence.
+5. Run differential/contract tests against the Python reference behavior.
+6. Switch only after Gate B passes on the Go runner.
+7. Retire Python host code only after a separate parity and rollback review.
+
+Do not run two independent production VM managers for the same runner identity.
+
+### Existing npm wrapper
+
+Current packages/npm-workflo invokes a Python venv in postinstall. Replace this with a native-binary distribution architecture:
+- platform-specific optional binary packages;
+- JS shim only for locating and invoking the binary;
+- no Python requirement;
+- no arbitrary network-fetch install script by default;
+- release artifacts carry SHA-256 and cryptographic provenance;
+- package-manager tests run for npm, pnpm and Bun.
+
+Preserve the old package name as a compatibility/deprecation path if published users exist. Verify the intended @workflo scope/namespace before publishing; do not assume registry-name availability.
+
+## 8. What must not be touched
+
+- Do not extend backend/ or frontend/; these are adjacent Cortex Autopilot paths.
+- Do not delete working Python tests, packages or receipt verifiers before Go parity.
+- Do not mark Docker, WSL2, bwrap or a local namespace as strict microVM.
+- Do not change accepted ADR-0022 behavior without a new approved ADR.
+- Do not reformat or mass-rename unrelated code.
+- Do not commit generated binaries, customer artifacts, source snapshots, secrets or test credentials.
+- Do not add unreviewed CGO/native dependencies to the CLI.
+- Do not give agents access to production keys, billing or deployment controls.
+
+## 9. Workspace task lifecycle
+
+Each task must be:
+- scoped to a single owner;
+- linked to an architecture or acceptance requirement;
+- bounded to a specific path/module;
+- explicit about allowed and forbidden files;
+- testable;
+- reviewable independently.
+
+States:
+BACKLOG -> READY -> IN_PROGRESS -> REVIEW -> INTEGRATION -> ACCEPTED
+
+BLOCKED is a separate state with a named dependency. “Code generated” is not a task state.
+
+## 10. Completion requirements
+
+A branch is integration-ready only when:
+- tests for changed behavior pass;
+- negative/security tests execute, not skip;
+- build and static checks pass;
+- no unrelated scope changes exist;
+- API/schema compatibility is proven;
+- security impact is documented;
+- exact base SHA and test commands are included;
+- a different agent reviews the implementation;
+- human approval exists for high-impact boundaries.
+
+## 11. Worktree bootstrap commands
+
+The earlier repeated five-agent branch bootstrap is superseded. Use the task-scoped branch naming convention and tested-SHA bootstrap above. The verifier's worktree is branched from the immutable Sonnet commit, not from the moving main branch or another verifier's branch.
+
+Only Sonnet's task branch contains production implementation. Verifier branches contain tests/fixtures/findings in their reserved directory. The canonical `workflo/` checkout remains reserved for integration and PR assembly.
