@@ -112,13 +112,8 @@ class StrictApproval:
 
 
 class StrictAdmissionAuthority(Protocol):
-    async def approve(self, request: RunAdmissionRequest, *, actor_id: str) -> StrictApproval:
-        """Authorize source and commit, resolve frozen policy/profile and prove runner eligibility.
-
-        The authority must be read-only. It checks source access, commit existence,
-        approved runtime/image, runner identity, freshness, capacity and quota using
-        trusted backend state. It raises AdmissionRejected on denial.
-        """
+    async def approve(self, db: AsyncSession, request: RunAdmissionRequest, *, actor_id: str) -> StrictApproval:
+        """Verify trusted approval inputs; hold any scheduling lock until admission commits."""
         ...
 
 
@@ -133,19 +128,22 @@ def unavailable() -> AdmissionRejected:
     return AdmissionRejected(503, "SERVICE_UNAVAILABLE", "Strict M1 admission is unavailable.")
 
 
-async def require_store(db: AsyncSession) -> None:
+async def require_store(db: AsyncSession, *, runner_claims: bool = False) -> None:
     if not settings.rls_enabled or db.bind is None or db.bind.dialect.name != "postgresql":
         raise unavailable()
+    tables = ["m1_runs", "m1_run_attempts", "m1_dispatch_intents"]
+    if runner_claims:
+        tables.extend(["m1_runner_presence", "m1_runner_nonces", "m1_runner_leases"])
     protected = await db.scalar(text("""
         SELECT count(*) FROM pg_class c
         WHERE c.relnamespace = to_regnamespace(current_schema())
-          AND c.relname IN ('m1_runs', 'm1_run_attempts', 'm1_dispatch_intents')
+          AND c.relname::text = ANY(CAST(:tables AS text[]))
           AND c.relforcerowsecurity AND row_security_active(c.oid)
           AND pg_get_userbyid(c.relowner) <> current_user
           AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid
                       AND p.polname = 'm1_project_isolation')
-    """))
-    if protected != 3:
+    """), {"tables": tables})
+    if protected != len(tables):
         raise unavailable()
 
 
@@ -214,13 +212,17 @@ async def admit(
     key_digest = "sha256:" + sha256(key.encode()).hexdigest()
     payload = request.model_dump(mode="json", exclude_none=True)
     fingerprint = digest_of(payload)
+    # Serialize a scoped key before preflight can reserve runner capacity.
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:binding, 0))"), {
+        "binding": digest_of([project_id, actor_id, key_digest]),
+    })
     criteria = (M1Run.project_id == project_id, M1Run.requested_by == actor_id, M1Run.key_digest == key_digest)
     previous = await replay(db, criteria, fingerprint)
     if previous is not None:
         return previous, True
     if authority is None:
         raise unavailable()
-    approval = await authority.approve(request, actor_id=actor_id)
+    approval = await authority.approve(db, request, actor_id=actor_id)
     verify_approval(request, org_id, approval)
 
     now = utc_now()

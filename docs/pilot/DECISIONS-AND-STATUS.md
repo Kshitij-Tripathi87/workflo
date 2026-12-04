@@ -440,3 +440,18 @@ Run the existing PostgreSQL schema bootstrap as the schema owner to create `m1_r
 | Existing PostgreSQL RLS integration test | Failed on the existing assertion expecting eight policies where the legacy guard reports nine. The separate BL-02 API-key service repair remains outside this change. |
 
 **Blocker.** The checked-in control plane has no authenticated M1 runner registry/claim service and no deployed source, policy and runner approval provider. The default app returns `503` for new strict submissions. PostgreSQL positive cases use explicitly configured synthetic approvals and exercise real persistence and isolation. Real runner claims, signed assignments, Firecracker/KVM execution, cancellation, and receipt/evidence delivery still require their corresponding integration work.
+
+## P6/P7 — Trusted approval and authenticated claims (2026-12-04)
+
+Base `c248983` on the organization implementation branch. The opt-in approval authority checks the operator's project repository allowlist, frozen policy bundle, profile/image pin, capacity, quota and registered runner liveness. It verifies the requested SHA through the fixed GitHub REST origin and does not follow redirects. The claim endpoint authenticates a short-lived, method/path-bound Ed25519 JWS, consumes its nonce under project RLS, and atomically issues one signed assignment and lease for the runner's own intent. A runner with an unresolved lease cannot claim another attempt. Expiry does not silently reassign work.
+
+Set `M1_TRUST_CONFIG_PATH` to a read-only deployment manifest and `M1_ASSIGNMENT_KEY_PATH` to a separately mounted Ed25519 private PEM. `M1_GITHUB_TOKEN` is an optional read-only GitHub credential supplied by the deployment secret store. Keep these files and values outside Git. The manifest contains `projects` keyed by project ID (`repositories`, `profile`, `policy_bundle`, `image_digest`, optional `max_pending_runs`) and `runners` keyed by runner ID (`project_id`, optional `pool_id`, `public_key_hex`, `image_digest`, `capacity`, `verified_until`). The public runner key is the 32-byte Ed25519 key in hex. `verified_until` is an operator-verified eligibility deadline with a UTC offset. Use the existing typed policy bundle and four resource fields from the M1 contract. Bootstrap new tables as the schema owner. Grant the API runtime `SELECT, INSERT, UPDATE` on `m1_runner_presence`, `SELECT, INSERT, DELETE` on `m1_runner_nonces`, `SELECT, INSERT` on `m1_runner_leases`, and `UPDATE` on `m1_dispatch_intents` for row locks.
+
+| Check | Result |
+|---|---|
+| Runner claim, admission and M1 authorization suites on PostgreSQL 16.16 | 10 passed under the non-owner runtime role. Covered signed presence, live eligibility, scope, cross-project claims, nonce replay, key removal, quota, exclusive leases, expired-lease fencing, signature verification, source denial, and fail-closed redirects. |
+| Full control-plane suite with SQLite | 185 passed. Eleven PostgreSQL-only cases ran separately on PostgreSQL. |
+| GitHub SHA verifier | Passed against a public Workflo commit through GitHub's REST API, without credentials. |
+| Existing PostgreSQL RLS integration test | Failed on the existing eight-versus-nine policy-count assertion. |
+
+**Remaining integration.** The real deployment still needs the trust manifest and assignment signer provisioned. The legacy Firecracker manager requires its own signed-assignment verification integration. Worker polling, assignment verification, lease heartbeat, completion, teardown, and controlled recovery remain open. This status does not establish a real KVM execution or permit automatic reuse of an expired lease.

@@ -5,16 +5,17 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import utc_now, verify_access_token, verify_token
+from app.core.rate_limit import check_credential_rate_limit
 from app.db.database import get_db
 from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, NativeOAuthGrant, OAuthToken, Project, User
-from app.services import m1_admission
+from app.services import m1_admission, m1_runner_claims
 from app.services.native_oauth import NATIVE_AUDIENCE, NATIVE_CLIENT, OPERATOR_SCOPE, is_personal_owner, personal_project
 
 
@@ -30,11 +31,12 @@ class M1AuthorizationError(Exception):
 
 
 async def authorization_error(request: Request, exc: M1AuthorizationError) -> JSONResponse:
-    headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
+    scheme = "Runner" if request.url.path == m1_runner_claims.CLAIM_PATH else "Bearer"
+    headers = {"WWW-Authenticate": scheme} if exc.status == 401 else None
     return JSONResponse(status_code=exc.status, headers=headers, content={"error": {
         "code": exc.code,
         "message": str(exc),
-        "retryable": exc.status == 503,
+        "retryable": exc.status in {429, 503} or exc.code == "RUNNER_INELIGIBLE",
         "correlation_id": request.state.request_id,
     }})
 
@@ -253,3 +255,30 @@ async def delete_enrollment(id: str, principal: Operator):
 @router.post("/runners/{id}/revoke")
 async def revoke_runner(id: str, principal: Operator):
     raise unavailable()
+
+
+@router.post("/runner/claims", responses={204: {"description": "No work is claimable"}})
+async def claim_strict_run(request: Request, db: Database):
+    trust = request.app.state.m1_trust
+    if trust is None:
+        raise unavailable()
+    headers = request.headers.getlist("Authorization")
+    if len(headers) != 1:
+        raise M1AuthorizationError(401, "UNAUTHENTICATED", "A valid signed runner request is required.")
+    if request.url.query:
+        raise M1AuthorizationError(400, "INVALID_REQUEST", "The claim request accepts no query parameters.")
+    async for chunk in request.stream():
+        if chunk:
+            raise M1AuthorizationError(400, "INVALID_REQUEST", "The claim request accepts no body.")
+    allowed, retry_after = check_credential_rate_limit(request.client.host if request.client else "unknown", "m1-claim")
+    if not allowed:
+        response = await authorization_error(request, M1AuthorizationError(429, "RATE_LIMITED", "Runner claim rate limit exceeded."))
+        response.headers["Retry-After"] = str(retry_after)
+        return response
+    try:
+        result = await m1_runner_claims.claim(db, headers[0], trust)
+    except m1_admission.AdmissionRejected as exc:
+        raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
+    if result is None:
+        return Response(status_code=204)
+    return result

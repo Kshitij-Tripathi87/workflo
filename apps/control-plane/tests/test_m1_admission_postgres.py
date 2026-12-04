@@ -31,7 +31,7 @@ class FixtureAuthority:
     def __init__(self):
         self.approvals = {}
 
-    async def approve(self, request, *, actor_id):
+    async def approve(self, db, request, *, actor_id):
         approval = self.approvals.get((actor_id, request.project_id))
         if approval is None or request.source.repository != approval.repository or request.source.commit != approval.commit:
             raise AdmissionRejected(403, "REPOSITORY_ACCESS_DENIED", "Repository or revision is not authorized.")

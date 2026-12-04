@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
 
@@ -85,6 +86,11 @@ class Settings(BaseSettings):
     # production would otherwise expose an admin credential anonymously, so it
     # is default-CLOSED and must be opted into for local demos.
     enable_demo_token: bool = False
+
+    # Operator-controlled paths and an optional read-only GitHub credential.
+    m1_trust_config_path: str = ""
+    m1_assignment_key_path: str = ""
+    m1_github_token: SecretStr = SecretStr("")
 
     model_config = {"env_file": ".env", "env_prefix": ""}
 

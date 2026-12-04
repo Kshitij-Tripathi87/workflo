@@ -174,7 +174,7 @@ Never returns `EXECUTING`/running at admission.
 
 The admission implementation requires a trusted strict authority to bind repository access and commit existence, the approved profile and its pinned image, the immutable policy bundle, and a fresh eligible runner in the requested project. The provider also checks capacity and quota before approval. The control plane enforces the approved resource limits, deny-all networking and disabled inference, then commits the run, initial attempt, strict dispatch intent and audit event together. A replay returns the original admission identifiers and current correlation ID. An unavailable authority or unverified strict PostgreSQL store returns `503` before creating any records.
 
-Strict dispatch intents are stored separately from the V1 compatibility outbox under forced project RLS. An authenticated runner claim service must revalidate eligibility when it consumes an intent. The current deployment has no such service or configured strict authority. The Firecracker host adapter's local probes are separate from authenticated control-plane runner readiness.
+Strict dispatch intents are stored separately from the V1 compatibility outbox under forced project RLS. The opt-in authority resolves the project allowlist and pinned policy from operator-controlled configuration, verifies the exact GitHub SHA, and checks capacity and fresh signed runner presence. The claim service rechecks the current configuration when it consumes an intent. Host eligibility evidence remains an operator registration input. The runner's signed poll establishes liveness for its registered key.
 
 ### 5.4 `GET /v2/runs/{run_id}`
 
@@ -212,7 +212,7 @@ Strict dispatch intents are stored separately from the V1 compatibility outbox u
 
 CLI: `workflo runner enrollment create --project ID [--pool ID] [--ttl 15m]` prints the token once and the command to run on the runner host (`workflo-runner enroll --token …` or the Python runner equivalent in M1). Tokens are single-use, short-lived, bound to project/pool, never logged, and every issue/use/revoke is an audit event.
 
-### 6.1 Runner authentication alternatives (D-RA — undecided)
+### 6.1 Runner authentication (D-RA — Ed25519 for the configured pilot)
 
 | | Option A: mTLS client certificate | Option B: Ed25519 key + signed request tokens |
 |---|---|---|
@@ -222,14 +222,16 @@ CLI: `workflo runner enrollment create --project ID [--pool ID] [--ttl 15m]` pri
 | Operational cost | Needs CA, cert rotation, proxy config | No CA; simpler self-hosting; replay protection is app-level |
 | Key custody | Private key on runner host, never sent | Same |
 
-Either option keeps runner identity separate from user tokens and API keys. Recommendation for the owner to consider: Option B for the zero-infrastructure pilot, revisit A for hosted deployments — **not selected in this draft**.
+The configured pilot uses option B. Runner public keys, projects, pools, approved image digests, resource limits and eligibility deadlines come from the operator's trust manifest. Removing a runner or rotating its key takes effect on the next request. Keep each runner identity and key bound to its original project. The enrollment and operator API remain separate work.
+
+For `POST /v2/runner/claims`, send `Authorization: Runner <compact JWS>` with `alg=EdDSA`, `typ=workflo-runner+jwt`, and claims `sub` (runner ID), `aud=workflo-m1-claims`, integer `iat` and `exp`, a fresh `jti`, `method=POST`, and `path=/v2/runner/claims`. Use HTTPS and an empty request body and query string. Sign with the registered runner key and set expiry at most five minutes after issuance. The database consumes the nonce once. A valid `204` poll establishes presence for 60 seconds. Keep polling while idle to remain eligible for admission.
 
 | Endpoint | Purpose | Key rules |
 |---|---|---|
 | `POST /v2/runners/enroll` | Exchange one-time token for runner identity | Token single-use, ≤ 1 h expiry, bound to project/pool; body carries runner public key + capability report; returns `runner_id` and credential metadata |
 | `GET /v2/runners/me` | Identity, pool, eligibility, revocation/drain state | Runner principal only |
 | `POST /v2/runners/me/capabilities` | Update capability/capacity report | Fields below |
-| `POST /v2/runner/claims` | Claim one eligible attempt | Long-poll ≤ 30 s; returns `204` if none; atomic, exclusive |
+| `POST /v2/runner/claims` | Claim one eligible attempt | Implemented as a non-blocking poll. Returns `204` if none. One exclusive unresolved lease per runner. |
 | `POST /v2/attempts/{id}/heartbeat` | Renew lease | Requires `fencing_token` + monotonic `sequence`; returns new `lease_expires_at` and `cancel_requested` |
 | `POST /v2/attempts/{id}/events` | Append typed lifecycle/evidence metadata events | `RunEventV1` (ADR-0020), per-attempt monotonic `sequence_number`; duplicate (same seq + digest) idempotent; gap/replay → `SEQUENCE_INVALID` |
 | `POST /v2/attempts/{id}/complete` | Submit result, evidence manifest, teardown record, receipt | Current lease holder only; immutable terminal transition |
@@ -239,7 +241,7 @@ Either option keeps runner identity separate from user tokens and API keys. Reco
 
 **Capability report:** `os`, `arch`, `kernel`, `kvm: {present, rw}`, `firecracker: {version, sha256}`, `jailer: {version, sha256}`, `guest_images: [digest]`, `cgroup_v2`, `nftables`, `vsock`, `capacity: {vcpu, memory_mib, disk_mib, slots}`, `runner_version`, `protocol_versions`, `strict_eligible` (derived server-side, never trusted from runner alone **[DECISION: which capability claims require attestation vs self-report in M1]**).
 
-**Claim response:** `assignment` (signed, immutable) + `lease`:
+**Claim response:** `assignment` (signed, immutable), `lease`, and `signature`. The implemented `m1-claim-v1` assignment binds the run, attempt, sandbox, project, runner, pinned source, profile and image, frozen policy bundle, resource ceilings, issue time and lease. The detached Ed25519 signature covers `workflo-m1-runner-assignment-v1` followed by a NUL byte and the canonical JSON assignment. The key ID is the `sha256:` digest of the raw Ed25519 public key. A configured receiver must verify the signature and the lease before using the assignment. The following draft illustrates the expanded execution contract for the worker adapter:
 
 ```json
 {

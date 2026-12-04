@@ -109,7 +109,10 @@ CREATE POLICY tenant_isolation_audit_insert ON audit_events
 DO $$ DECLARE
     table_name text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['m1_runs', 'm1_run_attempts', 'm1_dispatch_intents'] LOOP
+    FOREACH table_name IN ARRAY ARRAY[
+        'm1_runs', 'm1_run_attempts', 'm1_dispatch_intents',
+        'm1_runner_presence', 'm1_runner_nonces', 'm1_runner_leases'
+    ] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS m1_project_isolation ON %I', table_name);

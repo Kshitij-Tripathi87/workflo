@@ -166,6 +166,43 @@ class M1DispatchIntent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class M1RunnerPresence(Base):
+    __tablename__ = "m1_runner_presence"
+
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    runner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    key_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunnerNonce(Base):
+    __tablename__ = "m1_runner_nonces"
+
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    runner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    nonce_digest: Mapped[str] = mapped_column(String(71), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunnerLease(Base):
+    __tablename__ = "m1_runner_leases"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "run_id", "project_id"],
+            ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    runner_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    sandbox_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    fencing_token: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class TestResultRecord(Base):
     __tablename__ = "test_results"
 
