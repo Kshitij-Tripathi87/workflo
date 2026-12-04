@@ -18,7 +18,7 @@ workflo-ai = "workflo_ai_integration.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
-service = ["fastapi>=0.110", "uvicorn>=0.27"]
+service = ["fastapi>=0.110,<0.142", "uvicorn>=0.27"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
