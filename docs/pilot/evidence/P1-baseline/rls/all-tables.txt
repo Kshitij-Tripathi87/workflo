@@ -1,0 +1,15 @@
+device_codes|f|f
+devices|f|f
+dispatch_outbox|f|f
+oauth_tokens|f|f
+org_data_keys|f|f
+organizations|f|f
+provisioned_keys|f|f
+users|f|f
+api_keys|t|t
+artifacts|t|t
+audit_events|t|t
+projects|t|t
+run_attempts|t|t
+test_results|t|t
+test_runs|t|t

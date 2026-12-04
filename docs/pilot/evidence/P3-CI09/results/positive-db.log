@@ -1,0 +1,20 @@
+
+> @workflo/db@0.0.1 test <worktree>/packages/db
+> vitest run
+
+
+ RUN  v2.1.9 <worktree>/packages/db
+
+ ✓ tests/migrations.test.ts (4 tests) 105ms
+ ✓ tests/github-connections.test.ts (3 tests) 112ms
+ ✓ tests/inference-audit-evidence.test.ts (3 tests) 141ms
+ ✓ tests/rls.test.ts (4 tests) 225ms
+ ✓ tests/run-lifecycle.test.ts (4 tests) 231ms
+ ✓ tests/findings.test.ts (3 tests) 146ms
+ ✓ tests/append-only.test.ts (3 tests) 214ms
+ ✓ tests/receipts.test.ts (3 tests) 112ms
+
+ Test Files  8 passed (8)
+      Tests  27 passed (27)
+   Start at  19:26:10
+   Duration  11.59s (transform 2.13s, setup 0ms, collect 14.97s, tests 1.29s, environment 1ms, prepare 17.50s)

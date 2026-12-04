@@ -1,0 +1,112 @@
+Using Python 3.11.18 environment at: /tmp/workflo-c1-replay
+Resolved 69 packages in 859ms
+   Building workflo-worker-host @ file://<worktree>/worker
+   Building cortex-auth @ file://<worktree>/packages/cortex-auth
+   Building sandbox-runtime @ file://<worktree>/packages/sandbox-runtime
+   Building workflo-utils @ file://<worktree>/packages/workflo-utils
+   Building workflo-supervisor @ file://<worktree>/supervisor
+   Building workflo-control-plane @ file://<worktree>/apps/control-plane
+   Building sandbox-isolation @ file://<worktree>/packages/sandbox-isolation
+   Building workflo-schema @ file://<worktree>/packages/workflo-schema
+   Building workflo-executor @ file://<worktree>/apps/sandbox-executor
+   Building workflo-probe-engine @ file://<worktree>/packages/probe-engine
+   Building workflo-worker @ file://<worktree>/apps/worker-engine
+   Building workflo-cli @ file://<worktree>/apps/workflo-cli
+   Building workflo-ai-integration @ file://<worktree>/workflo-ai-integration
+Downloading pydantic-core (2.2MiB)
+Downloading sqlalchemy (4.5MiB)
+Downloading cryptography (4.5MiB)
+Downloading pygments (1.2MiB)
+Downloading uvloop (3.8MiB)
+ Downloaded pygments
+ Downloaded pydantic-core
+ Downloaded uvloop
+ Downloaded sqlalchemy
+ Downloaded cryptography
+      Built workflo-supervisor @ file://<worktree>/supervisor
+      Built workflo-executor @ file://<worktree>/apps/sandbox-executor
+      Built workflo-probe-engine @ file://<worktree>/packages/probe-engine
+      Built workflo-ai-integration @ file://<worktree>/workflo-ai-integration
+      Built workflo-utils @ file://<worktree>/packages/workflo-utils
+      Built workflo-cli @ file://<worktree>/apps/workflo-cli
+      Built cortex-auth @ file://<worktree>/packages/cortex-auth
+      Built workflo-worker-host @ file://<worktree>/worker
+      Built workflo-schema @ file://<worktree>/packages/workflo-schema
+      Built workflo-worker @ file://<worktree>/apps/worker-engine
+      Built workflo-control-plane @ file://<worktree>/apps/control-plane
+      Built sandbox-isolation @ file://<worktree>/packages/sandbox-isolation
+      Built sandbox-runtime @ file://<worktree>/packages/sandbox-runtime
+Prepared 56 packages in 9.92s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 69 packages in 212ms
+ + aiosqlite==0.22.1
+ + alembic==1.20.1
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + argon2-cffi==25.1.0
+ + argon2-cffi-bindings==26.2.0
+ + certifi==2026.11.20
+ + cffi==2.1.1
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + cortex-auth==1.1.1 (from file://<worktree>/packages/cortex-auth)
+ + coverage==7.18.0
+ + cryptography==50.0.2
+ + fastapi==0.165.0
+ + greenlet==3.5.6
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httptools==0.9.0
+ + httpx==0.29.0
+ + idna==3.20
+ + iniconfig==2.3.1
+ + mako==1.4.3
+ + markupsafe==3.0.4
+ + opentelemetry-api==1.45.3
+ + packaging==26.4
+ + playwright==1.65.2
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + psutil==7.2.2
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pydantic-settings==2.16.3
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + pytest-asyncio==1.5.0
+ + pytest-cov==7.1.0
+ + pytest-json-report==1.5.0
+ + pytest-metadata==3.1.1
+ + pytest-timeout==2.4.0
+ + python-dotenv==1.2.4
+ + python-multipart==0.0.34
+ + pyyaml==6.0.4
+ + redis==8.2.0
+ + requests==2.34.2
+ + sandbox-isolation==1.1.1 (from file://<worktree>/packages/sandbox-isolation)
+ + sandbox-runtime==0.1.0 (from file://<worktree>/packages/sandbox-runtime)
+ + sqlalchemy==2.1.9
+ + starlette==1.10.0
+ + tenacity==9.2.1
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + urllib3==2.8.0
+ + uvicorn==0.55.0
+ + uvloop==0.23.0
+ + watchfiles==1.3.0
+ + wcwidth==0.9.5
+ + websockets==17.4
+ + workflo-ai-integration==0.1.0 (from file://<worktree>/workflo-ai-integration)
+ + workflo-cli==1.1.1 (from file://<worktree>/apps/workflo-cli)
+ + workflo-control-plane==0.1.0 (from file://<worktree>/apps/control-plane)
+ + workflo-executor==1.1.1 (from file://<worktree>/apps/sandbox-executor)
+ + workflo-probe-engine==1.1.1 (from file://<worktree>/packages/probe-engine)
+ + workflo-schema==1.1.1 (from file://<worktree>/packages/workflo-schema)
+ + workflo-supervisor==0.1.0 (from file://<worktree>/supervisor)
+ + workflo-utils==0.2.0 (from file://<worktree>/packages/workflo-utils)
+ + workflo-worker==0.1.0 (from file://<worktree>/apps/worker-engine)
+ + workflo-worker-host==0.1.0 (from file://<worktree>/worker)

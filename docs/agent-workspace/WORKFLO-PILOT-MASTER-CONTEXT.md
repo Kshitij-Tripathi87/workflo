@@ -40,7 +40,7 @@ Apply this precedence:
 7. **Current source code and tests:** final truth about what exists and what works. Documentation is not implementation evidence.
 8. **Historical blueprints, old agent workplans and old audit snapshots:** background only unless expressly re-adopted.
 
-This brief supersedes the fixed rule that Claude Sonnet 5.5 must be the sole implementer and the mandatory five-model allocation **for this pilot execution strategy**. It does not supersede accepted isolation requirements, secret handling, compatibility, testing or release gates.
+This brief supersedes the fixed rule that Claude Sonnet 5.5 must be the sole implementer and the mandatory five-model allocation **for this pilot execution strategy**. Owner decision PILOT-007 (30 November 2026) names the single implementation agent (the Codex CLI agent in `docs/pilot/EXECUTION-RUNBOOK.md`) and the review-only independent reviewer (ChatGPT, GPT-6); `docs/pilot/IMPLEMENTATION-MASTER-PLAN.md` is the consolidated phase plan. It does not supersede accepted isolation requirements, secret handling, compatibility, testing or release gates.
 
 ### 0.1.1 Standing authorization — do not request routine approvals
 

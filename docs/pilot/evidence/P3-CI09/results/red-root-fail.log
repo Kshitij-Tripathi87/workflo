@@ -1,0 +1,301 @@
+
+> workflo@ check <worktree>
+> pnpm lint && pnpm typecheck && pnpm test
+
+
+> workflo@ lint <worktree>
+> turbo run lint
+
+
+   • Packages in scope: @cortexstudio/workflo, @workflo/contracts, @workflo/db, @workflo/events, @workflo/executor, @workflo/ingestor, @workflo/sandbox, workflo-dashboard
+   • Running lint in 8 packages
+   • Remote caching disabled, using shared worktree cache
+
+@workflo/events:lint: cache bypass, force executing e1f94e675161bf89
+@workflo/contracts:lint: cache bypass, force executing 4a788ab8e2cebd32
+@workflo/sandbox:lint: cache bypass, force executing 865b2be3a5da5176
+@workflo/executor:lint: cache bypass, force executing 3218268625a04ad7
+workflo-dashboard:lint: cache bypass, force executing 4eee7c20b99d333e
+@workflo/ingestor:lint: cache bypass, force executing d8975db56bd3d67b
+@workflo/db:lint: cache bypass, force executing 596d1995511eb376
+@workflo/sandbox:lint:
+@workflo/sandbox:lint: > @workflo/sandbox@0.0.1 lint <worktree>/packages/sandbox
+@workflo/sandbox:lint: > eslint src
+@workflo/sandbox:lint:
+@workflo/ingestor:lint:
+@workflo/ingestor:lint: > @workflo/ingestor@0.0.1 lint <worktree>/packages/ingestor
+@workflo/ingestor:lint: > eslint src
+@workflo/ingestor:lint:
+@workflo/events:lint:
+@workflo/events:lint: > @workflo/events@0.0.1 lint <worktree>/packages/events
+@workflo/events:lint: > eslint src
+@workflo/events:lint:
+@workflo/executor:lint:
+@workflo/executor:lint: > @workflo/executor@0.0.1 lint <worktree>/packages/executor
+@workflo/executor:lint: > eslint src
+@workflo/executor:lint:
+@workflo/contracts:lint:
+@workflo/contracts:lint: > @workflo/contracts@0.0.1 lint <worktree>/packages/contracts
+@workflo/contracts:lint: > eslint src
+@workflo/contracts:lint:
+@workflo/db:lint:
+@workflo/db:lint: > @workflo/db@0.0.1 lint <worktree>/packages/db
+@workflo/db:lint: > eslint src
+@workflo/db:lint:
+workflo-dashboard:lint:
+workflo-dashboard:lint: > workflo-dashboard@0.1.0 lint <worktree>/apps/dashboard
+workflo-dashboard:lint: > eslint . --max-warnings=0
+workflo-dashboard:lint:
+
+ Tasks:    7 successful, 7 total
+Cached:    0 cached, 7 total
+  Time:    1m51.644s
+
+
+> workflo@ typecheck <worktree>
+> turbo run typecheck
+
+
+   • Packages in scope: @cortexstudio/workflo, @workflo/contracts, @workflo/db, @workflo/events, @workflo/executor, @workflo/ingestor, @workflo/sandbox, workflo-dashboard
+   • Running typecheck in 8 packages
+   • Remote caching disabled, using shared worktree cache
+
+@workflo/contracts:typecheck: cache bypass, force executing 22562e8f08104c06
+@workflo/sandbox:typecheck: cache bypass, force executing 5c22f1bb4d06d75c
+@workflo/db:typecheck: cache bypass, force executing 0a58488b04fdb0c3
+@workflo/ingestor:typecheck: cache bypass, force executing 16dc6e67312f9e35
+@workflo/executor:typecheck: cache bypass, force executing 51756a0a75116b22
+@workflo/events:typecheck: cache bypass, force executing 08cf5bb8876c1923
+@workflo/db:typecheck:
+@workflo/db:typecheck: > @workflo/db@0.0.1 typecheck <worktree>/packages/db
+@workflo/db:typecheck: > tsc --noEmit
+@workflo/db:typecheck:
+@workflo/executor:typecheck:
+@workflo/executor:typecheck: > @workflo/executor@0.0.1 typecheck <worktree>/packages/executor
+@workflo/executor:typecheck: > tsc --noEmit
+@workflo/executor:typecheck:
+@workflo/contracts:typecheck:
+@workflo/contracts:typecheck: > @workflo/contracts@0.0.1 typecheck <worktree>/packages/contracts
+@workflo/contracts:typecheck: > tsc --noEmit
+@workflo/contracts:typecheck:
+@workflo/ingestor:typecheck:
+@workflo/ingestor:typecheck: > @workflo/ingestor@0.0.1 typecheck <worktree>/packages/ingestor
+@workflo/ingestor:typecheck: > tsc --noEmit
+@workflo/ingestor:typecheck:
+@workflo/events:typecheck:
+@workflo/events:typecheck: > @workflo/events@0.0.1 typecheck <worktree>/packages/events
+@workflo/events:typecheck: > tsc --noEmit
+@workflo/events:typecheck:
+@workflo/sandbox:typecheck:
+@workflo/sandbox:typecheck: > @workflo/sandbox@0.0.1 typecheck <worktree>/packages/sandbox
+@workflo/sandbox:typecheck: > tsc --noEmit
+@workflo/sandbox:typecheck:
+
+ Tasks:    6 successful, 6 total
+Cached:    0 cached, 6 total
+  Time:    16.832s
+
+
+> workflo@ test <worktree>
+> turbo run test
+
+
+   • Packages in scope: @cortexstudio/workflo, @workflo/contracts, @workflo/db, @workflo/events, @workflo/executor, @workflo/ingestor, @workflo/sandbox, workflo-dashboard
+   • Running test in 8 packages
+   • Remote caching disabled, using shared worktree cache
+
+@workflo/executor:test: cache bypass, force executing b56fe70547d15423
+@workflo/events:test: cache bypass, force executing f112fa24a87e5428
+@workflo/db:test: cache bypass, force executing 3ac86bf67ae07653
+@cortexstudio/workflo:test: cache bypass, force executing 5d04983a6e0a6a7a
+@workflo/sandbox:test: cache bypass, force executing e468aebde2cb218e
+@workflo/contracts:test: cache bypass, force executing a0ff1cf28b421703
+@workflo/ingestor:test: cache bypass, force executing ef7f33a8dce9d792
+@workflo/executor:test:
+@workflo/executor:test: > @workflo/executor@0.0.1 test <worktree>/packages/executor
+@workflo/executor:test: > vitest run
+@workflo/executor:test:
+@workflo/contracts:test:
+@workflo/contracts:test: > @workflo/contracts@0.0.1 test <worktree>/packages/contracts
+@workflo/contracts:test: > vitest run
+@workflo/contracts:test:
+@workflo/db:test:
+@workflo/db:test: > @workflo/db@0.0.1 test <worktree>/packages/db
+@workflo/db:test: > vitest run
+@workflo/db:test:
+@cortexstudio/workflo:test:
+@cortexstudio/workflo:test: > @cortexstudio/workflo@1.1.1 test <worktree>/packages/npm-workflo
+@cortexstudio/workflo:test: > node scripts/smoke-test.js
+@cortexstudio/workflo:test:
+@workflo/events:test:
+@workflo/events:test: > @workflo/events@0.0.1 test <worktree>/packages/events
+@workflo/events:test: > vitest run
+@workflo/events:test:
+@workflo/sandbox:test:
+@workflo/sandbox:test: > @workflo/sandbox@0.0.1 test <worktree>/packages/sandbox
+@workflo/sandbox:test: > vitest run
+@workflo/sandbox:test:
+@workflo/ingestor:test:
+@workflo/ingestor:test: > @workflo/ingestor@0.0.1 test <worktree>/packages/ingestor
+@workflo/ingestor:test: > vitest run
+@workflo/ingestor:test:
+@cortexstudio/workflo:test:   ok  bin/workflo.js exists
+@cortexstudio/workflo:test:   ok  scripts/postinstall.js exists
+@cortexstudio/workflo:test:   ok  scripts/build-wheels.py exists
+@cortexstudio/workflo:test:   ok  vendor/manifest.json exists
+@cortexstudio/workflo:test:   ok  manifest lists wheels
+@cortexstudio/workflo:test:   ok  vendor/workflo_schema-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/sandbox_runtime-0.1.0-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/sandbox_isolation-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/workflo_probe_engine-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/workflo_executor-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/cortex_auth-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/workflo_supervisor-0.1.0-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  vendor/workflo_cli-1.1.1-py3-none-any.whl
+@cortexstudio/workflo:test:   ok  no stray wheels
+@cortexstudio/workflo:test:   ok  wheel count == 8
+@cortexstudio/workflo:test:   ok  CLI wheel installed last
+@cortexstudio/workflo:test:
+@cortexstudio/workflo:test: All package checks passed.
+@workflo/contracts:test:
+@workflo/contracts:test:  RUN  v2.1.9 <worktree>/packages/contracts
+@workflo/contracts:test:
+@workflo/events:test:
+@workflo/events:test:  RUN  v2.1.9 <worktree>/packages/events
+@workflo/events:test:
+@workflo/db:test:
+@workflo/db:test:  RUN  v2.1.9 <worktree>/packages/db
+@workflo/db:test:
+@workflo/sandbox:test:
+@workflo/sandbox:test:  RUN  v2.1.9 <worktree>/packages/sandbox
+@workflo/sandbox:test:
+@workflo/executor:test:
+@workflo/executor:test:  RUN  v2.1.9 <worktree>/packages/executor
+@workflo/executor:test:
+@workflo/ingestor:test:
+@workflo/ingestor:test:  RUN  v2.1.9 <worktree>/packages/ingestor
+@workflo/ingestor:test:
+@workflo/contracts:test:  ✓ tests/explorer.test.ts (12 tests) 12ms
+@workflo/contracts:test:  ✓ tests/tool-gateway.test.ts (6 tests) 7ms
+@workflo/contracts:test:  ✓ tests/agent-events.test.ts (13 tests) 11ms
+@workflo/contracts:test:  ✓ tests/receipt.test.ts (9 tests) 9ms
+@workflo/contracts:test:  ✓ tests/run.test.ts (14 tests) 14ms
+@workflo/contracts:test:  ✓ tests/agentic.test.ts (5 tests) 11ms
+@workflo/contracts:test:
+@workflo/contracts:test:  Test Files  6 passed (6)
+@workflo/contracts:test:       Tests  59 passed (59)
+@workflo/contracts:test:    Start at  19:09:35
+@workflo/contracts:test:    Duration  10.30s (transform 2.69s, setup 0ms, collect 8.24s, tests 64ms, environment 1ms, prepare 34.07s)
+@workflo/contracts:test:
+@workflo/sandbox:test:  ✓ tests/netns.test.ts (3 tests) 5ms
+@workflo/sandbox:test:  ✓ tests/policies.test.ts (8 tests) 74ms
+@workflo/sandbox:test:  ✓ tests/cgroups.test.ts (7 tests) 13ms
+@workflo/sandbox:test:  ✓ tests/provisioner-teardown.test.ts (7 tests) 136ms
+@workflo/sandbox:test:  ✓ tests/platform.test.ts (5 tests) 352ms
+@workflo/sandbox:test:    ✓ linux integration gate (skipped off-Linux; runs in CI) > real bwrap canary: egress probe fails inside --unshare-net 347ms
+@workflo/sandbox:test:  ✓ tests/bwrap.test.ts (5 tests) 13ms
+@workflo/sandbox:test:
+@workflo/sandbox:test:  Test Files  6 passed (6)
+@workflo/sandbox:test:       Tests  35 passed (35)
+@workflo/sandbox:test:    Start at  19:09:38
+@workflo/sandbox:test:    Duration  10.39s (transform 2.41s, setup 0ms, collect 7.05s, tests 593ms, environment 2ms, prepare 26.85s)
+@workflo/sandbox:test:
+@workflo/ingestor:test:  ✓ tests/url.test.ts (4 tests) 6ms
+@workflo/events:test:  ✓ tests/canonical-json-parity.test.ts (3 tests) 7ms
+@workflo/events:test:  ✓ tests/hash-chain.test.ts (8 tests) 16ms
+@workflo/ingestor:test:  ✓ tests/ingest.test.ts (7 tests) 4462ms
+@workflo/ingestor:test:    ✓ ingestor against a real local git remote > resolves main → immutable SHA, pins clone, verifies HEAD, detects node project 1061ms
+@workflo/ingestor:test:    ✓ ingestor against a real local git remote > pins despite the branch moving after resolution 1693ms
+@workflo/ingestor:test:    ✓ ingestor against a real local git remote > unknown ref fails loudly 728ms
+@workflo/ingestor:test:    ✓ ingestor against a real local git remote > full ingest() returns provenance + profile through the schema 967ms
+@workflo/ingestor:test:
+@workflo/ingestor:test:  Test Files  2 passed (2)
+@workflo/ingestor:test:       Tests  11 passed (11)
+@workflo/ingestor:test:    Start at  19:09:40
+@workflo/ingestor:test:    Duration  15.11s (transform 973ms, setup 0ms, collect 4.03s, tests 4.47s, environment 0ms, prepare 10.50s)
+@workflo/ingestor:test:
+@workflo/events:test:  ✓ tests/concurrency.test.ts (1 test) 337ms
+@workflo/events:test:    ✓ ledger: concurrency > 12 concurrent appends to the same run serialize to a valid chain 336ms
+@workflo/events:test:  ✓ tests/ledger.test.ts (11 tests) 897ms
+@workflo/db:test:  ❯ tests/ci09-deliberate-failure.test.ts (1 test | 1 failed) 68ms
+@workflo/db:test:    × CI09 deliberate failure 65ms
+@workflo/db:test:      → expected 1 to be 2 // Object.is equality
+@workflo/events:test:  ✓ tests/consumer-projection.test.ts (3 tests) 247ms
+@workflo/events:test:
+@workflo/events:test:  Test Files  5 passed (5)
+@workflo/events:test:       Tests  26 passed (26)
+@workflo/events:test:    Start at  19:09:35
+@workflo/events:test:    Duration  21.88s (transform 4.21s, setup 0ms, collect 9.22s, tests 1.51s, environment 1ms, prepare 22.90s)
+@workflo/events:test:
+@workflo/db:test:  ✓ tests/migrations.test.ts (4 tests) 116ms
+@workflo/db:test:  ✓ tests/github-connections.test.ts (3 tests) 132ms
+@workflo/db:test:  ✓ tests/rls.test.ts (4 tests) 258ms
+@workflo/db:test:  ✓ tests/findings.test.ts (3 tests) 172ms
+@workflo/db:test:  ✓ tests/inference-audit-evidence.test.ts (3 tests) 137ms
+@workflo/db:test:  ✓ tests/receipts.test.ts (3 tests) 147ms
+@workflo/db:test:  ✓ tests/append-only.test.ts (3 tests) 248ms
+@workflo/db:test:  ✓ tests/run-lifecycle.test.ts (4 tests) 216ms
+@workflo/db:test:
+@workflo/db:test: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+@workflo/db:test:
+@workflo/db:test:  FAIL  tests/ci09-deliberate-failure.test.ts > CI09 deliberate failure
+@workflo/db:test: AssertionError: expected 1 to be 2 // Object.is equality
+@workflo/db:test:
+@workflo/db:test: - Expected
+@workflo/db:test: + Received
+@workflo/db:test:
+@workflo/db:test: - 2
+@workflo/db:test: + 1
+@workflo/db:test:
+@workflo/db:test:  ❯ tests/ci09-deliberate-failure.test.ts:2:49
+@workflo/db:test:       1| import { test, expect } from "vitest";
+@workflo/db:test:       2| test("CI09 deliberate failure", () => expect(1).toBe(2));
+@workflo/db:test:        |                                                 ^
+@workflo/db:test:       3|
+@workflo/db:test:
+@workflo/db:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+@workflo/db:test:
+@workflo/db:test:  Test Files  1 failed | 8 passed (9)
+@workflo/db:test:       Tests  1 failed | 27 passed (28)
+@workflo/db:test:    Start at  19:09:38
+@workflo/db:test:    Duration  22.13s (transform 4.46s, setup 0ms, collect 24.79s, tests 1.49s, environment 2ms, prepare 34.58s)
+@workflo/db:test:
+@workflo/executor:test:  ❯ tests/adversarial.test.ts (4 tests | 1 failed) 40180ms
+@workflo/executor:test:    × adversarial execution paths > app crashes at startup → CRASHED → run FAILED → teardown still verified 7640ms
+@workflo/executor:test:      → expected 'READY_TIMEOUT' to be 'CRASHED' // Object.is equality
+@workflo/executor:test:    ✓ adversarial execution paths > app never listens → READY_TIMEOUT → FAILED 5329ms
+@workflo/executor:test:    ✓ adversarial execution paths > tests fail → TEST_RESULTS FAILED, run is NOT infra-failed 13750ms
+@workflo/executor:test:    ✓ adversarial execution paths > child daemon does not survive teardown 13460ms
+@workflo/executor:test:  ✓ tests/health-result.test.ts (5 tests) 898ms
+@workflo/executor:test:    ✓ health probe against a real server > READY_TIMEOUT when nothing listens 619ms
+@workflo/executor:test:  ✓ tests/golden.test.ts (1 test) 12926ms
+@workflo/executor:test:    ✓ golden path: fixture repo → READY → tests PASS → teardown VERIFIED → chain VALID > full pipeline emits a verifiable ledger 12925ms
+@workflo/executor:test:  ✓ tests/env-policy.test.ts (5 tests) 3ms
+@workflo/executor:test:
+@workflo/executor:test: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+@workflo/executor:test:
+@workflo/executor:test:  FAIL  tests/adversarial.test.ts > adversarial execution paths > app crashes at startup → CRASHED → run FAILED → teardown still verified
+@workflo/executor:test: AssertionError: expected 'READY_TIMEOUT' to be 'CRASHED' // Object.is equality
+@workflo/executor:test:
+@workflo/executor:test: Expected: "CRASHED"
+@workflo/executor:test: Received: "READY_TIMEOUT"
+@workflo/executor:test:
+@workflo/executor:test:  ❯ tests/adversarial.test.ts:31:32
+@workflo/executor:test:      29|       });
+@workflo/executor:test:      30|
+@workflo/executor:test:      31|       expect(report.readiness).toBe("CRASHED");
+@workflo/executor:test:        |                                ^
+@workflo/executor:test:      32|       expect(report.testOutcome).toBe("NOT_RUN");
+@workflo/executor:test:      33|       expect(report.finalState).toBe("FAILED");
+@workflo/executor:test:
+@workflo/executor:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+@workflo/executor:test:
+@workflo/executor:test:  Test Files  1 failed | 3 passed (4)
+@workflo/executor:test:       Tests  1 failed | 14 passed (15)
+@workflo/executor:test:    Start at  19:09:38
+@workflo/executor:test:    Duration  96.13s (transform 5.61s, setup 0ms, collect 5.74s, tests 54.01s, environment 1ms, prepare 13.95s)
+@workflo/executor:test:
+
+ Tasks:    7 successful, 7 total
+Cached:    0 cached, 7 total
+  Time:    1m45.086s

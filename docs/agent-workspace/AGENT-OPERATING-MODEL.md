@@ -1,5 +1,7 @@
 # Five-Agent Operating Model — Sonnet Implementation, Independent V&V
 
+> **Staffing superseded — owner decision PILOT-007 (30 November 2026).** The single production implementation agent is the Codex CLI agent defined in `docs/pilot/EXECUTION-RUNBOOK.md`; ChatGPT (GPT-6) is the review-only independent reviewer. Model names, implementer/verifier assignments, per-model budgets and per-model write scopes in this document are historical and must not be used to dispatch work. Technical requirements, security rules, gates and acceptance criteria remain in force as scheduled by `docs/pilot/IMPLEMENTATION-MASTER-PLAN.md`.
+
 **Baseline:** main at 68ea9db0c8b31731380c39f61f59416193e5875f  
 **Budget:** $7.50 total; governed by BUDGET-7-50-EXECUTION-PLAN.md  
 **Implementation authority:** Claude Sonnet 5.5  

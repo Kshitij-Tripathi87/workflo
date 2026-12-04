@@ -1,5 +1,7 @@
 # Model Benchmark Analysis and Agent Task Routing
 
+> **Staffing superseded — owner decision PILOT-007 (30 November 2026).** The single production implementation agent is the Codex CLI agent defined in `docs/pilot/EXECUTION-RUNBOOK.md`; ChatGPT (GPT-6) is the review-only independent reviewer. Model names, implementer/verifier assignments, per-model budgets and per-model write scopes in this document are historical and must not be used to dispatch work. Technical requirements, security rules, gates and acceptance criteria remain in force as scheduled by `docs/pilot/IMPLEMENTATION-MASTER-PLAN.md`.
+
 **Research date:** 28 November 2026  
 **Purpose:** preserve published benchmark evidence and its limitations. Current operational assignments are owner-directed and are defined in [the $7.50 budget plan](BUDGET-7-50-EXECUTION-PLAN.md), not inferred from benchmark rankings.
 

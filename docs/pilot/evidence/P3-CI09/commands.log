@@ -1,0 +1,216 @@
+UTC: 2026-12-01T18:56:52.994153+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: node --version
+ACTUAL EXIT: 0
+OUTPUT: results/node.log
+
+UTC: 2026-12-01T18:56:53.099053+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm --version
+ACTUAL EXIT: 0
+OUTPUT: results/pnpm.log
+
+UTC: 2026-12-01T18:56:54.488673+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: git rev-parse HEAD
+ACTUAL EXIT: 0
+OUTPUT: results/base.log
+
+UTC: 2026-12-01T18:56:54.660818+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm install --frozen-lockfile
+ACTUAL EXIT: 0
+OUTPUT: results/install.log
+
+UTC: 2026-12-01T19:05:16.028875+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: cat <worktree>/node_modules/.pnpm/turbo@2.11.7/node_modules/turbo/docs/README.md
+ACTUAL EXIT: 0
+OUTPUT: results/turbo-readme.log
+
+UTC: 2026-12-01T19:05:16.079488+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: cat <worktree>/node_modules/.pnpm/turbo@2.11.7/node_modules/turbo/docs/reference/run.mdx
+ACTUAL EXIT: 0
+OUTPUT: results/turbo-run.log
+
+UTC: 2026-12-01T19:06:55.615343+00:00
+CWD: <worktree>/packages/db
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 0
+OUTPUT: results/red-db-fail.log
+
+UTC: 2026-12-01T19:07:17.423413+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm check
+ACTUAL EXIT: 0
+OUTPUT: results/red-root-fail.log
+
+UTC: 2026-12-01T19:11:15.125922+00:00
+CWD: <worktree>/packages/events
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 0
+OUTPUT: results/red-events-fail.log
+
+UTC: 2026-12-01T19:11:31.127728+00:00
+CWD: <worktree>/packages/executor
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 0
+OUTPUT: results/red-executor-fail.log
+
+UTC: 2026-12-01T19:12:26.428257+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec prettier --write tests/verification/ci-09 packages/db/tests/global-setup.ts packages/events/tests/global-setup.ts packages/executor/tests/global-setup.ts
+ACTUAL EXIT: 0
+OUTPUT: results/format.log
+
+UTC: 2026-12-01T19:12:53.600849+00:00
+CWD: <worktree>/packages/db
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 1
+OUTPUT: results/green-db-fail.log
+
+UTC: 2026-12-01T19:13:10.548487+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm check
+ACTUAL EXIT: 1
+OUTPUT: results/green-root-fail.log
+
+UTC: 2026-12-01T19:15:16.916700+00:00
+CWD: <worktree>/packages/events
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 1
+OUTPUT: results/green-events-fail.log
+
+UTC: 2026-12-01T19:15:34.935697+00:00
+CWD: <worktree>/packages/executor
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest run tests/ci09-deliberate-failure.test.ts
+ACTUAL EXIT: 1
+OUTPUT: results/green-executor-fail.log
+
+UTC: 2026-12-01T19:22:29.748648+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec turbo run test --filter=@workflo/db --dry=json
+ACTUAL EXIT: 0
+OUTPUT: results/cache-baseline.log
+
+UTC: 2026-12-01T19:22:32.447685+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec turbo run test --filter=@workflo/db --dry=json
+ACTUAL EXIT: 0
+OUTPUT: results/cache-helper-change.log
+
+UTC: 2026-12-01T19:22:35.019088+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec turbo run test --filter=@workflo/db --dry=json
+ACTUAL EXIT: 0
+OUTPUT: results/cache-restored.log
+
+UTC: 2026-12-01T19:22:38.385531+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: node tests/verification/ci-09/regression.mjs
+ACTUAL EXIT: 0
+OUTPUT: results/regression.log
+
+UTC: 2026-12-01T19:26:03.368302+00:00
+CWD: <worktree>/packages/db
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm test
+ACTUAL EXIT: 0
+OUTPUT: results/positive-db.log
+
+UTC: 2026-12-01T19:26:22.103686+00:00
+CWD: <worktree>/packages/events
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm test
+ACTUAL EXIT: 0
+OUTPUT: results/positive-events.log
+
+UTC: 2026-12-01T19:26:40.225678+00:00
+CWD: <worktree>/packages/executor
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm test
+ACTUAL EXIT: 0
+OUTPUT: results/positive-executor.log
+
+UTC: 2026-12-01T19:28:06.679710+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm check
+ACTUAL EXIT: 0
+OUTPUT: results/positive-root.log
+
+UTC: 2026-12-01T19:32:10.240514+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec prettier --write tests/verification/ci-09 packages/db/tests/global-setup.ts packages/events/tests/global-setup.ts packages/executor/tests/global-setup.ts
+ACTUAL EXIT: 0
+OUTPUT: results/format-final.log
+
+UTC: 2026-12-01T19:33:38.890222+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec prettier --write tests/verification/ci-09 packages/db/tests/global-setup.ts packages/events/tests/global-setup.ts packages/executor/tests/global-setup.ts
+ACTUAL EXIT: 0
+OUTPUT: results/format-review.log
+
+UTC: 2026-12-01T19:33:42.879763+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: node tests/verification/ci-09/regression.mjs
+ACTUAL EXIT: 0
+OUTPUT: results/regression-final.log
+
+UTC: 2026-12-01T19:39:11.341450+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec prettier --write tests/verification/ci-09 packages/db/tests/global-setup.ts packages/events/tests/global-setup.ts packages/executor/tests/global-setup.ts
+ACTUAL EXIT: 0
+OUTPUT: results/format-publish.log
+
+UTC: 2026-12-01T19:39:45.352417+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: python3 <worktree>/docs/pilot/evidence/P3-CI09/CHECK.py audit
+ACTUAL EXIT: 0
+OUTPUT: results/final-cleanup.log
+
+UTC: 2026-12-01T19:40:41.546522+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: uname -srmo
+ACTUAL EXIT: 0
+OUTPUT: results/kernel.log
+
+UTC: 2026-12-01T19:40:41.582318+00:00
+CWD: <worktree>/packages/db
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: <repo>/.worktrees/.toolchains/pnpm/node_modules/.bin/pnpm exec vitest --version
+ACTUAL EXIT: 0
+OUTPUT: results/vitest.log
+
+UTC: 2026-12-01T19:42:49.648583+00:00
+CWD: <worktree>
+ENV: CI=true TURBO_FORCE=true TURBO_TELEMETRY_DISABLED=1; PATH prepends toolchain pnpm and <home>/.local/bin
+COMMAND: python3 <worktree>/docs/pilot/evidence/P3-CI09/CHECK.py preservation
+ACTUAL EXIT: 0
+OUTPUT: results/original-preservation.log

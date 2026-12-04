@@ -16,7 +16,7 @@ The controlling instruction is:
 
 The owner has granted standing authorization to execute the in-scope Workflo pilot without per-task or per-phase approvals. Read the master context first, then inspect only the source specifications and ADRs relevant to the current work. Do not stop to ask “should I proceed?”, request approval of routine implementation plans, or wait for a second AI agent.
 
-## Single-agent responsibility
+The Pilot Master Context supersedes the former fixed five-model staffing and per-model allocation for this pilot. Owner decision PILOT-007 (30 November 2026): the single production implementation agent is the Codex CLI agent defined in docs/pilot/EXECUTION-RUNBOOK.md, and ChatGPT (GPT-6) is the review-only independent reviewer. No other agent makes production-code changes. Execution follows docs/pilot/IMPLEMENTATION-MASTER-PLAN.md and docs/pilot/EXECUTION-RUNBOOK.md. Automated tests/CI are the default feedback loop. Use targeted independent review only when risk warrants it. The USD 7.50 total model/API ceiling and USD 0.75 owner-controlled reserve remain in force unless the owner changes them.
 
 One capable implementation agent owns the complete pilot outcome. It performs all work previously split across:
 - architecture and integration planning;
