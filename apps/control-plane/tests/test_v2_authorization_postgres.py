@@ -31,7 +31,7 @@ RUN_SCOPES = "workflo:projects:read workflo:runs:create workflo:runs:read workfl
 
 
 @pytest_asyncio.fixture
-async def postgres_api(monkeypatch):
+async def postgres_api(monkeypatch, strict_admission_authority):
     engine = create_async_engine(POSTGRES_URL, pool_size=2, max_overflow=0, hide_parameters=True)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(database, "engine", engine)
@@ -43,11 +43,17 @@ async def postgres_api(monkeypatch):
     try:
         actual = await database.verify_production_database()
         assert actual["runtime_role"] == "workflo_runtime"
-        async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://m1.test") as client:
+        app = create_app(strict_admission_authority=strict_admission_authority)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://m1.test") as client:
             yield client, sessions
     finally:
         envelope.reset_provider()
         await engine.dispose()
+
+
+@pytest.fixture
+def strict_admission_authority():
+    return None
 
 
 async def browser_login(client):
@@ -175,11 +181,11 @@ async def test_m1_scope_and_project_isolation_with_forced_rls(postgres_api):
         allowed = await client.request(method, f"/v2/runs/{own}{suffix}", headers=bearer(token_a))
         assert other.status_code == missing.status_code == 404
         assert other.json()["error"]["code"] == missing.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
-        assert allowed.status_code == 503
+        assert allowed.status_code == 404  # An owned legacy run is outside the M1 run store.
     assert (await client.get(f"/v2/runs/{own}/evidence", headers=bearer(limited))).status_code == 403
     assert (await client.post(f"/v2/runs/{foreign}/cancel", headers=bearer(limited))).status_code == 403
     assert (await client.post("/v2/runs", headers=bearer(token_a), json={"project_id": project_b})).status_code == 404
-    assert (await client.post("/v2/runs", headers=bearer(token_a), json={"project_id": project_a})).status_code == 503
+    assert (await client.post("/v2/runs", headers=bearer(token_a), json={"project_id": project_a})).status_code == 428
 
     claims = crypto.verify_access_token(token_a["access_token"])
     async with sessions.begin() as db:

@@ -172,6 +172,10 @@ Response `201` (or `200` on idempotent replay):
 
 Never returns `EXECUTING`/running at admission.
 
+The admission implementation requires a trusted strict authority to bind repository access and commit existence, the approved profile and its pinned image, the immutable policy bundle, and a fresh eligible runner in the requested project. The provider also checks capacity and quota before approval. The control plane enforces the approved resource limits, deny-all networking and disabled inference, then commits the run, initial attempt, strict dispatch intent and audit event together. A replay returns the original admission identifiers and current correlation ID. An unavailable authority or unverified strict PostgreSQL store returns `503` before creating any records.
+
+Strict dispatch intents are stored separately from the V1 compatibility outbox under forced project RLS. An authenticated runner claim service must revalidate eligibility when it consumes an intent. The current deployment has no such service or configured strict authority. The Firecracker host adapter's local probes are separate from authenticated control-plane runner readiness.
+
 ### 5.4 `GET /v2/runs/{run_id}`
 
 ```json

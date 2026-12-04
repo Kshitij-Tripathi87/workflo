@@ -426,3 +426,17 @@ Before running this code against an existing PostgreSQL deployment, run `python 
 | Existing PostgreSQL RLS integration test | Failed on its existing policy-count assertion, which expects eight policies and finds nine. BL-02 remains a separate API-key service repair. |
 
 **Remaining integration.** Run admission, cancellation, receipt and evidence handlers require the strict M1 services. Operator enrollment and runner revocation require the runner registry. The protected routes return `503 SERVICE_UNAVAILABLE` when the required service is absent. Foreign project and scoped run lookups return `404` where the backing resource can be checked. The authorization tests cover those boundaries and leave full M1 dispatch, resource operations and acceptance open.
+
+## P6 — Strict M1 run admission (2026-12-04)
+
+Base `4a7127a` on the organization implementation branch. `POST /v2/runs` now validates a structured request, a full immutable GitHub SHA, project binding, and a required idempotency key. A trusted strict authority must approve the exact source/commit, profile/image, policy and selected runner before admission. PostgreSQL commits the run, initial `ADMITTED` attempt, strict dispatch intent and audit event together. The idempotency key is stored as a digest and scoped by authenticated project and actor. `GET /v2/runs/{id}` reads admitted records from the project-scoped strict store.
+
+Run the existing PostgreSQL schema bootstrap as the schema owner to create `m1_runs`, `m1_run_attempts` and `m1_dispatch_intents` with forced project RLS. Grant the non-owner API runtime role `SELECT, INSERT` on the three tables. The strict intent store is separate from the V1 outbox. The compatibility dispatcher cannot claim a strict intent.
+
+| Check | Result |
+|---|---|
+| M1 admission and authorization suites on PostgreSQL 16.16 | 7 passed under a non-owner, non-superuser, non-BYPASSRLS runtime role. Verified atomic rollback, concurrent idempotency, replay conflict, scope, cross-project isolation, policy/resource rejection, safe dependency failure and V1 outbox separation. |
+| Full control-plane suite with SQLite | 185 passed. Eight PostgreSQL-only tests ran separately on PostgreSQL. |
+| Existing PostgreSQL RLS integration test | Failed on the existing assertion expecting eight policies where the legacy guard reports nine. The separate BL-02 API-key service repair remains outside this change. |
+
+**Blocker.** The checked-in control plane has no authenticated M1 runner registry/claim service and no deployed source, policy and runner approval provider. The default app returns `503` for new strict submissions. PostgreSQL positive cases use explicitly configured synthetic approvals and exercise real persistence and isolation. Real runner claims, signed assignments, Firecracker/KVM execution, cancellation, and receipt/evidence delivery still require their corresponding integration work.

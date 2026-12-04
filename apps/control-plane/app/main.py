@@ -31,6 +31,7 @@ from app.core.crypto import utc_now, verify_access_token
 from app.core.security import verify_bearer_token
 from app.core.startup_guards import enforce_production_config, is_production
 from app.services.native_oauth import OPERATOR_SCOPE, is_personal_owner, personal_project
+from app.services.m1_admission import StrictAdmissionAuthority
 
 
 @asynccontextmanager
@@ -67,7 +68,7 @@ async def lifespan(app: FastAPI):
             pass
 
 
-def create_app() -> FastAPI:
+def create_app(*, strict_admission_authority: StrictAdmissionAuthority | None = None) -> FastAPI:
     # Fail closed: if this process is declared production, an unsafe posture
     # (placeholder JWT secret, RLS off, credential encryption unavailable)
     # aborts startup here instead of serving traffic with a silent downgrade.
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
         description="The orchestration API for the Tenant Shield multi-tenant testing platform.",
         lifespan=lifespan,
     )
+    app.state.strict_admission_authority = strict_admission_authority
 
     origins = [
         origin.strip()

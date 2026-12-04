@@ -7,12 +7,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import utc_now, verify_access_token, verify_token
 from app.db.database import get_db
-from app.db.models import NativeOAuthGrant, OAuthToken, Project, TestRun, User
+from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, NativeOAuthGrant, OAuthToken, Project, User
+from app.services import m1_admission
 from app.services.native_oauth import NATIVE_AUDIENCE, NATIVE_CLIENT, OPERATOR_SCOPE, is_personal_owner, personal_project
 
 
@@ -134,7 +136,7 @@ async def projects(principal: ProjectReader, db: Database):
     return {"items": [{"project_id": principal.project.id, "name": principal.project.name, "role": "owner"}], "next_cursor": None}
 
 
-async def check_requested_project(request: Request, principal: Principal) -> None:
+async def check_requested_project(request: Request, principal: Principal) -> dict:
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > 64 * 1024:
@@ -148,30 +150,70 @@ async def check_requested_project(request: Request, principal: Principal) -> Non
         raise M1AuthorizationError(400, "INVALID_REQUEST", "A project ID is required.")
     if payload["project_id"] != principal.project.id:
         raise hidden_resource()
+    return payload
 
 
-async def check_run_project(run_id: str, principal: Principal, db: AsyncSession) -> None:
-    run = await db.scalar(select(TestRun.id).where(
-        TestRun.id == run_id, TestRun.project_id == principal.project.id,
+async def check_run_project(run_id: str, principal: Principal, db: AsyncSession) -> M1Run:
+    try:
+        await m1_admission.require_store(db)
+    except m1_admission.AdmissionRejected as exc:
+        raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
+    run = await db.scalar(select(M1Run).where(
+        M1Run.id == run_id, M1Run.project_id == principal.project.id,
     ))
     if run is None:
         raise hidden_resource()
+    return run
 
 
-# Resource handlers use these authorization checks before returning unavailable.
-# The current dispatcher and receipt store implement the compatibility path.
-
-
-@router.post("/runs")
-async def create_run(request: Request, principal: RunWriter):
-    await check_requested_project(request, principal)
-    raise unavailable()
+@router.post("/runs", status_code=201)
+async def create_run(request: Request, principal: RunWriter, db: Database):
+    payload = await check_requested_project(request, principal)
+    keys = request.headers.getlist("Idempotency-Key")
+    if not keys:
+        raise M1AuthorizationError(428, "IDEMPOTENCY_KEY_REQUIRED", "An idempotency key is required.")
+    if len(keys) != 1 or not m1_admission.KEY_PATTERN.fullmatch(keys[0]):
+        raise M1AuthorizationError(400, "INVALID_REQUEST", "The idempotency key is invalid.")
+    if "schema_version" in payload and payload["schema_version"] != "2":
+        raise M1AuthorizationError(400, "SCHEMA_VERSION_UNSUPPORTED", "Unsupported run schema version.")
+    try:
+        submission = m1_admission.RunAdmissionRequest.model_validate(payload)
+    except ValidationError as exc:
+        if any(error["loc"] == ("source", "commit") for error in exc.errors(include_input=False)):
+            raise M1AuthorizationError(400, "INVALID_COMMIT_ID", "A full lowercase Git commit SHA is required.") from None
+        raise M1AuthorizationError(400, "INVALID_REQUEST", "The strict run request is invalid.") from None
+    try:
+        output, replayed = await m1_admission.admit(
+            db, submission, project_id=principal.project.id, org_id=principal.project.org_id,
+            actor_id=principal.user.id, key=keys[0], authority=request.app.state.strict_admission_authority,
+        )
+    except m1_admission.AdmissionRejected as exc:
+        raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
+    output["correlation_id"] = request.state.request_id
+    if replayed:
+        return JSONResponse(status_code=200, content=output, headers={"Idempotent-Replay": "true"})
+    return output
 
 
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str, principal: RunReader, db: Database):
-    await check_run_project(run_id, principal, db)
-    raise unavailable()
+    run = await check_run_project(run_id, principal, db)
+    attempts = (await db.execute(select(M1RunAttempt, M1DispatchIntent.runner_id).outerjoin(
+        M1DispatchIntent, (M1DispatchIntent.attempt_id == M1RunAttempt.id)
+        & (M1DispatchIntent.project_id == M1RunAttempt.project_id),
+    ).where(M1RunAttempt.run_id == run.id, M1RunAttempt.project_id == run.project_id)
+        .order_by(M1RunAttempt.number))).all()
+    if not attempts:
+        raise unavailable()
+    return {
+        "run_id": run.id, "state": attempts[-1][0].state, "cancel_requested": False,
+        "attempts": [{"attempt_id": attempt.id, "number": attempt.number, "state": attempt.state,
+                      "runner_id": runner_id, "sandbox_id": None, "started_at": None}
+                     for attempt, runner_id in attempts],
+        "outcome": None, "source": run.request_json["source"],
+        "policy_digest": run.request_json["policy"]["digest"], "receipt_available": False,
+        "updated_at": m1_admission.timestamp(run.created_at),
+    }
 
 
 @router.post("/runs/{run_id}/cancel")

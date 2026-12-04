@@ -105,4 +105,21 @@ CREATE POLICY tenant_isolation_audit_insert ON audit_events
     FOR INSERT
     WITH CHECK (true);
 
+-- Strict admission is project-scoped, including its private dispatch intent.
+DO $$ DECLARE
+    table_name text;
+BEGIN
+    FOREACH table_name IN ARRAY ARRAY['m1_runs', 'm1_run_attempts', 'm1_dispatch_intents'] LOOP
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('DROP POLICY IF EXISTS m1_project_isolation ON %I', table_name);
+        EXECUTE format(
+            'CREATE POLICY m1_project_isolation ON %I ' ||
+            'USING (project_id = NULLIF(current_setting(''app.current_project_id'', true), '''')) ' ||
+            'WITH CHECK (project_id = NULLIF(current_setting(''app.current_project_id'', true), ''''))',
+            table_name
+        );
+    END LOOP;
+END $$;
+
 COMMIT;

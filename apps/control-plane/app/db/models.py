@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
     String, Integer, Float, Text, DateTime, ForeignKey, JSON, Boolean,
-    UniqueConstraint,
+    ForeignKeyConstraint, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -110,6 +110,60 @@ class TestRun(Base):
     __table_args__ = (
         UniqueConstraint("project_id", "idempotency_key", name="uq_runs_project_idempotency"),
     )
+
+
+class M1Run(Base):
+    """An immutable admission request for the strict runner plane."""
+
+    __tablename__ = "m1_runs"
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        UniqueConstraint("project_id", "requested_by", "key_digest", name="uq_m1_run_idempotency"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    requested_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    key_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    request_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    policy_bundle: Mapped[dict] = mapped_column(JSON, nullable=False)
+    image_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunAttempt(Base):
+    __tablename__ = "m1_run_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(["run_id", "project_id"], ["m1_runs.id", "m1_runs.project_id"], ondelete="CASCADE"),
+        UniqueConstraint("id", "run_id", "project_id"),
+        UniqueConstraint("run_id", "number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class M1DispatchIntent(Base):
+    """Project-scoped runner claim input, isolated from the compatibility outbox."""
+
+    __tablename__ = "m1_dispatch_intents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "run_id", "project_id"],
+            ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    runner_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class TestResultRecord(Base):
