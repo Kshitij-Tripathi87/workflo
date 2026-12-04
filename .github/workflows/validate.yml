@@ -87,6 +87,7 @@ jobs:
         with:
           sarif_file: ./reports/validation_report.sarif
           category: validate-phase2
+        continue-on-error: true # Reports are also retained as workflow artifacts.
 
       - name: Upload report artifacts
         if: always()
@@ -97,7 +98,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Fail job on critical findings or gate failures
-        if: steps.validate.outcome == 'failure'
+        if: always() && steps.validate.outcome == 'failure'
         run: |
           echo "::error::Architecture review found critical/high issues or gate failures. See SARIF for details."
           exit 1
