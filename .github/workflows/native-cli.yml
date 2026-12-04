@@ -37,7 +37,18 @@ jobs:
           go-version-file: apps/workflo-cli-go/go.mod
           cache: false
       - name: Check formatting
-        run: test -z "$(gofmt -l cmd internal)"
+        run: |
+          files="$(gofmt -l cmd internal)"
+          if [ -n "$files" ]; then
+            echo "Go files require gofmt:"
+            printf '%s\n' "$files"
+            while IFS= read -r file; do
+              [ -n "$file" ] && gofmt -d "$file"
+            done <<< "$files"
+            exit 1
+          fi
+      - name: Check module tidy
+        run: go mod tidy -diff
       - name: Test and vet
         run: |
           go test -race -count=1 ./...
