@@ -109,8 +109,11 @@ def sign_access_token(claims: dict) -> str:
 
     header = {"alg": settings.jwt_algorithm, "typ": "JWT"}
     payload = dict(claims)
+    if "jti" not in payload:
+        payload["jti"] = secrets.token_urlsafe(24)
     if "exp" not in payload:
-        payload["exp"] = int((utc_now() + timedelta(minutes=settings.jwt_expire_minutes)).timestamp())
+        expires_at = utc_now() + timedelta(minutes=settings.jwt_expire_minutes)
+        payload["exp"] = int(expires_at.replace(tzinfo=timezone.utc).timestamp())
     signing_input = _b64url(json.dumps(header, separators=(",", ":")).encode()) + "." + _b64url(
         json.dumps(payload, separators=(",", ":")).encode()
     )
@@ -118,7 +121,7 @@ def sign_access_token(claims: dict) -> str:
     return f"{signing_input}.{_b64url(sig)}"
 
 
-def verify_access_token(raw_token: str) -> dict | None:
+def verify_access_token(raw_token: str, *, allow_expired: bool = False) -> dict | None:
     """Verify an HS256 JWT access token. Returns claims or None."""
     import base64
     import hmac
@@ -139,11 +142,16 @@ def verify_access_token(raw_token: str) -> dict | None:
         supplied = base64.urlsafe_b64decode(sig_b64 + "=" * (-len(sig_b64) % 4))
         if not hmac.compare_digest(expected, supplied):
             return None
+        header = json.loads(base64.urlsafe_b64decode(header_b64 + "=" * (-len(header_b64) % 4)))
+        if not isinstance(header, dict) or header.get("alg") != "HS256":
+            return None
         payload = json.loads(base64.urlsafe_b64decode(payload_b64 + "=" * (-len(payload_b64) % 4)))
         if not isinstance(payload, dict):
             return None
         exp = payload.get("exp")
-        if isinstance(exp, (int, float)) and exp < utc_now().timestamp():
+        if type(exp) is not int:
+            return None
+        if not allow_expired and exp <= utc_now().replace(tzinfo=timezone.utc).timestamp():
             return None
         return payload
     except Exception:

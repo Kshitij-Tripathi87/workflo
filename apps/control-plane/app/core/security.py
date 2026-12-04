@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.services.api_key_service import ApiKeyService
 from app.db.models import ApiKey, OAuthToken, User
-from app.core.crypto import verify_token, verify_access_token
+from app.core.crypto import utc_now, verify_token, verify_access_token
 
 
 _API_KEY_HEADERS = ("X-Workflo-Key", "X-API-Key", "X-TenantShield-Key")
@@ -122,15 +122,24 @@ async def verify_bearer_token(
     # though only the caller's own rows can ever match.
     stmt = select(OAuthToken).where(
         OAuthToken.user_id == str(subject),
-        OAuthToken.revoked_at.is_(None),
+        OAuthToken.access_token_expires_at > utc_now(),
     )
+    unique_jwt = bool(claims.get("jti"))
+    if unique_jwt:
+        stmt = stmt.where(OAuthToken.revoked_at.is_(None))
     records = (await db.execute(stmt)).scalars().all()
     record = None
     for t in records:
         stored_access = await envelope.reveal(db, t.organization_id, t.access_token_hash)
         if verify_token(raw_token, stored_access):
+            if not unique_jwt and (record is not None or t.revoked_at is not None):
+                # Pre-jti issuers could mint the same bytes for two grants.
+                # Require fresh login instead of authenticating an ambiguous JWT.
+                record = None
+                break
             record = t
-            break
+            if unique_jwt:
+                break
     if not record:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

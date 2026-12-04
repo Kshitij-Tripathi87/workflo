@@ -12,7 +12,9 @@ generation.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Optional
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse
@@ -42,10 +44,22 @@ from app.api.v1.auth import (
     utc_now,
     verify_token,
 )
-from app.core.crypto import utc_now as _utc_now
 from app.core.rate_limit import check_credential_rate_limit
 from app.db.database import get_db
-from app.db.models import Organization, User
+from app.db.models import NativeDeviceCode, NativeOAuthGrant, Organization, Project, User
+from app.services.native_oauth import (
+    NATIVE_AUDIENCE,
+    NATIVE_CLIENT,
+    OPERATOR_SCOPE,
+    find_native_access,
+    find_native_refresh,
+    is_personal_owner,
+    lock_native_family,
+    personal_project,
+    refresh_digest,
+    revoke_native_token,
+    revoke_token_family,
+)
 
 
 router = APIRouter(tags=["oauth"])
@@ -108,7 +122,14 @@ async def oauth_device_authorize(
 ):
     """RFC 8628 Section 3.1 — request a device authorization code."""
     get_client_config(client_id)
-    scopes = parse_scopes(scope, client_id)
+    requested_scopes = scope.split() if scope else []
+    operator_requested = client_id == NATIVE_CLIENT and OPERATOR_SCOPE in requested_scopes
+    if operator_requested:
+        requested_scopes = [item for item in requested_scopes if item != OPERATOR_SCOPE]
+        scopes = parse_scopes(" ".join(requested_scopes), client_id) if requested_scopes else []
+        scopes.append(OPERATOR_SCOPE)
+    else:
+        scopes = parse_scopes(scope, client_id)
 
     device_code = generate_device_code()
     user_code = generate_user_code()
@@ -127,6 +148,9 @@ async def oauth_device_authorize(
         expires_at=device_code_expiry(DEVICE_CODE_EXPIRY_SECONDS),
     )
     db.add(dc)
+    if client_id == NATIVE_CLIENT:
+        await db.flush()
+        db.add(NativeDeviceCode(id=dc.id))
     await db.commit()
 
     return DeviceCodeResponse(
@@ -174,7 +198,7 @@ async def _handle_device_code_grant(
     if not device_code:
         return _error("invalid_request", "device_code required")
 
-    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code)
+    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code).with_for_update()
     result = await db.execute(stmt)
     dc = result.scalar_one_or_none()
 
@@ -194,6 +218,19 @@ async def _handle_device_code_grant(
     user = await db.get(User, dc.user_id)
     if not user:
         return _error("invalid_grant", "Approving user no longer exists")
+
+    if client_id == NATIVE_CLIENT and await db.get(NativeDeviceCode, dc.id):
+        project = await personal_project(db, user)
+        if project is not None:
+            if OPERATOR_SCOPE in dc.scopes and not await is_personal_owner(db, user, project):
+                return _error("invalid_grant", "Operator authorization is no longer valid")
+            expires_at = refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS)
+            token, response = await _issue_native_token(db, user, project, dc.scopes, expires_at)
+            dc.token_id = token.id
+            await db.commit()
+            return response
+        if user.project_id or OPERATOR_SCOPE in dc.scopes:
+            return _error("invalid_grant", "Personal project is unavailable")
 
     project = await resolve_user_workspace(db, user)
     org = await db.get(Organization, user.org_id) if user.org_id else None
@@ -239,7 +276,11 @@ async def _handle_refresh_grant(
     if not refresh_token:
         return _error("invalid_request", "refresh_token required")
 
-    stmt = select(OAuthToken)
+    native_token = await find_native_refresh(db, refresh_token, client_id)
+    if native_token is not None:
+        return await refresh_native_device_session(db, native_token, scope)
+
+    stmt = select(OAuthToken).where(OAuthToken.client_id == client_id)
     result = await db.execute(stmt)
     tokens = result.scalars().all()
 
@@ -305,6 +346,76 @@ async def _handle_refresh_grant(
     )
 
 
+async def _issue_native_token(
+    db: AsyncSession,
+    user: User,
+    project: Project,
+    scopes: list[str],
+    refresh_expires_at: datetime,
+    family_id: str | None = None,
+) -> tuple[OAuthToken, TokenResponse]:
+    token_id = str(uuid4())
+    org = await db.get(Organization, project.org_id)
+    claims = build_access_token_claims(user, org, project, NATIVE_CLIENT, scopes)
+    claims.update(jti=token_id, aud=NATIVE_AUDIENCE)
+    access_token = sign_access_token(claims)
+    refresh_token = generate_refresh_token()
+    token = OAuthToken(
+        id=token_id,
+        user_id=user.id,
+        client_id=NATIVE_CLIENT,
+        organization_id=project.org_id,
+        workspace_id=project.id,
+        scopes=scopes,
+        access_token_hash=hash_token(access_token),
+        refresh_token_hash=hash_token(refresh_token),
+        access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
+        refresh_token_expires_at=refresh_expires_at,
+    )
+    db.add(token)
+    await db.flush()
+    db.add(NativeOAuthGrant(
+        id=token_id, family_id=family_id or token_id, refresh_digest=refresh_digest(refresh_token),
+    ))
+    return token, TokenResponse(
+        access_token=access_token, expires_in=ACCESS_TOKEN_EXPIRY_MINUTES * 60,
+        refresh_token=refresh_token, scope=" ".join(scopes),
+    )
+
+
+async def refresh_native_device_session(
+    db: AsyncSession, token: OAuthToken, scope: str | None,
+):
+    grant = await lock_native_family(db, token)
+    if grant is None:
+        return _error("invalid_grant", "Invalid refresh token")
+    if token.revoked_at is not None:
+        await revoke_token_family(db, grant)
+        await db.commit()
+        return _error("invalid_grant", "Token has been revoked")
+    if utc_now() >= token.refresh_token_expires_at:
+        return _error("invalid_grant", "Refresh token has expired")
+
+    user = await db.get(User, token.user_id)
+    project = await personal_project(db, user) if user else None
+    if project is None or project.id != token.workspace_id or project.org_id != token.organization_id:
+        await revoke_token_family(db, grant)
+        await db.commit()
+        return _error("invalid_grant", "Personal project is unavailable")
+
+    scopes = scope.split() if scope else token.scopes
+    if not set(scopes).issubset(token.scopes):
+        return _error("invalid_scope", "Requested scopes were not granted")
+    if OPERATOR_SCOPE in scopes and not await is_personal_owner(db, user, project):
+        return _error("invalid_grant", "Operator authorization is no longer valid")
+    token.revoked_at = utc_now()
+    _, response = await _issue_native_token(
+        db, user, project, scopes, token.refresh_token_expires_at, grant.family_id,
+    )
+    await db.commit()
+    return response
+
+
 @router.post("/oauth/revoke")
 async def oauth_revoke(
     request: Request,
@@ -322,7 +433,10 @@ async def oauth_revoke(
         return limited
     get_client_config(client_id)
 
-    stmt = select(OAuthToken)
+    if await revoke_native_grant(db, token, token_type_hint, client_id):
+        return {"revoked": True}
+
+    stmt = select(OAuthToken).where(OAuthToken.client_id == client_id)
     result = await db.execute(stmt)
     tokens = result.scalars().all()
 
@@ -341,3 +455,18 @@ async def oauth_revoke(
         await db.commit()
 
     return {"revoked": revoked}
+
+
+async def revoke_native_grant(
+    db: AsyncSession, token: str, token_type_hint: str | None, client_id: str,
+) -> bool:
+    native = None
+    if token_type_hint in (None, "refresh_token"):
+        native = await find_native_refresh(db, token, client_id)
+    if native is None and token_type_hint in (None, "access_token"):
+        native = await find_native_access(db, token, client_id)
+    if native is None:
+        return False
+    await revoke_native_token(db, native)
+    await db.commit()
+    return True

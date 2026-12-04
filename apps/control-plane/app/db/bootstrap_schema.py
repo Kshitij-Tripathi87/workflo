@@ -30,6 +30,19 @@ async def bootstrap_schema() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Existing installs used VARCHAR(128), which cannot store the sealed
+        # Argon2 value. Widen only when the old column definition is present.
+        await conn.execute(text("""
+            DO $$ BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = current_schema() AND table_name = 'users'
+                      AND column_name = 'password_hash' AND data_type = 'character varying'
+                ) THEN
+                    ALTER TABLE users ALTER COLUMN password_hash TYPE TEXT;
+                END IF;
+            END $$;
+        """))
 
     # In a source checkout, the SQL is next to the control-plane project.
     # In the container image, the package is installed into site-packages and

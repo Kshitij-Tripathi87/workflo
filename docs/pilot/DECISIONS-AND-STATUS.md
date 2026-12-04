@@ -408,3 +408,21 @@ Verification used base `2962728d2a786aa75998318914b0dd85e5aa14f1` on `docs/m1-v2
 | `python -m pytest -q tests/test_postgres_rls_integration.py` on the same PostgreSQL instance | 1 failed. The test expects eight policies and found nine. A separate service probe reproduced BL-02: `ApiKeyService.create_key` committed then failed to refresh its row under forced RLS. |
 
 **Implementation blockers.** The current control plane does not mount an M1 `/v2` router. Its existing device endpoint advertises 900 seconds while the JWT was signed for 3,600 seconds in local configuration. The existing bearer verifier accepted the signed token after its stored expiry. Browser and device grants issued to the same user with the same scopes in the same second also produced the same JWT. Revoking the device grant left the token usable through the browser grant. Audience and unique token ID binding, stored-expiry enforcement, and grant-family revocation therefore require implementation before AUTH-02, AUTH-03 and AUTH-12 can pass against `/v2`. P5.7/BL-02 retains its separate authorization and review requirements.
+
+## D-AUTH-2 — Live authorization implementation (2026-12-04)
+
+Base `c8678cd` on `impl/m1-v2-authorization`. The control plane now mounts all 11 user and operator authorization checks in the M1 contract. `/v2/me` and `/v2/projects` serve the authenticated personal project. Run lookup uses the bound project in both the SQL predicate and the transaction-local RLS context. Operator scopes require explicit browser consent and a current personal-project owner check.
+
+Native device access JWTs use the `workflo-v2` audience, a unique ID bound to the persisted grant, and a signed 900-second lifetime. The bearer verifier also enforces stored expiry and rejects ambiguous pre-change JWTs. Native refresh rotates under a PostgreSQL family lock, retains the original 30-day deadline, and revokes the family on replay. The existing OAuth and V1 paths and token form/response fields remain available. Native rotation and revocation also apply when the same grant is used through the V1 compatibility endpoints.
+
+Before running this code against an existing PostgreSQL deployment, run `python -m app.db.bootstrap_schema` from `apps/control-plane` with the schema-owner connection. Grant the runtime role `SELECT, INSERT` on `native_device_codes` and `SELECT, INSERT, UPDATE` on `native_oauth_grants`, where `UPDATE` permits PostgreSQL row locks. Bootstrap creates the two tables and widens the existing `users.password_hash` column to hold sealed Argon2 values. PostgreSQL exposed the old `VARCHAR(128)` limit during encrypted signup. V1 signup and login now bind the appropriate RLS context before workspace operations. A fresh native device login is needed to obtain a `/v2`-audience token.
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q tests/test_v2_authorization_postgres.py` on PostgreSQL 16.16 | 4 passed with a non-owner, non-superuser, non-BYPASSRLS runtime role. Covered 11 missing-scope denials, two-project isolation, scope intersection, operator consent and owner changes, stored expiry, concurrent refresh replay, family revocation, and V1 compatibility. The disposable container was removed. |
+| Full control-plane suite with SQLite | 185 passed. Its five PostgreSQL-only tests were run separately against PostgreSQL. |
+| Frozen V1 schema examples `python -m pytest -q packages/workflo-schema/tests/test_api.py` | 75 passed. |
+| Native CLI `go test -count=1 ./...` and `go vet ./...` | Passed on Windows Go 1.25.5. |
+| Existing PostgreSQL RLS integration test | Failed on its existing policy-count assertion, which expects eight policies and finds nine. BL-02 remains a separate API-key service repair. |
+
+**Remaining integration.** Run admission, cancellation, receipt and evidence handlers require the strict M1 services. Operator enrollment and runner revocation require the runner registry. The protected routes return `503 SERVICE_UNAVAILABLE` when the required service is absent. Foreign project and scoped run lookups return `404` where the backing resource can be checked. The authorization tests cover those boundaries and leave full M1 dispatch, resource operations and acceptance open.

@@ -15,21 +15,25 @@ OAuth 2.0 Device Authorization Grant (RFC 8628) endpoints:
 - POST /v1/auth/token/revoke       — Revoke token
 """
 
-from datetime import datetime
+import json
+from datetime import datetime, timezone
 from typing import Optional
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.database import get_db
+from app.db.database import get_db, set_tenant_context
 from app.core.config import settings
 from app.core.startup_guards import is_production
 from app.db.models import (
     ApiKey,
     DeviceCode,
+    NativeDeviceCode,
     OAuthToken,
     Organization,
     Project,
@@ -38,6 +42,7 @@ from app.db.models import (
 from app.services.api_key_service import ApiKeyService
 from app.services.audit_service import record_event
 from app.core import envelope
+from app.services.native_oauth import find_native_refresh
 from app.core.crypto import (
     hash_api_key,
     hash_password,
@@ -118,6 +123,12 @@ class RevokeTokenResponse(BaseModel):
     revoked: bool
 
 
+def _v1_token_response(response):
+    if isinstance(response, JSONResponse):
+        raise HTTPException(status_code=response.status_code, detail=json.loads(response.body))
+    return response
+
+
 # ---- Helper Functions ----
 
 def get_client_config(client_id: str) -> dict:
@@ -147,6 +158,7 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
     so concurrent first-time seeding must converge on one row. On an
     IntegrityError (lost the race), roll back and adopt the winner's row.
     """
+    await set_tenant_context(db, "default")
     project = await db.get(Project, "default")
     if project:
         return project
@@ -159,6 +171,7 @@ async def get_or_create_demo_project(db: AsyncSession) -> Project:
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        await set_tenant_context(db, "default")
         project = await db.get(Project, "default")
     return project
 
@@ -176,6 +189,7 @@ def build_access_token_claims(
     attribution, key provisioning) use to identify the acting user — the
     token must carry the REAL user's identity, never a demo placeholder.
     """
+    issued_at = int(utc_now().replace(tzinfo=timezone.utc).timestamp())
     return {
         "sub": user.id,
         "email": user.email,
@@ -186,7 +200,8 @@ def build_access_token_claims(
         "workspace_name": workspace.name if workspace else None,
         "scopes": scopes,
         "iss": "cortex-control-plane",
-        "iat": int(utc_now().timestamp()),
+        "iat": issued_at,
+        "exp": issued_at + ACCESS_TOKEN_EXPIRY_MINUTES * 60,
     }
 
 
@@ -197,6 +212,7 @@ async def resolve_user_workspace(db: AsyncSession, user: User) -> Project:
     project (e.g. rows created before per-user projects existed).
     """
     if user.project_id:
+        await set_tenant_context(db, user.project_id)
         project = await db.get(Project, user.project_id)
         if project:
             return project
@@ -209,11 +225,13 @@ async def get_or_create_demo_key(db: AsyncSession) -> str:
     The raw key is a deterministic constant, so returning DEMO_RAW_KEY after
     a lost seeding race is always correct: the winner's row verifies it.
     """
-    stmt = select(ApiKey).where(ApiKey.label == DEMO_KEY_LABEL)
+    await set_tenant_context(db, "default")
+    stmt = select(ApiKey).where(ApiKey.project_id == "default", ApiKey.label == DEMO_KEY_LABEL)
     existing = (await db.execute(stmt)).scalar_one_or_none()
     if existing:
         return DEMO_RAW_KEY
     await get_or_create_demo_project(db)
+    await set_tenant_context(db, "default")
     record = ApiKey(
         project_id="default",
         key_hash=await envelope.protect_for_project(db, "default", hash_api_key(DEMO_RAW_KEY)),
@@ -322,6 +340,11 @@ async def poll_device_token(
     stmt = select(DeviceCode).where(DeviceCode.device_code == device_code)
     result = await db.execute(stmt)
     dc = result.scalar_one_or_none()
+
+    if dc and dc.client_id == client_id and await db.get(NativeDeviceCode, dc.id):
+        from app.api.oauth import _handle_device_code_grant
+
+        return _v1_token_response(await _handle_device_code_grant(db, device_code, client_id))
 
     if not dc:
         raise HTTPException(
@@ -448,6 +471,12 @@ async def refresh_token(
             },
         )
 
+    native = await find_native_refresh(db, refresh_token, client_id)
+    if native is not None:
+        from app.api.oauth import refresh_native_device_session
+
+        return _v1_token_response(await refresh_native_device_session(db, native, scope))
+
     # Look up token by refresh token hash
     stmt = select(OAuthToken)
     result = await db.execute(stmt)
@@ -560,6 +589,10 @@ async def revoke_token(
     db: AsyncSession = Depends(get_db),
 ):
     """Revoke an access or refresh token (RFC 7009)."""
+    from app.api.oauth import revoke_native_grant
+
+    if await revoke_native_grant(db, token, token_type_hint, client_id):
+        return RevokeTokenResponse(revoked=True)
     # Find token by hash
     stmt = select(OAuthToken)
     result = await db.execute(stmt)
@@ -645,7 +678,8 @@ async def signup(
 
     # Per-user project ownership: the user's own workspace project, bound
     # to their identity. Everything this user runs lands in their project.
-    project = Project(org_id=org.id, name=f"Workspace for {email}")
+    project = Project(id=str(uuid4()), org_id=org.id, name=f"Workspace for {email}")
+    await set_tenant_context(db, project.id)
     db.add(project)
     await db.flush()
     user.project_id = project.id
@@ -730,14 +764,14 @@ async def login(
     org = await db.get(Organization, user.org_id) if user.org_id else None
 
     # Create OAuth tokens
-    access_token = sign_access_token(
-        build_access_token_claims(
-            user, org, project, "workflo_cli",
-            ["openid", "profile", "offline_access",
-             "workflo:runs:create", "workflo:runs:read",
-             "workflo:receipts:read", "workflo:projects:read"],
-        )
+    claims = build_access_token_claims(
+        user, org, project, "workflo_cli",
+        ["openid", "profile", "offline_access",
+         "workflo:runs:create", "workflo:runs:read",
+         "workflo:receipts:read", "workflo:projects:read"],
     )
+    claims["auth_source"] = "browser"
+    access_token = sign_access_token(claims)
     refresh_token = generate_refresh_token()
 
     oauth_token = OAuthToken(

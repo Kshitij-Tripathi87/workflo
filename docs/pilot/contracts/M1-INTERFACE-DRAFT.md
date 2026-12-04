@@ -51,6 +51,7 @@ Messages are fixed server strings: no exception text, secrets, tokens, URLs with
 | `INVALID_STATE` | 409 | no | Transition not allowed (e.g. cancel completed run) |
 | `QUOTA_EXCEEDED` | 429 | yes | Project quota |
 | `RATE_LIMITED` | 429 | yes | `Retry-After` set |
+| `SERVICE_UNAVAILABLE` | 503 | yes | The required M1 service for an authorized operation is unavailable |
 | `REPOSITORY_ACCESS_DENIED` | 403 | no | Repository not authorized for project |
 | `PROFILE_NOT_APPROVED` | 422 | no | Unknown/unapproved profile version |
 | `POLICY_REJECTED` | 422 | no | Policy bundle invalid or not approved |

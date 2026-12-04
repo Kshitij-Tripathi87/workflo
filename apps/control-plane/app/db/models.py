@@ -192,6 +192,28 @@ class OAuthToken(Base):
     __table_args__ = ()
 
 
+class NativeDeviceCode(Base):
+    """Identifies device requests initiated on the native OAuth surface."""
+
+    __tablename__ = "native_device_codes"
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("device_codes.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class NativeOAuthGrant(Base):
+    """Native-only token lineage and lookup for revocation and rotation."""
+
+    __tablename__ = "native_oauth_grants"
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("oauth_tokens.id", ondelete="CASCADE"), primary_key=True
+    )
+    family_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    refresh_digest: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+
+
 class ProvisionedKey(Base):
     """A registered Ed25519 public key for receipt provenance.
 
@@ -295,7 +317,7 @@ class User(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)  # argon2id hash
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)  # sealed argon2id hash
     org_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"))
     project_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("projects.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

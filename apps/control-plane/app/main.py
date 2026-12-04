@@ -22,13 +22,15 @@ from app.api.v1.inference import router as inference_router
 from app.api.v1.voice import router as voice_router
 from app.api.v1.orgs import router as orgs_router
 from app.api.oauth import router as oauth_router
+from app.api.v2_authorization import M1AuthorizationError, authorization_error, router as v2_router
 from app.db.database import init_db, get_db, verify_production_database
 from app.db.queue import run_queue
-from app.db.models import DeviceCode
+from app.db.models import DeviceCode, NativeDeviceCode
 from app.core.config import settings
-from app.core.crypto import utc_now
+from app.core.crypto import utc_now, verify_access_token
 from app.core.security import verify_bearer_token
 from app.core.startup_guards import enforce_production_config, is_production
+from app.services.native_oauth import OPERATOR_SCOPE, is_personal_owner, personal_project
 
 
 @asynccontextmanager
@@ -105,6 +107,8 @@ def create_app() -> FastAPI:
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        if request.url.path.startswith("/v2/"):
+            response.headers["X-Correlation-Id"] = request_id
         return response
 
     app.include_router(health_router, prefix="/v1", tags=["health"])
@@ -120,6 +124,8 @@ def create_app() -> FastAPI:
     # Standard OAuth endpoints (RFC 8628/6749/7009) at root level for
     # cortex-auth client compatibility.
     app.include_router(oauth_router)
+    app.include_router(v2_router)
+    app.add_exception_handler(M1AuthorizationError, authorization_error)
 
     @app.get("/")
     async def root():
@@ -157,12 +163,17 @@ def create_app() -> FastAPI:
     # token and redirects to /login if absent; POST /device rejects the
     # submission without a valid Bearer token.
     @app.get("/device", response_class=HTMLResponse)
-    async def device_authorization_page(request: Request, user_code: str = ""):
+    async def device_authorization_page(user_code: str = "", db: AsyncSession = Depends(get_db)):
         """Show the device authorization page for user approval."""
+        device = await db.scalar(select(DeviceCode).where(DeviceCode.user_code == user_code))
+        scopes = device.scopes if device else []
+        operator = OPERATOR_SCOPE in scopes
         return HTMLResponse(content=DEVICE_AUTH_HTML.format(
             user_code=_html_escape(user_code),
-            client_name="workflo CLI",
-            scopes="workflo:runs:create workflo:runs:read workflo:receipts:read workflo:projects:read",
+            client_name=_html_escape(device.client_id if device else "Workflo CLI"),
+            scopes=_html_escape(" ".join(scopes)),
+            allow_action="allow_operator" if operator else "allow",
+            allow_label="Allow runner management" if operator else "Allow",
         ))
 
     @app.post("/device", response_class=HTMLResponse)
@@ -190,7 +201,7 @@ def create_app() -> FastAPI:
                 message="You must be signed in to authorize a device. Return to the login page and sign in first.",
             ))
 
-        stmt = select(DeviceCode).where(DeviceCode.user_code == user_code)
+        stmt = select(DeviceCode).where(DeviceCode.user_code == user_code).with_for_update()
         result = await db.execute(stmt)
         dc = result.scalar_one_or_none()
 
@@ -218,7 +229,26 @@ def create_app() -> FastAPI:
                 message="This code has already been used.",
             ))
 
-        if action == "allow":
+        operator_requested = OPERATOR_SCOPE in dc.scopes
+        if operator_requested and action != "deny":
+            claims = verify_access_token(access_token) or {}
+            project = await personal_project(db, user)
+            if (
+                action != "allow_operator"
+                or claims.get("auth_source") != "browser"
+                or not await db.get(NativeDeviceCode, dc.id)
+                or project is None
+                or claims.get("workspace_id") != project.id
+                or not await is_personal_owner(db, user, project)
+            ):
+                return HTMLResponse(content=DEVICE_AUTH_RESULT_HTML.format(
+                    title="Approval required",
+                    h1_class="error",
+                    h1_text="Approval required",
+                    message="Sign in as the personal project owner and explicitly approve runner management.",
+                ))
+
+        if action == ("allow_operator" if operator_requested else "allow"):
             dc.user_id = user.id
             dc.authorized_at = utc_now()
             await db.commit()
@@ -284,11 +314,12 @@ DEVICE_AUTH_HTML = """
         <div class="code-display">{user_code}</div>
         <p class="info"><strong>Client:</strong> {client_name}</p>
         <p class="info"><strong>Requested scopes:</strong> {scopes}</p>
+        <p class="info"><strong>Personal project:</strong> <span id="project-name"></span></p>
         <form method="post" id="approval-form">
             <input type="hidden" name="user_code" value="{user_code}">
             <input type="hidden" name="access_token" id="access-token" value="">
             <div class="btn-group">
-                <button type="submit" name="action" value="allow" class="btn-allow">Allow</button>
+                <button type="submit" name="action" value="{allow_action}" class="btn-allow">{allow_label}</button>
                 <button type="submit" name="action" value="deny" class="btn-deny">Deny</button>
             </div>
         </form>
@@ -305,6 +336,14 @@ DEVICE_AUTH_HTML = """
                 return;
             }}
             document.getElementById("access-token").value = token;
+            try {{
+                var encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+                var bytes = Uint8Array.from(atob(encoded), function (character) {{ return character.charCodeAt(0); }});
+                var claims = JSON.parse(new TextDecoder().decode(bytes));
+                document.getElementById("project-name").textContent = claims.workspace_name || claims.workspace_id || "";
+            }} catch (error) {{
+                document.getElementById("project-name").textContent = "Unavailable";
+            }}
         }})();
     </script>
 </body>
