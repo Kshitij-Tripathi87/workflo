@@ -455,3 +455,16 @@ Set `M1_TRUST_CONFIG_PATH` to a read-only deployment manifest and `M1_ASSIGNMENT
 | Existing PostgreSQL RLS integration test | Failed on the existing eight-versus-nine policy-count assertion. |
 
 **Remaining integration.** The real deployment still needs the trust manifest and assignment signer provisioned. The legacy Firecracker manager requires its own signed-assignment verification integration. Worker polling, assignment verification, lease heartbeat, completion, teardown, and controlled recovery remain open. This status does not establish a real KVM execution or permit automatic reuse of an expired lease.
+
+## P7/P8 — Signed worker assignment and lease lifecycle (2026-12-04)
+
+The worker polls over HTTPS, verifies the signed assignment against pinned Ed25519 public keys, and confirms the project, runner, exact source SHA, policy, image and lease before provisioning. The Firecracker adapter binds the assignment to local kernel and rootfs pins. Provisioning checks lease ownership before starting the VM and delivering the guest capability. While the guest workload runs, the worker renews the lease and requests teardown if it loses authority. It submits completion after host cleanup when the lease still permits it. The server stores the worker report under forced project RLS and permits retries of the same report with a fresh signed request nonce.
+
+Bootstrap `m1_worker_progress` as the schema owner with the existing RLS script. Add `SELECT, INSERT, UPDATE` on `m1_worker_progress` and `UPDATE` on `m1_runner_leases` and `m1_run_attempts` to the existing non-owner runtime grants. Install the worker package in the PostgreSQL test environment to exercise the signed client against the control plane.
+
+| Verification | Result |
+|---|---|
+| PostgreSQL 16.16 integration under the non-owner runtime role | 14 passed. Covered assignment-to-completion handoff, scope and project isolation, body and sequence binding, expiration, revocation, replay, and V1 API-key RLS. V1 key creation now refreshes the row within its tenant-scoped transaction. |
+| Linux worker suite | 149 passed, including fail-closed handling of a late renewal response. Three KVM tests skipped because `/dev/kvm` was absent. |
+
+**Remaining integration.** A deployment needs a trusted guest adapter that delivers the pinned repository source and runs the approved tests. The existing guest probe runs a fixed workload. A KVM host is required to verify real boot, isolation and cleanup. The worker reports await independent evidence and teardown verification and receipt issuance. The runner slot stays fenced until controlled recovery is available.

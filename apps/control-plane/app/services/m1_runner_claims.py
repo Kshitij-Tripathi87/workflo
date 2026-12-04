@@ -1,6 +1,7 @@
 """Signed runner requests, replay prevention, and exclusive strict leases."""
 
 from base64 import b64decode, urlsafe_b64encode
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import json
 import re
@@ -17,16 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import utc_now
 from app.db.database import set_tenant_context
-from app.db.models import AuditEvent, M1DispatchIntent, M1Run, M1RunAttempt, M1RunnerLease, M1RunnerNonce, M1RunnerPresence, Project
-from app.services.m1_admission import AdmissionModel, AdmissionRejected, Identifier, require_store, timestamp
-from app.services.m1_trust import M1Trust, RunnerRegistration, TrustConfig, hash_bytes
+from app.db.models import AuditEvent, M1DispatchIntent, M1Run, M1RunAttempt, M1RunnerLease, M1RunnerNonce, M1RunnerPresence, M1WorkerProgress, Project
+from app.services.m1_admission import AdmissionModel, AdmissionRejected, Digest, Identifier, require_store, timestamp
+from app.services.m1_trust import M1Trust, ProjectApproval, RunnerRegistration, TrustConfig, hash_bytes
 from workflo_schema.contracts import LifecycleState
-from workflo_schema.contracts.canonical import canonical_bytes
+from workflo_schema.contracts.canonical import canonical_bytes, digest_of
+from workflo_schema.contracts.m1_lease import ASSIGNMENT_CONTEXT, CLAIM_AUDIENCE, CLAIM_PATH, WorkerCompletionRequest, WorkerHeartbeat
 
 
-CLAIM_PATH = "/v2/runner/claims"
-CLAIM_AUDIENCE = "workflo-m1-claims"
-ASSIGNMENT_CONTEXT = b"workflo-m1-runner-assignment-v1\0"
 LEASE_SECONDS = 300
 SEGMENT = re.compile(r"[A-Za-z0-9_-]+")
 
@@ -38,7 +37,17 @@ class RunnerRequest(AdmissionModel):
     exp: int
     jti: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{16,128}$")]
     method: Literal["POST"]
-    path: Literal["/v2/runner/claims"]
+    path: Annotated[str, Field(max_length=128)]
+    body_digest: Digest | None = None
+
+
+@dataclass(frozen=True)
+class RunnerOperation:
+    request: RunnerRequest
+    registration: RunnerRegistration
+    project: ProjectApproval
+    organization: str
+    now: datetime
 
 
 def invalid_runner() -> AdmissionRejected:
@@ -51,7 +60,9 @@ def decode_segment(value: str) -> bytes:
     return b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
 
 
-def authenticate_runner(header: str, config: TrustConfig, now: datetime) -> tuple[RunnerRequest, RunnerRegistration]:
+def authenticate_runner(
+    header: str, config: TrustConfig, now: datetime, *, path: str, body_digest: str | None,
+) -> tuple[RunnerRequest, RunnerRegistration]:
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "runner" or len(token) > 4096:
         raise invalid_runner()
@@ -63,7 +74,10 @@ def authenticate_runner(header: str, config: TrustConfig, now: datetime) -> tupl
         request = RunnerRequest.model_validate_json(decode_segment(encoded_payload))
         registration = config.runners.get(request.sub)
         seconds = now.replace(tzinfo=timezone.utc).timestamp()
-        if registration is None or not (request.iat <= seconds < request.exp and 0 < request.exp - request.iat <= 300):
+        if (
+            registration is None or request.path != path or request.body_digest != body_digest
+            or not (request.iat <= seconds < request.exp and 0 < request.exp - request.iat <= 300)
+        ):
             raise invalid_runner()
         key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(registration.public_key_hex))
         key.verify(decode_segment(encoded_signature), f"{encoded_header}.{encoded_payload}".encode("ascii"))
@@ -72,10 +86,11 @@ def authenticate_runner(header: str, config: TrustConfig, now: datetime) -> tupl
         raise invalid_runner() from None
 
 
-async def claim(db: AsyncSession, header: str, trust: M1Trust) -> dict | None:
-    config, signing_key = trust.load()
+async def begin_operation(
+    db: AsyncSession, header: str, config: TrustConfig, *, path: str, body_digest: str | None = None,
+) -> RunnerOperation:
     now = utc_now()
-    request, registration = authenticate_runner(header, config, now)
+    request, registration = authenticate_runner(header, config, now, path=path, body_digest=body_digest)
     project_id = registration.project_id
     project = config.projects.get(project_id)
     if project is None or not registration.approved(project, now):
@@ -108,6 +123,14 @@ async def claim(db: AsyncSession, header: str, trust: M1Trust) -> dict | None:
     ).on_conflict_do_nothing().returning(M1RunnerNonce.nonce_digest))
     if consumed is None:
         raise invalid_runner()
+    return RunnerOperation(request, registration, project, organization, now)
+
+
+async def claim(db: AsyncSession, header: str, trust: M1Trust) -> dict | None:
+    config, signing_key = trust.load()
+    operation = await begin_operation(db, header, config, path=CLAIM_PATH)
+    request, registration, project, now = operation.request, operation.registration, operation.project, operation.now
+    project_id = registration.project_id
 
     # A lease stays exclusive even after expiry, until teardown/fencing can resolve it.
     occupied = await db.scalar(select(M1RunnerLease.attempt_id).where(
@@ -162,7 +185,7 @@ async def claim(db: AsyncSession, header: str, trust: M1Trust) -> dict | None:
     signature = signing_key.sign(ASSIGNMENT_CONTEXT + canonical_bytes(assignment))
     db.add(lease)
     db.add(AuditEvent(
-        actor_type="runner", actor_id=request.sub, organization_id=organization, project_id=project_id,
+        actor_type="runner", actor_id=request.sub, organization_id=operation.organization, project_id=project_id,
         action="run.assigned", resource_type="m1_run", resource_id=run.id, outcome="success",
     ))
     await db.commit()
@@ -170,3 +193,70 @@ async def claim(db: AsyncSession, header: str, trust: M1Trust) -> dict | None:
         "algorithm": "Ed25519", "key_id": hash_bytes(public_key),
         "value": urlsafe_b64encode(signature).rstrip(b"=").decode("ascii"),
     }}
+
+
+async def update_lease(
+    db: AsyncSession, header: str, trust: M1Trust, *, attempt_id: str,
+    path: str, body: bytes, payload: WorkerHeartbeat,
+) -> dict:
+    config, _ = trust.load()
+    operation = await begin_operation(db, header, config, path=path, body_digest=hash_bytes(body))
+    project_id = operation.registration.project_id
+    found = (await db.execute(select(M1RunnerLease, M1RunAttempt).join(
+        M1RunAttempt, (M1RunAttempt.id == M1RunnerLease.attempt_id)
+        & (M1RunAttempt.project_id == M1RunnerLease.project_id),
+    ).where(
+        M1RunnerLease.attempt_id == attempt_id, M1RunnerLease.project_id == project_id,
+        M1RunnerLease.runner_id == operation.request.sub,
+    ).with_for_update(of=M1RunnerLease))).one_or_none()
+    if found is None:
+        raise AdmissionRejected(404, "RESOURCE_NOT_FOUND", "Resource not found.")
+    lease, attempt = found
+    if lease.fencing_token != payload.fencing_token:
+        raise AdmissionRejected(409, "LEASE_EXPIRED", "The attempt lease is no longer valid.")
+
+    progress = await db.get(M1WorkerProgress, attempt_id)
+    submission = payload if isinstance(payload, WorkerCompletionRequest) else None
+    fingerprint = digest_of(submission.model_dump(mode="json")) if submission else None
+    if progress and progress.completion_digest is not None:
+        if submission and progress.completion_digest == fingerprint:
+            await db.commit()
+            return {"attempt_id": attempt_id, "completion_status": "recorded"}
+        raise AdmissionRejected(409, "INVALID_STATE", "Worker completion has already been recorded.")
+    now = utc_now()
+    if now >= lease.expires_at or not operation.registration.approved(operation.project, now):
+        raise AdmissionRejected(409, "LEASE_EXPIRED", "The attempt lease is no longer valid.")
+    if progress is None:
+        progress = M1WorkerProgress(attempt_id=attempt_id, run_id=lease.run_id, project_id=project_id, sequence=0)
+        db.add(progress)
+    if payload.sequence != progress.sequence + 1:
+        raise AdmissionRejected(409, "SEQUENCE_INVALID", "Unexpected runner lease sequence.")
+
+    if submission:
+        if progress.heartbeat_at is None:
+            raise AdmissionRejected(409, "INVALID_STATE", "A lease heartbeat must precede completion.")
+        progress.sequence = payload.sequence
+        progress.completion_digest = fingerprint
+        progress.completion_json = submission.result.model_dump(mode="json")
+        progress.submitted_at = now
+        # A worker report does not supply independent verification or a receipt.
+        if submission.result.status == "blocked" and attempt.state == LifecycleState.PROVISIONING.value:
+            attempt.state = LifecycleState.INFRASTRUCTURE_FAILED.value
+        db.add(AuditEvent(
+            actor_type="runner", actor_id=operation.request.sub, organization_id=operation.organization,
+            project_id=project_id, action="run.worker_reported", resource_type="m1_run",
+            resource_id=lease.run_id, outcome="success",
+        ))
+        await db.commit()
+        return {"attempt_id": attempt_id, "completion_status": "recorded"}
+
+    progress.sequence = payload.sequence
+    progress.heartbeat_at = now
+    if attempt.state == LifecycleState.ADMITTED.value:
+        attempt.state = LifecycleState.PROVISIONING.value
+    verified_until = operation.registration.verified_until.astimezone(timezone.utc).replace(tzinfo=None)
+    lease.expires_at = min(now + timedelta(seconds=LEASE_SECONDS), verified_until)
+    response = {"fencing_token": lease.fencing_token, "lease_expires_at": timestamp(lease.expires_at),
+                "cancel_requested": attempt.state == LifecycleState.CANCEL_REQUESTED.value}
+    await db.commit()
+    return response

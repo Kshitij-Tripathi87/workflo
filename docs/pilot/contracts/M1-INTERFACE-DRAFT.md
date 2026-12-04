@@ -13,7 +13,7 @@ Items marked **[DECISION]** need an owner choice.
 | Principal | Credential | May call | May not |
 |---|---|---|---|
 | User (CLI) | Workflo `/v2` audience OAuth device-flow access token (`Authorization: Bearer`) | User routes in §5, subject to §3b | Runner endpoints; act for another project |
-| Runner | Enrolled runner credential — **mechanism undecided (D-RA, §6.1)**: Option A mTLS client certificate, or Option B runner-held Ed25519 key with short-lived signed request tokens. Nothing in this draft selects one | `/v2/runners/me*`, `/v2/runner/claims`, `/v2/attempts/*` for its own leases | Create runs; read other runners' attempts |
+| Runner | Registered Ed25519 key with short-lived signed request tokens (§6.1) | `/v2/runner/claims` and heartbeat and completion for its own leases | Create runs; read other runners' attempts |
 | API key | Existing `X-API-Key` | `/v1/*` only | Any `/v2` route |
 | Operator | Verified user with `workflo:runners:manage` and current personal-project owner authority (§3b) | Enrollment-token management (§6.0) and runner revocation (§6.2) | Authenticate as a runner or operate on another project |
 
@@ -21,7 +21,7 @@ Scope (organization/project) is always derived server-side from the principal. C
 
 ## 2. Common conventions
 
-- JSON only; `Content-Type: application/json`; max request body 64 KiB (claims/complete: 1 MiB) **[DECISION]**.
+- JSON request bodies use `Content-Type: application/json`. The implemented heartbeat and completion routes accept at most 64 KiB. The claim route takes an empty body.
 - Every response carries `X-Correlation-Id`; clients may send `X-Request-Id`.
 - Mutations that create state require `Idempotency-Key` (1–128 chars, `[A-Za-z0-9._:-]`). Fingerprint = `sha256` of the canonical JSON body (ADR-0016). Same key + same fingerprint → original response (`200`, header `Idempotent-Replay: true`); same key + different fingerprint → `409 IDEMPOTENCY_CONFLICT`. Scope: (project, principal). Retention ≥ 24 h **[DECISION]**.
 - Timestamps: ISO-8601 UTC, millisecond precision, `Z` (ADR-0016).
@@ -226,22 +226,24 @@ The configured pilot uses option B. Runner public keys, projects, pools, approve
 
 For `POST /v2/runner/claims`, send `Authorization: Runner <compact JWS>` with `alg=EdDSA`, `typ=workflo-runner+jwt`, and claims `sub` (runner ID), `aud=workflo-m1-claims`, integer `iat` and `exp`, a fresh `jti`, `method=POST`, and `path=/v2/runner/claims`. Use HTTPS and an empty request body and query string. Sign with the registered runner key and set expiry at most five minutes after issuance. The database consumes the nonce once. A valid `204` poll establishes presence for 60 seconds. Keep polling while idle to remain eligible for admission.
 
+Heartbeat and completion use the same signed header with the exact attempt route as `path` and an additional `body_digest` claim. Compute `body_digest` as `sha256:` followed by the lowercase hex SHA-256 of the exact JSON request bytes. Send `Content-Type: application/json` and omit the query string. The server checks runner registration and project scope before looking up the lease. Sequence numbers start at 1 and increase by exactly 1 across heartbeat and completion. An expired lease or incorrect fencing token returns `409 LEASE_EXPIRED`. An out-of-order sequence returns `409 SEQUENCE_INVALID`. A missing attempt or a lease belonging to a different runner or project returns `404 RESOURCE_NOT_FOUND`.
+
 | Endpoint | Purpose | Key rules |
 |---|---|---|
 | `POST /v2/runners/enroll` | Exchange one-time token for runner identity | Token single-use, ≤ 1 h expiry, bound to project/pool; body carries runner public key + capability report; returns `runner_id` and credential metadata |
 | `GET /v2/runners/me` | Identity, pool, eligibility, revocation/drain state | Runner principal only |
 | `POST /v2/runners/me/capabilities` | Update capability/capacity report | Fields below |
 | `POST /v2/runner/claims` | Claim one eligible attempt | Implemented as a non-blocking poll. Returns `204` if none. One exclusive unresolved lease per runner. |
-| `POST /v2/attempts/{id}/heartbeat` | Renew lease | Requires `fencing_token` + monotonic `sequence`; returns new `lease_expires_at` and `cancel_requested` |
+| `POST /v2/attempts/{id}/heartbeat` | Confirm and renew lease | Implemented. Requires `fencing_token` and `sequence`. Returns `200` with `fencing_token`, `lease_expires_at`, and `cancel_requested`. The first heartbeat transitions `ADMITTED` to `PROVISIONING`. |
 | `POST /v2/attempts/{id}/events` | Append typed lifecycle/evidence metadata events | `RunEventV1` (ADR-0020), per-attempt monotonic `sequence_number`; duplicate (same seq + digest) idempotent; gap/replay → `SEQUENCE_INVALID` |
-| `POST /v2/attempts/{id}/complete` | Submit result, evidence manifest, teardown record, receipt | Current lease holder only; immutable terminal transition |
+| `POST /v2/attempts/{id}/complete` | Record the worker's completion report | Implemented. Requires the lease holder, an earlier heartbeat, `fencing_token`, `sequence`, and `result`. Returns `200` with `attempt_id` and `completion_status: "recorded"`. |
 | `POST /v2/attempts/{id}/fail` | Classified infrastructure failure | Current lease holder; retryable classes create a NEW attempt after fencing |
 | `POST /v2/runners/me/drain` | Stop new claims | Idempotent |
 | `POST /v2/runners/{id}/revoke` | Operator revokes runner | Immediate denial of claims/heartbeats/completions |
 
 **Capability report:** `os`, `arch`, `kernel`, `kvm: {present, rw}`, `firecracker: {version, sha256}`, `jailer: {version, sha256}`, `guest_images: [digest]`, `cgroup_v2`, `nftables`, `vsock`, `capacity: {vcpu, memory_mib, disk_mib, slots}`, `runner_version`, `protocol_versions`, `strict_eligible` (derived server-side, never trusted from runner alone **[DECISION: which capability claims require attestation vs self-report in M1]**).
 
-**Claim response:** `assignment` (signed, immutable), `lease`, and `signature`. The implemented `m1-claim-v1` assignment binds the run, attempt, sandbox, project, runner, pinned source, profile and image, frozen policy bundle, resource ceilings, issue time and lease. The detached Ed25519 signature covers `workflo-m1-runner-assignment-v1` followed by a NUL byte and the canonical JSON assignment. The key ID is the `sha256:` digest of the raw Ed25519 public key. A configured receiver must verify the signature and the lease before using the assignment. The following draft illustrates the expanded execution contract for the worker adapter:
+**Claim response:** `assignment` (signed, immutable), `lease`, and `signature`. The implemented `m1-claim-v1` assignment binds the run, attempt, sandbox, project, runner, pinned source, profile and image, frozen policy bundle, resource ceilings, issue time and lease. The detached Ed25519 signature covers `workflo-m1-runner-assignment-v1` followed by a NUL byte and the canonical JSON assignment. The key ID is the `sha256:` digest of the raw Ed25519 public key. The worker verifies against explicitly configured assignment public keys, checks that the two lease copies agree, and confirms the lease via heartbeat before provisioning. The Firecracker adapter binds the verified claim to local kernel and rootfs pins and passes a point-of-use verifier to the host manager. Source delivery and execution require a configured guest workload adapter. The following draft illustrates a possible expanded wire format:
 
 ```json
 {
@@ -264,7 +266,7 @@ For `POST /v2/runner/claims`, send `Authorization: Runner <compact JWS>` with `a
 
 Assignment canonicalization per ADR-0016; signature over canonical bytes with the **assignment key** (distinct from the receipt key). Relationship to existing `SandboxAssignmentV1` **[DECISION: extend V1 compatibly vs new V2 model]**.
 
-**Completion body:** `outcome` (RunOutcomeV1), `evidence_manifest` (EvidenceManifestV1, digest-bound), `teardown_record` (8 MicroVM checks, host-measured), `guest_report` (labelled untrusted), `artifact_digests`, `runtime_digests` (firecracker, jailer, kernel, rootfs), `assignment_digest`, `receipt_envelope` (DSSE v5). Server rejects with `TEARDOWN_NOT_VERIFIED` / `EVIDENCE_INVALID` / `RECEIPT_INVALID` as applicable and never rewrites receipt bytes.
+**Worker completion report:** `result.status` is `reported`, `blocked`, or `execution_failed`. A `reported` result carries a QA verdict, an evidence digest and an eight-check teardown report attributed to the host worker. The API stores the report immutably and exposes `worker_completion_status: "recorded"` through the project-scoped run status. An identical completion can be retried with a fresh request nonce and the same sequence. Conflicting completion data and later heartbeats return `409 INVALID_STATE`. Completion or lease expiry keeps the runner slot fenced until safe recovery is available. Independent lifecycle finalization, evidence and teardown verification, and DSSE receipt issuance remain pending.
 
 ## 7. Host ↔ guest protocol
 

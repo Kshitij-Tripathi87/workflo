@@ -14,9 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import utc_now, verify_access_token, verify_token
 from app.core.rate_limit import check_credential_rate_limit
 from app.db.database import get_db
-from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, NativeOAuthGrant, OAuthToken, Project, User
+from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, M1WorkerProgress, NativeOAuthGrant, OAuthToken, Project, User
 from app.services import m1_admission, m1_runner_claims
 from app.services.native_oauth import NATIVE_AUDIENCE, NATIVE_CLIENT, OPERATOR_SCOPE, is_personal_owner, personal_project
+from workflo_schema.contracts.m1_lease import CLAIM_PATH, WorkerCompletionRequest, WorkerHeartbeat
 
 
 router = APIRouter(prefix="/v2", tags=["M1 authorization"])
@@ -31,7 +32,7 @@ class M1AuthorizationError(Exception):
 
 
 async def authorization_error(request: Request, exc: M1AuthorizationError) -> JSONResponse:
-    scheme = "Runner" if request.url.path == m1_runner_claims.CLAIM_PATH else "Bearer"
+    scheme = "Runner" if request.url.path == CLAIM_PATH or request.url.path.startswith("/v2/attempts/") else "Bearer"
     headers = {"WWW-Authenticate": scheme} if exc.status == 401 else None
     return JSONResponse(status_code=exc.status, headers=headers, content={"error": {
         "code": exc.code,
@@ -138,12 +139,17 @@ async def projects(principal: ProjectReader, db: Database):
     return {"items": [{"project_id": principal.project.id, "name": principal.project.name, "role": "owner"}], "next_cursor": None}
 
 
-async def check_requested_project(request: Request, principal: Principal) -> dict:
+async def bounded_body(request: Request) -> bytes:
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > 64 * 1024:
             raise M1AuthorizationError(413, "PAYLOAD_TOO_LARGE", "The request body is too large.")
         body.extend(chunk)
+    return bytes(body)
+
+
+async def check_requested_project(request: Request, principal: Principal) -> dict:
+    body = await bounded_body(request)
     try:
         payload = json.loads(body)
     except ValueError:
@@ -207,6 +213,9 @@ async def get_run(run_id: str, principal: RunReader, db: Database):
         .order_by(M1RunAttempt.number))).all()
     if not attempts:
         raise unavailable()
+    progress = await db.scalar(select(M1WorkerProgress).where(
+        M1WorkerProgress.project_id == run.project_id, M1WorkerProgress.attempt_id == attempts[-1][0].id,
+    ))
     return {
         "run_id": run.id, "state": attempts[-1][0].state, "cancel_requested": False,
         "attempts": [{"attempt_id": attempt.id, "number": attempt.number, "state": attempt.state,
@@ -215,6 +224,7 @@ async def get_run(run_id: str, principal: RunReader, db: Database):
         "outcome": None, "source": run.request_json["source"],
         "policy_digest": run.request_json["policy"]["digest"], "receipt_available": False,
         "updated_at": m1_admission.timestamp(run.created_at),
+        "worker_completion_status": "recorded" if progress and progress.submitted_at else None,
     }
 
 
@@ -257,8 +267,7 @@ async def revoke_runner(id: str, principal: Operator):
     raise unavailable()
 
 
-@router.post("/runner/claims", responses={204: {"description": "No work is claimable"}})
-async def claim_strict_run(request: Request, db: Database):
+def runner_credentials(request: Request):
     trust = request.app.state.m1_trust
     if trust is None:
         raise unavailable()
@@ -266,19 +275,58 @@ async def claim_strict_run(request: Request, db: Database):
     if len(headers) != 1:
         raise M1AuthorizationError(401, "UNAUTHENTICATED", "A valid signed runner request is required.")
     if request.url.query:
-        raise M1AuthorizationError(400, "INVALID_REQUEST", "The claim request accepts no query parameters.")
+        raise M1AuthorizationError(400, "INVALID_REQUEST", "The runner request accepts no query parameters.")
+    return trust, headers[0]
+
+
+async def runner_rate_limit(request: Request) -> JSONResponse | None:
+    allowed, retry_after = check_credential_rate_limit(request.client.host if request.client else "unknown", "m1-claim")
+    if allowed:
+        return None
+    response = await authorization_error(request, M1AuthorizationError(429, "RATE_LIMITED", "Runner request rate limit exceeded."))
+    response.headers["Retry-After"] = str(retry_after)
+    return response
+
+
+@router.post("/runner/claims", responses={204: {"description": "No work is claimable"}})
+async def claim_strict_run(request: Request, db: Database):
+    trust, header = runner_credentials(request)
     async for chunk in request.stream():
         if chunk:
             raise M1AuthorizationError(400, "INVALID_REQUEST", "The claim request accepts no body.")
-    allowed, retry_after = check_credential_rate_limit(request.client.host if request.client else "unknown", "m1-claim")
-    if not allowed:
-        response = await authorization_error(request, M1AuthorizationError(429, "RATE_LIMITED", "Runner claim rate limit exceeded."))
-        response.headers["Retry-After"] = str(retry_after)
-        return response
+    if limited := await runner_rate_limit(request):
+        return limited
     try:
-        result = await m1_runner_claims.claim(db, headers[0], trust)
+        result = await m1_runner_claims.claim(db, header, trust)
     except m1_admission.AdmissionRejected as exc:
         raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
     if result is None:
         return Response(status_code=204)
     return result
+
+
+async def submit_worker_lease(request: Request, db: AsyncSession, attempt_id: str, model: type[WorkerHeartbeat]):
+    trust, header = runner_credentials(request)
+    if limited := await runner_rate_limit(request):
+        return limited
+    body = await bounded_body(request)
+    try:
+        payload = model.model_validate_json(body)
+    except ValidationError:
+        raise M1AuthorizationError(400, "INVALID_REQUEST", "Invalid worker lease payload.") from None
+    try:
+        return await m1_runner_claims.update_lease(
+            db, header, trust, attempt_id=attempt_id, path=request.url.path, body=body, payload=payload,
+        )
+    except m1_admission.AdmissionRejected as exc:
+        raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
+
+
+@router.post("/attempts/{attempt_id}/heartbeat")
+async def heartbeat(attempt_id: str, request: Request, db: Database):
+    return await submit_worker_lease(request, db, attempt_id, WorkerHeartbeat)
+
+
+@router.post("/attempts/{attempt_id}/complete")
+async def complete_attempt(attempt_id: str, request: Request, db: Database):
+    return await submit_worker_lease(request, db, attempt_id, WorkerCompletionRequest)

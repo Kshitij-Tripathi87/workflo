@@ -413,6 +413,8 @@ class SandboxManager:
         pinned: PinnedRuntime,
         capabilities: WorkerCapabilities,
         require_signed_assignment: bool = True,
+        assignment_verifier: Callable[[SandboxAssignmentV1], bool] | None = None,
+        abort_requested: Callable[[], bool] | None = None,
         guest_ready_timeout_seconds: int = 30,
         probes: dict | None = None,
         scratch_dir: str = "/var/lib/workflo/scratch",
@@ -430,6 +432,8 @@ class SandboxManager:
         self._pinned = pinned
         self._caps = capabilities
         self._require_signed = require_signed_assignment
+        self._assignment_verifier = assignment_verifier
+        self._abort_requested = abort_requested
         self._guest_ready_timeout = guest_ready_timeout_seconds
         # An explicitly EMPTY probe set means "no checks configured" (all
         # unperformable -> UNKNOWN); only None selects the defaults.
@@ -462,10 +466,11 @@ class SandboxManager:
                     "refusing an unsigned assignment (production requires "
                     "authenticated execution assignments)"
                 )
-            # A nonempty signature is not verification. Until a trusted key
-            # directory and attempt-bound verifier are wired into this path,
-            # production admission must remain unavailable.
-            raise ProvisionError("assignment signature verification is not configured")
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
         blockers = check_eligibility(self._caps, assignment, self._pinned)
         if blockers:
             raise ProvisionError(
@@ -531,6 +536,7 @@ class SandboxManager:
             guest_cid=guest_cid,
         )
         try:
+            self._require_active_lease()
             self._client.start(sandbox_id, vm_config, [])
         except Exception as exc:  # noqa: BLE001 — boot failure is terminal for this attempt
             self._remove_scratch(sandbox_id, scratch_path)
@@ -581,6 +587,7 @@ class SandboxManager:
         # capability is delivered first — the guest cannot announce ready
         # without it — then readiness is verified on the same transport.
         try:
+            self._require_active_lease()
             capability = build_run_capability(assignment)
             self.deliver_run_capability(handle, capability)
             self._await_guest_ready(handle, assignment)
@@ -589,6 +596,10 @@ class SandboxManager:
             raise
         handle.state = SandboxState.READY
         return handle
+
+    def _require_active_lease(self) -> None:
+        if self._abort_requested is not None and self._abort_requested():
+            raise ProvisionError("the runner no longer holds an active lease")
 
     def deliver_run_capability(
         self, handle: SandboxHandle, capability
@@ -664,14 +675,16 @@ class SandboxManager:
         )
         handle.session = session
         deadline = time.monotonic() + self._guest_ready_timeout
+        receive_window = 1.0 if self._abort_requested is not None else 5.0
         while True:
+            self._require_active_lease()
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ProvisionError(
                     f"guest did not send guest_ready within "
                     f"{self._guest_ready_timeout}s"
                 )
-            frame = self._receive_guest_message(timeout=min(remaining, 5.0))
+            frame = self._receive_guest_message(timeout=min(remaining, receive_window))
             if frame is None:
                 continue
             message = session.receive(frame)

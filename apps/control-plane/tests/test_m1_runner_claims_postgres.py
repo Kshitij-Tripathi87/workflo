@@ -15,10 +15,10 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.crypto import utc_now
 from app.db.database import set_tenant_context
-from app.db.models import M1RunnerLease, M1RunnerNonce
+from app.db.models import M1RunnerLease, M1RunnerNonce, M1WorkerProgress
 from app.main import create_app
 from app.services.m1_runner_claims import ASSIGNMENT_CONTEXT, CLAIM_AUDIENCE, CLAIM_PATH
-from app.services.m1_trust import GitHubCommitVerifier, M1Trust
+from app.services.m1_trust import GitHubCommitVerifier, M1Trust, hash_bytes
 from test_m1_admission_postgres import COMMIT, REPOSITORY, FixtureAuthority, keyed
 from test_v2_authorization_postgres import POSTGRES_URL, bearer, browser_login, native_login, postgres_api, strict_admission_authority
 from workflo_schema.contracts import ExecutionPolicyBundleV1
@@ -191,3 +191,120 @@ async def test_expired_lease_does_not_reassign_work(postgres_api, tmp_path):
         assert (await client.post(CLAIM_PATH, headers=signed_claim(runner, key))).status_code == 204
         rejected = await client.post("/v2/runs", headers=keyed(token, "expired-lease"), json=payload)
         assert rejected.status_code == 422 and rejected.json()["error"]["code"] == "RUNNER_INELIGIBLE"
+
+
+async def runner_update(client, runner, key, path, payload, **overrides):
+    body = canonical_bytes(payload)
+    headers = signed_claim(runner, key, **{"path": path, "body_digest": hash_bytes(body), **overrides})
+    return await client.post(path, headers=headers, content=body)
+
+
+async def test_heartbeat_completion_fencing_and_report_replay(postgres_api, tmp_path):
+    base, sessions = postgres_api
+    path, signer_path, _, _, accounts = await configure(base, tmp_path, tenants=2)
+    (account, token, payload, runner, key), (_, _, _, other_runner, other_key) = accounts
+    trust = M1Trust(str(path), str(signer_path), mock_github({"calls": 0}))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(m1_trust=trust)), base_url="http://m1.test") as client:
+        assert (await client.post(CLAIM_PATH, headers=signed_claim(runner, key))).status_code == 204
+        admitted = (await client.post("/v2/runs", headers=keyed(token), json=payload)).json()
+        claimed = await client.post(CLAIM_PATH, headers=signed_claim(runner, key))
+        assert claimed.status_code == 200
+        lease = claimed.json()["lease"]
+        attempt = admitted["attempt_id"]
+        heartbeat = f"/v2/attempts/{attempt}/heartbeat"
+        complete = f"/v2/attempts/{attempt}/complete"
+        first = {"fencing_token": lease["fencing_token"], "sequence": 1}
+        altered = await runner_update(client, runner, key, heartbeat, first, body_digest="sha256:" + "0" * 64)
+        assert altered.status_code == 401
+        foreign = await runner_update(client, other_runner, other_key, heartbeat, first)
+        assert foreign.status_code == 404
+        wrong_fence = await runner_update(client, runner, key, heartbeat, {**first, "fencing_token": 999})
+        assert wrong_fence.status_code == 409 and wrong_fence.json()["error"]["code"] == "LEASE_EXPIRED"
+        premature = await runner_update(client, runner, key, complete, {**first, "result": {"status": "blocked"}})
+        assert premature.status_code == 409
+        renewed = await runner_update(client, runner, key, heartbeat, first)
+        assert renewed.status_code == 200 and renewed.json()["lease_expires_at"] >= lease["lease_expires_at"]
+        repeated = await runner_update(client, runner, key, heartbeat, first)
+        assert repeated.status_code == 409 and repeated.json()["error"]["code"] == "SEQUENCE_INVALID"
+
+        report = {**first, "sequence": 2, "result": {"status": "blocked"}}
+        accepted = await runner_update(client, runner, key, complete, report)
+        assert accepted.status_code == 200 and accepted.json()["completion_status"] == "recorded"
+        assert (await runner_update(client, runner, key, complete, report)).json() == accepted.json()
+        conflicting = await runner_update(client, runner, key, complete, {**report, "result": {"status": "execution_failed"}})
+        assert conflicting.status_code == 409
+        assert (await runner_update(client, runner, key, heartbeat, {**first, "sequence": 3})).status_code == 409
+        status = (await client.get(f"/v2/runs/{admitted['run_id']}", headers=bearer(token))).json()
+        assert status["worker_completion_status"] == "recorded"
+        assert status["state"] == "INFRASTRUCTURE_FAILED" and status["receipt_available"] is False
+        assert (await client.post(CLAIM_PATH, headers=signed_claim(runner, key))).status_code == 204
+
+    async with sessions.begin() as db:
+        await set_tenant_context(db, account["project_id"])
+        stored = await db.get(M1WorkerProgress, attempt)
+        assert stored.sequence == 2 and stored.completion_json["status"] == "blocked"
+
+
+async def test_expired_lease_cannot_heartbeat_or_post_completion(postgres_api, tmp_path):
+    base, sessions = postgres_api
+    path, signer_path, _, _, accounts = await configure(base, tmp_path)
+    account, token, payload, runner, key = accounts[0]
+    trust = M1Trust(str(path), str(signer_path), mock_github({"calls": 0}))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(m1_trust=trust)), base_url="http://m1.test") as client:
+        assert (await client.post(CLAIM_PATH, headers=signed_claim(runner, key))).status_code == 204
+        admitted = (await client.post("/v2/runs", headers=keyed(token), json=payload)).json()
+        claimed = (await client.post(CLAIM_PATH, headers=signed_claim(runner, key))).json()
+        attempt = admitted["attempt_id"]
+        beat = {"fencing_token": claimed["lease"]["fencing_token"], "sequence": 1}
+        assert (await runner_update(client, runner, key, f"/v2/attempts/{attempt}/heartbeat", beat)).status_code == 200
+        async with sessions.begin() as db:
+            await set_tenant_context(db, account["project_id"])
+            (await db.get(M1RunnerLease, attempt)).expires_at = utc_now() - timedelta(seconds=1)
+        for action, body in (("heartbeat", beat), ("complete", {**beat, "result": {"status": "blocked"}})):
+            refused = await runner_update(client, runner, key, f"/v2/attempts/{attempt}/{action}", {**body, "sequence": 2})
+            assert refused.status_code == 409
+            assert refused.json()["error"]["code"] == "LEASE_EXPIRED"
+
+
+async def test_worker_client_consumes_a_signed_claim_and_submits_evidence(postgres_api, tmp_path):
+    from workflo_schema.contracts.common import utc_now_ms
+    from workflo_schema.contracts.m1_lease import WorkerCompletion
+    from workflo_schema.contracts.receipt import TeardownCheckId, TeardownVerificationV1
+    from workflo_worker_host.m1_runner import M1RunnerClient, M1Worker
+
+    base, _ = postgres_api
+    path, signer_path, _, signer, accounts = await configure(base, tmp_path)
+    account, token, payload, runner, key = accounts[0]
+    trust = M1Trust(str(path), str(signer_path), mock_github({"calls": 0}))
+    transport = httpx.ASGITransport(app=create_app(m1_trust=trust))
+    ran = []
+
+    def fixture_workload(claim, should_stop):
+        assert not should_stop()
+        assert claim.assignment.source.commit == COMMIT
+        ran.append(claim.assignment.attempt_id)
+        teardown = TeardownVerificationV1.model_validate({
+            "verification_id": "fixture-teardown", "outcome": "verified_clean", "observed_at": utc_now_ms(),
+            "verifier": {"component": "host_worker", "instance_id": "fixture-host", "version": "1"},
+            "checks": [{"check_id": check.value, "passed": True} for check in TeardownCheckId],
+        })
+        return WorkerCompletion(status="reported", qa_verdict="pass", evidence_digest="sha256:" + "b" * 64,
+                                teardown=teardown)
+
+    agent = M1RunnerClient("https://m1.test", runner, key, transport=transport)
+    worker = M1Worker(agent, project_id=account["project_id"],
+                      assignment_keys={hash_bytes(signer.public_key().public_bytes_raw()): signer.public_key()},
+                      execute=fixture_workload)
+    try:
+        assert await worker.run_once() is None
+        async with httpx.AsyncClient(transport=transport, base_url="https://m1.test") as client:
+            admitted = await client.post("/v2/runs", headers=keyed(token), json=payload)
+            assert admitted.status_code == 201
+            result = await worker.run_once()
+            assert result == {"attempt_id": admitted.json()["attempt_id"], "completion_status": "recorded"}
+            assert ran == [admitted.json()["attempt_id"]]
+            status = (await client.get(f"/v2/runs/{admitted.json()['run_id']}", headers=bearer(token))).json()
+            assert status["worker_completion_status"] == "recorded"
+            assert status["outcome"] is None and status["receipt_available"] is False
+    finally:
+        await agent.aclose()

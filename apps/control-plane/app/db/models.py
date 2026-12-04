@@ -203,6 +203,26 @@ class M1RunnerLease(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class M1WorkerProgress(Base):
+    """Fenced heartbeat sequence and immutable worker report for an M1 lease."""
+
+    __tablename__ = "m1_worker_progress"
+    __table_args__ = (ForeignKeyConstraint(
+        ["attempt_id", "run_id", "project_id"],
+        ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+        ondelete="CASCADE",
+    ),)
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    completion_digest: Mapped[str | None] = mapped_column(String(71), nullable=True)
+    completion_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class TestResultRecord(Base):
     __tablename__ = "test_results"
 

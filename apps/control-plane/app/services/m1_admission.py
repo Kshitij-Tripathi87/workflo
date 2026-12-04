@@ -133,7 +133,7 @@ async def require_store(db: AsyncSession, *, runner_claims: bool = False) -> Non
         raise unavailable()
     tables = ["m1_runs", "m1_run_attempts", "m1_dispatch_intents"]
     if runner_claims:
-        tables.extend(["m1_runner_presence", "m1_runner_nonces", "m1_runner_leases"])
+        tables.extend(["m1_runner_presence", "m1_runner_nonces", "m1_runner_leases", "m1_worker_progress"])
     protected = await db.scalar(text("""
         SELECT count(*) FROM pg_class c
         WHERE c.relnamespace = to_regnamespace(current_schema())
