@@ -25,6 +25,8 @@ from typing import Callable
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from workflo_worker_host.m1_source import PinnedGuestSource
+
 from workflo_schema.contracts.canonical import digest_of
 from workflo_schema.contracts.common import (
     CanonicalTimestamp,
@@ -69,6 +71,7 @@ class GuestCapabilityV1(BaseModel):
     allowed_operations: tuple[str, ...] = Field(min_length=1)
     issued_at: CanonicalTimestamp
     expires_at: CanonicalTimestamp
+    pinned_source: PinnedGuestSource | None = None
 
     @model_validator(mode="after")
     def _expiry(self) -> "GuestCapabilityV1":
@@ -77,7 +80,7 @@ class GuestCapabilityV1(BaseModel):
         return self
 
     def digest(self) -> str:
-        return digest_of(self.model_dump(mode="json"))
+        return digest_of(self.model_dump(mode="json", exclude_none=True))
 
 
 class SupervisorState(str, enum.Enum):

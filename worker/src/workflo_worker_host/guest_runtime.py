@@ -11,8 +11,8 @@ at every step):
 2. **Verify identity, then announce** — the supervisor refuses on any
    mismatch (capability vs boot args, expiry) and only then sends
    ``GUEST_READY`` as its first message.
-3. **Run the fixed workload** — the slice's only work: deterministic,
-   offline, bounded (see ``workload.py``).
+3. **Run the approved workload** — a pinned-source capability selects the
+   strict pytest profile; the V1 host probe retains its fixed workload.
 4. **Submit evidence** — the evidence manifest carries the workload
    result and its digest; the host re-derives QA from it.
 5. **Await host direction** — ``SHUTDOWN_REQUESTED`` ends the slice;
@@ -28,6 +28,7 @@ the entrypoint wired into the guest image's init.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from workflo_schema.contracts.canonical import (
     canonical_bytes,
@@ -41,6 +42,8 @@ from workflo_worker_host.guest_supervisor import (
     GuestIdentityError,
     GuestSupervisor,
 )
+from workflo_worker_host.m1_guest import run_pinned_pytest
+from workflo_worker_host.m1_source import SOURCE_DEVICE
 from workflo_worker_host.protocol import (
     GuestMessageType,
     ProtocolError,
@@ -106,6 +109,7 @@ def run_guest_slice(
     workspace: str,
     capability_timeout_seconds: float = 30.0,
     shutdown_timeout_seconds: float = 60.0,
+    source_device: Path = SOURCE_DEVICE,
 ) -> GuestSliceResult:
     """Drive one slice inside the guest over ``transport``.
 
@@ -149,10 +153,23 @@ def run_guest_slice(
         supervisor.verify_identity(attempt_id, sandbox_id)
     except GuestIdentityError as exc:
         raise GuestSliceError(f"identity verification failed: {exc}") from exc
+    if ((capability_message.attempt_id, capability_message.sandbox_id) != (attempt_id, sandbox_id)
+        or capability_message.sequence_number != 1):
+        raise GuestSliceError("Capability frame does not bind this boot identity and sequence")
     supervisor.announce_ready()
 
-    # -- Step 3: the fixed workload (the slice's only work) ----------------
-    workload_result = run_fixed_workload(workspace)
+    # -- Step 3: execute the selected capability --------------------------
+    if capability.pinned_source is None:
+        workload_result = run_fixed_workload(workspace)
+    else:
+        try:
+            workload_result = run_pinned_pytest(
+                capability.pinned_source, source_device, Path(workspace), capability.expires_at,
+            )
+        except Exception:
+            detail = "Pinned source verification or pytest execution failed"
+            supervisor.report_failure(error_class="pinned_workload_failed", detail=detail)
+            return GuestSliceResult(status="failed", detail=detail)
 
     # -- Step 4: evidence manifest carries the workload result -------------
     workload_bytes = canonical_bytes(workload_result)
@@ -226,7 +243,6 @@ def main(argv: list | None = None) -> int:
     """
     import json
     import os
-    from pathlib import Path
 
     from workflo_worker_host.vsock_channel import HOST_CID, VSOCK_SUPERVISOR_PORT
 

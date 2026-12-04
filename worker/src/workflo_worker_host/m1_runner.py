@@ -4,25 +4,31 @@ from __future__ import annotations
 
 import asyncio
 from base64 import urlsafe_b64encode
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic
-from typing import Callable, Literal
+from typing import Callable, Literal, Protocol
 from uuid import uuid4
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from workflo_schema.contracts.canonical import canonical_bytes
+from workflo_schema.contracts.canonical import canonical_bytes, digest_matches, digest_of
 from workflo_schema.contracts.m1_lease import (
     CLAIM_AUDIENCE, CLAIM_PATH, RunnerLease, WorkerCompletion, WorkerCompletionRequest, WorkerHeartbeat,
 )
 from workflo_worker_host.assignment import SandboxAssignmentV1
 from workflo_worker_host.m1_assignment import LocalGuestImage, VerifiedClaim, verify_claim
+from workflo_worker_host.m1_guest import PinnedPytestResult
+from workflo_worker_host.m1_source import MAX_OUTPUT_BYTES, PYTEST_PROFILE, SourceRejected, StagedSource, stage_source
 from workflo_worker_host.manager import SandboxHandle, SandboxManager, SandboxState
+from workflo_worker_host.protocol import GuestMessageType
 
 
 class RunnerTransportError(RuntimeError):
@@ -179,39 +185,104 @@ class GuestWorkloadResult:
     evidence_digest: str
 
 
-class FirecrackerM1Executor:
-    """Use the host manager with a source-capable guest workload callback.
+class GuestAdapter(Protocol):
+    def stage(self, claim: VerifiedClaim) -> AbstractContextManager[StagedSource]: ...
 
-    The workload adapter must deliver and verify the pinned source and perform
-    the approved tests inside the guest. It must observe the abort callback.
-    The existing fixed guest workload is a lab probe, separate from that adapter.
-    """
+    def collect(self, manager: SandboxManager, handle: SandboxHandle, source: StagedSource,
+                should_stop: Callable[[], bool]) -> GuestWorkloadResult: ...
+
+
+class PinnedRepositoryAdapter:
+    """Resolve operator-owned mirrors by project and deliver a read-only Git artifact."""
+
+    def __init__(self, mirrors: dict[tuple[str, str], Path], staging_dir: Path):
+        if not mirrors or not staging_dir.is_absolute() or any(not path.is_absolute() for path in mirrors.values()):
+            raise ValueError("Pinned source requires absolute operator-configured mirror and staging paths")
+        self._mirrors = dict(mirrors)
+        self._staging_dir = staging_dir
+
+    @contextmanager
+    def stage(self, claim: VerifiedClaim):
+        assignment = claim.assignment
+        if (assignment.profile.id, assignment.profile.version) != PYTEST_PROFILE:
+            raise SourceRejected("The guest does not implement the signed execution profile")
+        mirror = self._mirrors.get((assignment.project_id, assignment.source.repository))
+        if mirror is None:
+            raise SourceRejected("No source mirror is approved for this project and repository")
+        with TemporaryDirectory(prefix="m1-source-", dir=self._staging_dir) as directory:
+            yield stage_source(mirror, assignment.source.commit, Path(directory) / "source.img")
+
+    def collect(self, manager: SandboxManager, handle: SandboxHandle, source: StagedSource,
+                should_stop: Callable[[], bool]) -> GuestWorkloadResult:
+        expires_at = datetime.fromisoformat(handle.capability_expires_at)
+        deadline = monotonic() + (expires_at - datetime.now(timezone.utc)).total_seconds()
+        while not should_stop() and monotonic() < deadline:
+            message = manager.receive_guest_frame(handle, timeout=min(1.0, max(0, deadline - monotonic())))
+            if message is None or message.message_type is GuestMessageType.LIFECYCLE_HEARTBEAT:
+                continue
+            if message.message_type is not GuestMessageType.EVIDENCE_MANIFEST_SUBMITTED:
+                raise SourceRejected("Guest did not submit a pinned workload report")
+            return self._verify_report(handle, source, message.payload)
+        raise SourceRejected("Guest report did not arrive within the active workload lease")
+
+    @staticmethod
+    def _verify_report(handle: SandboxHandle, source: StagedSource, payload: dict) -> GuestWorkloadResult:
+        manifest = payload.get("manifest")
+        fingerprint = payload.get("manifest_digest")
+        if (not isinstance(manifest, dict) or not isinstance(fingerprint, str)
+            or not digest_matches(fingerprint, manifest)
+            or manifest.get("attempt_id") != handle.attempt_id or manifest.get("sandbox_id") != handle.sandbox_id
+            or manifest.get("capability_digest") != handle.capability_digest):
+            raise SourceRejected("Guest evidence does not bind the active capability")
+        data = manifest.get("workload_result")
+        report = PinnedPytestResult.model_validate(data)
+        expected_artifacts = [{"artifact_type": "workload_result", "sha256": digest_of(data),
+                               "size_bytes": len(canonical_bytes(data))}]
+        if (report.source != source.spec or report.junit.size == 0 or report.output.size + report.junit.size > MAX_OUTPUT_BYTES
+            or manifest.get("artifacts") != expected_artifacts):
+            raise SourceRejected("Guest evidence does not bind the staged source and output limits")
+        return GuestWorkloadResult(qa_verdict=report.qa_verdict, evidence_digest=fingerprint)
+
+
+class FirecrackerM1Executor:
+    """Prepare approved source, provision a strict VM and collect its report."""
 
     def __init__(
         self, images: dict[str, LocalGuestImage],
         manager_factory: Callable[[Callable[[SandboxAssignmentV1], bool], Callable[[], bool]], SandboxManager],
-        run_guest_workload: Callable[[SandboxManager, SandboxHandle, VerifiedClaim, Callable[[], bool]], GuestWorkloadResult],
+        guest_adapter: GuestAdapter,
     ):
-        if not images or not callable(manager_factory) or not callable(run_guest_workload):
+        if not images or not callable(manager_factory):
             raise ValueError("Firecracker requires pinned images and a strict guest workload adapter")
         self._images = dict(images)
         self._manager = manager_factory
-        self._run_guest = run_guest_workload
+        self._guest_adapter = guest_adapter
 
     def __call__(self, claim: VerifiedClaim, should_stop: Callable[[], bool]) -> WorkerCompletion:
         image = self._images.get(claim.assignment.image_digest)
         if image is None or should_stop():
             return WorkerCompletion(status="blocked")
         binding = claim.bind_local_artifacts(image)
-        manager = self._manager(binding.permits, should_stop)
         try:
-            handle = manager.provision_sandbox(binding.assignment)
-        except Exception:
+            with self._guest_adapter.stage(claim) as source:
+                if should_stop():
+                    return WorkerCompletion(status="blocked")
+                manager = self._manager(binding.permits, should_stop)
+                try:
+                    handle = manager.provision_sandbox(binding.assignment, source=source)
+                except Exception:
+                    return WorkerCompletion(status="blocked")
+                return self._collect(manager, handle, source, should_stop)
+        except (OSError, SourceRejected):
             return WorkerCompletion(status="blocked")
+
+    def _collect(self, manager: SandboxManager, handle: SandboxHandle, source: StagedSource,
+                 should_stop: Callable[[], bool]) -> WorkerCompletion:
         result = None
         try:
             if not should_stop():
-                result = self._run_guest(manager, handle, claim, should_stop)
+                result = self._guest_adapter.collect(manager, handle, source, should_stop)
+                manager.request_graceful_shutdown(handle)
         except Exception:
             # Trusted guest adapters may fail. Report a failed workload only after teardown has run.
             pass

@@ -39,6 +39,7 @@ from workflo_worker_host.admission import (
     check_eligibility,
 )
 from workflo_worker_host.assignment import SandboxAssignmentV1
+from workflo_worker_host.m1_source import PinnedGuestSource, StagedSource
 from workflo_worker_host.network import EgressPolicyError, apply_ruleset_or_block
 from workflo_worker_host.protocol import (
     GuestMessageType,
@@ -115,6 +116,7 @@ def build_vm_config(
     vsock_path: str,
     guest_cid: int,
     kernel_boot_args: str = "console=ttyS0 reboot=k panic=1 pci=off",
+    source_path: str | None = None,
 ) -> dict:
     """The Firecracker VM config — every value from the assignment."""
     limits = assignment.resource_limits
@@ -125,7 +127,7 @@ def build_vm_config(
         f" workflo.attempt_id={assignment.attempt_id}"
         f" workflo.sandbox_id={assignment.sandbox_id}"
     )
-    return {
+    config = {
         "boot-source": {
             "kernel_image_path": assignment.guest_image.kernel_path,
             "boot_args": f"{kernel_boot_args}{identity_args}",
@@ -153,6 +155,14 @@ def build_vm_config(
             "uds_path": vsock_path,
         },
     }
+    if source_path is not None:
+        config["drives"].append({
+            "drive_id": "source",
+            "path_on_host": source_path,
+            "is_root_device": False,
+            "is_read_only": True,
+        })
+    return config
 
 
 def build_jailer_argv(
@@ -188,7 +198,10 @@ def vsock_uds_path(vsock_dir: str, sandbox_id: str) -> str:
     Shared by the manager (vm_config) and the slice runner (host listener
     path) so the two can never drift apart.
     """
-    return f"{vsock_dir}/{sandbox_id}.sock"
+    # M1 IDs also appear in the chroot path. Keep the socket component short
+    # enough for AF_UNIX on the host while retaining a sandbox-specific name.
+    socket_name = hashlib.sha256(sandbox_id.encode()).hexdigest()[:12] if sandbox_id.startswith("sbx_") else sandbox_id
+    return f"{vsock_dir}/{socket_name}.sock"
 
 
 def build_run_capability(
@@ -196,6 +209,7 @@ def build_run_capability(
     *,
     now_ms: str | None = None,
     ttl_seconds: int | None = None,
+    pinned_source: PinnedGuestSource | None = None,
 ):
     """Build the one-time, attempt-bound run capability for a slice.
 
@@ -225,6 +239,7 @@ def build_run_capability(
         allowed_operations=tuple(op.value for op in assignment.capabilities),
         issued_at=issued_at,
         expires_at=expires_at,
+        pinned_source=pinned_source,
     )
 
 
@@ -458,7 +473,7 @@ class SandboxManager:
 
     # -- ProvisionSandbox -------------------------------------------------
 
-    def provision_sandbox(self, assignment: SandboxAssignmentV1) -> SandboxHandle:
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -> SandboxHandle:
         """Fail-closed provisioning, in the brief's §3.1 order."""
         if self._require_signed:
             if not assignment.signature:
@@ -534,6 +549,7 @@ class SandboxManager:
             scratch_disk_path=scratch_path,
             vsock_path=vsock_path,
             guest_cid=guest_cid,
+            source_path=str(source.path) if source is not None else None,
         )
         try:
             self._require_active_lease()
@@ -588,7 +604,7 @@ class SandboxManager:
         # without it — then readiness is verified on the same transport.
         try:
             self._require_active_lease()
-            capability = build_run_capability(assignment)
+            capability = build_run_capability(assignment, pinned_source=source.spec if source is not None else None)
             self.deliver_run_capability(handle, capability)
             self._await_guest_ready(handle, assignment)
         except Exception:
@@ -632,7 +648,7 @@ class SandboxManager:
                 message_type=GuestMessageType.RUN_CAPABILITY_DELIVERED,
                 sent_at=utc_now_ms(),
                 payload={
-                    "capability": capability.model_dump(mode="json"),
+                    "capability": capability.model_dump(mode="json", exclude_none=True),
                     "capability_digest": capability.digest(),
                 },
             )

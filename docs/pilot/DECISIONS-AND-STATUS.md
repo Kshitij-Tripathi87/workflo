@@ -468,3 +468,16 @@ Bootstrap `m1_worker_progress` as the schema owner with the existing RLS script.
 | Linux worker suite | 149 passed, including fail-closed handling of a late renewal response. Three KVM tests skipped because `/dev/kvm` was absent. |
 
 **Remaining integration.** A deployment needs a trusted guest adapter that delivers the pinned repository source and runs the approved tests. The existing guest probe runs a fixed workload. A KVM host is required to verify real boot, isolation and cleanup. The worker reports await independent evidence and teardown verification and receipt issuance. The runner slot stays fenced until controlled recovery is available.
+
+## P8.7 — Pinned source and pytest guest adapter (2026-12-04)
+
+The M1 executor stages the signed commit from a bare mirror scoped by project and repository, and attaches its current Git tree as a read-only drive. The guest verifies the drive digest and exact commit before materializing source and running the pinned pytest profile. V1 guest probes retain their existing capability and workload. The M1 host records the guest's bounded result after teardown as a worker observation.
+
+Provision `PinnedRepositoryAdapter` with an operator-controlled `(project_id, repository)` to bare Git mirror map and a staging directory on the jailer's filesystem. The bare mirrors need to contain the approved commit and its tree, and GitHub credentials stay with the separate host acquisition workflow. The ready guest image needs Git, pinned Python and pytest, a writable workspace and its read-only source drive at `/dev/vdc`. The real KVM test uses `WORKFLO_M1_PINNED_ROOTFS_READY=1` with the slice kernel/rootfs files, expected `WORKFLO_M1_KERNEL_SHA256` and `WORKFLO_M1_ROOTFS_SHA256` digest pins, and an optional short `WORKFLO_M1_KVM_WORK_DIR` on the artifacts' filesystem.
+
+| Verification | Result |
+|---|---|
+| PostgreSQL 16.16 via the non-owner runtime role, `pytest -q tests/test_postgres_rls_integration.py tests/test_v2_authorization_postgres.py tests/test_m1_admission_postgres.py tests/test_m1_runner_claims_postgres.py` | Exit 0, 14 passed. |
+| Linux worker with Git and Python 3.12, `python -m pytest -q -ra --tb=short` | Exit 0, 157 passed. The local protocol harness used the real Git object verifier and pytest subprocess. Four KVM checks skipped because `/dev/kvm` was unavailable. |
+
+**Remaining integration.** Gate B requires an authorized Linux KVM host with the pinned, provisioned guest image and real Firecracker isolation controls. Automated GitHub mirror acquisition, guest image build provenance, independent evidence and teardown verification, receipt issuance and safe runner-slot recovery remain open.

@@ -1,6 +1,7 @@
 import asyncio
 from base64 import urlsafe_b64encode
 from copy import deepcopy
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
@@ -23,7 +24,7 @@ def stamp(value):
     return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def fixture_claim():
+def fixture_claim(commit="1234567890abcdef1234567890abcdef12345678", image_digest="sha256:" + "a" * 64):
     now = datetime.now(timezone.utc)
     resources = {"vcpu": 2, "memory_mib": 2048, "disk_mib": 4096, "timeout_seconds": 100}
     policy_parts = {PolicyComponentId.RESOURCE: resources,
@@ -39,9 +40,9 @@ def fixture_claim():
             "project_id": "fixture-project", "runner_id": "fixture-runner",
             "source": {"provider": "github", "repository": "example-org/fixture",
                        "clone_url": "https://github.com/example-org/fixture", "object_format": "sha1",
-                       "commit": "1234567890abcdef1234567890abcdef12345678"},
+                       "commit": commit},
             "profile": {"id": "python-pytest", "version": "1.0.0"},
-            "image_digest": "sha256:" + "a" * 64, "policy_digest": bundle.digest(),
+            "image_digest": image_digest, "policy_digest": bundle.digest(),
             "policy_bundle": bundle.model_dump(mode="json"), "resources": resources,
             "lease": lease, "issued_at": stamp(now)}
     signer = Ed25519PrivateKey.generate()
@@ -100,8 +101,9 @@ def test_firecracker_consumer_tears_down_before_reporting(make_assignment):
     events = []
 
     def factory(verifier, stop):
-        def provision(assignment):
+        def provision(assignment, *, source):
             assert verifier(assignment) and not stop()
+            assert source == "fixture-source"
             events.append("provision")
             return SimpleNamespace(state=SandboxState.READY, last_teardown=None)
 
@@ -114,7 +116,8 @@ def test_firecracker_consumer_tears_down_before_reporting(make_assignment):
         events.append("workload")
         raise RuntimeError("fixture workload error")
 
-    executor = FirecrackerM1Executor({image.image_digest: image}, factory, guest_error)
+    adapter = SimpleNamespace(stage=lambda claim: nullcontext("fixture-source"), collect=guest_error)
+    executor = FirecrackerM1Executor({image.image_digest: image}, factory, adapter)
     assert executor(claim, lambda: False).status == "execution_failed"
     assert events == ["provision", "workload", "teardown"]
 
