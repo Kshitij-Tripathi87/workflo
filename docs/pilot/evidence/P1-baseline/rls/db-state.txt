@@ -1,0 +1,10 @@
+workflo_owner|f|f
+workflo_runtime|f|f
+api_keys|t|t|workflo_owner
+artifacts|t|t|workflo_owner
+audit_events|t|t|workflo_owner
+projects|t|t|workflo_owner
+run_attempts|t|t|workflo_owner
+test_results|t|t|workflo_owner
+test_runs|t|t|workflo_owner
+9

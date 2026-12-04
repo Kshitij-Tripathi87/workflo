@@ -77,7 +77,7 @@ MAX_COMMIT_SHA_LEN = 64
 # Config file recognized keys (CLI flag names, not Python identifiers)
 _CONFIG_KEYS = {
     "repo", "path", "test", "deep_test", "aggressive_test", "security", "web", "publish",
-    "start_command", "port", "commit_sha", "output", "worker_image",
+    "start_command", "port", "commit_sha", "ref", "instruction", "output", "worker_image",
     "deep_worker_image", "web_worker_image", "timeout", "memory", "cpu",
     "pubkey", "force", "dry_run", "via_api", "api_key",
 }
@@ -695,6 +695,11 @@ def run(
                 "--commit-sha cannot be combined with --path "
                 "(commit_sha is only meaningful for git URL inputs)"
             )
+        if git_ref:
+            raise click.BadParameter(
+                "--ref cannot be combined with --path "
+                "(Git refs are only meaningful for git URL inputs)"
+            )
     else:
         repo = _validate_repo_url(repo)
     commit_sha = _validate_commit_sha(commit_sha)
@@ -706,8 +711,10 @@ def run(
             "--ref and --commit-sha are mutually exclusive (--ref resolves a "
             "branch/tag to the immutable SHA before the run)"
         )
-    if git_ref:
-        commit_sha = _validate_commit_sha(git_ref)
+    if git_ref is not None:
+        git_ref = git_ref.strip()
+        if not git_ref:
+            raise click.BadParameter("--ref must not be empty")
 
     # Instruction (agent mission): bounded free text. It reaches the hosted
     # model as redacted text via the planner — never any source code.
@@ -915,6 +922,18 @@ def run(
         output_path = Path(output).resolve()
         if not force:
             _confirm_overwrite(output_path)
+
+    # Resolve only the explicit --ref flow.  --commit-sha keeps its historical
+    # behaviour (including full-SHA offline pass-through and worker-side ref
+    # compatibility) and is not subjected to an additional network lookup.
+    if git_ref:
+        from workflo_cli.ref_resolution import RefResolutionError, resolve_remote_ref
+
+        try:
+            commit_sha = resolve_remote_ref(repo, git_ref)
+        except RefResolutionError as e:
+            raise click.ClickException(str(e)) from e
+        click.echo(f"Resolved ref {git_ref!r} to commit {commit_sha}", err=True)
 
     sandbox_id = generate_sandbox_id()
 

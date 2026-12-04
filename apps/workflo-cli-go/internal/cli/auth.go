@@ -3,295 +3,242 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
 	"strings"
 	"time"
 
-	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/apperr"
-	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/credstore"
-	"github.com/kshitij-tripathi87/workflo/apps/workflo-cli-go/internal/oauth"
+	"github.com/Kshitij-Tripathi87/workflo/apps/workflo-cli-go/internal/auth"
 )
 
-// authStatus is the machine-readable `workflo auth status` result. It contains
-// no token values.
-type authStatus struct {
-	Authenticated   bool                  `json:"authenticated"`
-	Subject         string                `json:"subject,omitempty"`
-	Email           string                `json:"email,omitempty"`
-	Scopes          string                `json:"scopes,omitempty"`
-	ExpiresAt       string                `json:"expires_at,omitempty"`
-	APIBaseURL      string                `json:"api_base_url,omitempty"`
-	HasRefreshToken bool                  `json:"has_refresh_token"`
-	Store           credstore.Description `json:"credential_store"`
+const (
+	workfloOAuthClientID = "workflo_cli"
+	AuthenticationError  = 6
+)
+
+var workfloOAuthScopes = []string{
+	"openid",
+	"profile",
+	"offline_access",
+	"workflo:runs:create",
+	"workflo:runs:read",
+	"workflo:receipts:read",
+	"workflo:projects:read",
 }
 
-func (a *App) runAuth(ctx context.Context, args []string) error {
-	sub, rest, err := requireSubcommand("auth", args, "login", "status", "logout", "refresh")
-	if err != nil {
-		return err
+const authHelp = `Workflo authentication
+
+Usage:
+  workflo auth login [--base-url <origin>] [--allow-insecure-loopback] [--no-browser]
+  workflo auth status
+  workflo auth logout
+
+Environment:
+  WORKFLO_AUTH_BASE_URL   Control-plane origin (HTTPS required outside numeric loopback)
+
+Examples:
+  workflo auth login --base-url https://control.example
+  workflo auth login --base-url http://127.0.0.1:3001 --allow-insecure-loopback
+  workflo auth status
+  workflo auth logout
+
+Refresh credentials are stored only in the native OS credential vault.
+`
+
+func runAuth(args []string, out, errOut io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprint(out, authHelp)
+		return 0
 	}
-	switch sub {
+	switch args[0] {
 	case "login":
-		return a.runAuthLogin(ctx, rest)
+		return authLogin(args[1:], out, errOut)
 	case "status":
-		return a.runAuthStatus(ctx, rest)
+		if len(args) != 1 {
+			fmt.Fprintln(errOut, "error: auth status accepts no arguments")
+			return ConfigurationError
+		}
+		return authStatus(out, errOut)
 	case "logout":
-		return a.runAuthLogout(ctx, rest)
+		if len(args) != 1 {
+			fmt.Fprintln(errOut, "error: auth logout accepts no arguments")
+			return ConfigurationError
+		}
+		return authLogout(out, errOut)
 	default:
-		return a.runAuthRefresh(ctx, rest)
+		fmt.Fprintln(errOut, "error: unsupported auth command; use workflo auth --help")
+		return ConfigurationError
 	}
 }
 
-func (a *App) runAuthStatus(ctx context.Context, args []string) error {
-	fs := newFlagSet("auth status")
-	jsonOut := fs.Bool("json", false, "machine-readable output")
-	if help, err := parseFlags(fs, args); err != nil {
-		return err
-	} else if help {
-		a.printer(false).Printf("%s", commandHelp["auth"])
-		return nil
-	}
+func authLogin(args []string, out, errOut io.Writer) int {
+	baseURL := os.Getenv("WORKFLO_AUTH_BASE_URL")
+	allowInsecure := false
+	noBrowser := false
+	seen := make(map[string]bool)
 
-	store, err := a.openStore()
-	if err != nil {
-		return err
-	}
-	status, err := a.statusFromStore(ctx, store)
-	if err != nil {
-		return err
-	}
-
-	p := a.printer(*jsonOut)
-	if *jsonOut {
-		return p.Emit(status)
-	}
-	if !status.Authenticated {
-		p.Println("Not logged in.")
-	} else {
-		subject := status.Subject
-		if subject == "" {
-			subject = "(subject not recorded)"
-		}
-		p.Println("Logged in as: " + subject)
-		if status.Scopes != "" {
-			p.Println("Scopes:      " + status.Scopes)
-		}
-		if status.ExpiresAt != "" {
-			p.Println("Expires:     " + status.ExpiresAt)
-		}
-		if status.APIBaseURL != "" {
-			p.Println("Control plane: " + status.APIBaseURL)
-		}
-	}
-	p.Println("Credential store: " + status.Store.Backend + " (" + status.Store.Path + ")")
-	p.Println("  ! " + status.Store.Disclosure)
-	return nil
-}
-
-func (a *App) runAuthLogout(ctx context.Context, args []string) error {
-	fs := newFlagSet("auth logout")
-	apiURL := fs.String("api-url", "", "control-plane base URL used for revocation")
-	jsonOut := fs.Bool("json", false, "machine-readable output")
-	if help, err := parseFlags(fs, args); err != nil {
-		return err
-	} else if help {
-		a.printer(false).Printf("%s", commandHelp["auth"])
-		return nil
-	}
-
-	store, err := a.openStore()
-	if err != nil {
-		return err
-	}
-
-	// Revoke server-side first: local deletion alone would leave a usable
-	// refresh token behind. RFC 7009 makes an unknown token a success.
-	remote := "not_attempted"
-	var revokeErr error
-	refreshToken, err := optionalValue(ctx, store, credstore.KeyRefreshToken)
-	if err != nil {
-		return apperr.Configf("cannot read credential store: %v", err)
-	}
-	if refreshToken != "" {
-		if base, baseErr := a.apiBaseURL(ctx, store, *apiURL); baseErr != nil {
-			remote = "no_control_plane"
-		} else if client, clientErr := a.oauthClient(base); clientErr != nil {
-			revokeErr = clientErr
-		} else {
-			revoked, callErr := client.Revoke(ctx, refreshToken, oauth.TokenHintRefresh)
-			switch {
-			case callErr != nil:
-				revokeErr = callErr
-				remote = "failed"
-			case revoked:
-				remote = "revoked"
-			default:
-				remote = "already_invalid"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--base-url":
+			if seen["base-url"] || i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
+				fmt.Fprintln(errOut, "error: --base-url requires one origin and may be used only once")
+				return ConfigurationError
 			}
+			seen["base-url"] = true
+			i++
+			baseURL = args[i]
+		case "--allow-insecure-loopback":
+			if seen["allow-insecure-loopback"] {
+				fmt.Fprintln(errOut, "error: duplicate --allow-insecure-loopback")
+				return ConfigurationError
+			}
+			seen["allow-insecure-loopback"] = true
+			allowInsecure = true
+		case "--no-browser":
+			if seen["no-browser"] {
+				fmt.Fprintln(errOut, "error: duplicate --no-browser")
+				return ConfigurationError
+			}
+			seen["no-browser"] = true
+			noBrowser = true
+		default:
+			fmt.Fprintln(errOut, "error: unsupported auth login option")
+			return ConfigurationError
 		}
 	}
-
-	for _, key := range []string{
-		credstore.KeyAccessToken,
-		credstore.KeyRefreshToken,
-		credstore.KeySubject,
-		credstore.KeyScopes,
-		credstore.KeyExpiresAt,
-	} {
-		if err := store.Delete(ctx, key); err != nil {
-			return apperr.Configf("cannot update credential store: %v", err)
-		}
+	if baseURL == "" {
+		fmt.Fprintln(errOut, "error: set WORKFLO_AUTH_BASE_URL or pass --base-url; HTTPS is required except for explicitly allowed numeric loopback")
+		return ConfigurationError
 	}
 
-	p := a.printer(*jsonOut)
-	if *jsonOut {
-		if err := p.Emit(struct {
-			LoggedOut bool   `json:"logged_out"`
-			Remote    string `json:"remote"`
-		}{LoggedOut: true, Remote: remote}); err != nil {
-			return apperr.Infraf("cannot write JSON result: %v", err)
-		}
-	} else {
-		p.Println("Logged out. Stored credentials removed.")
-		switch remote {
-		case "already_invalid":
-			p.Println("The control plane had already invalidated this session.")
-		case "no_control_plane":
-			p.Println("  ! No control-plane URL was configured, so server-side revocation was not attempted.")
+	client, err := auth.NewClient(baseURL, allowInsecure)
+	if err != nil {
+		fmt.Fprintln(errOut, "error: invalid control-plane origin; use HTTPS, or explicitly allow HTTP on a numeric loopback IP")
+		return ConfigurationError
+	}
+	defer client.Close()
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+
+	device, err := client.RequestDeviceCode(ctx, workfloOAuthClientID, workfloOAuthScopes)
+	if err != nil {
+		fmt.Fprintf(errOut, "error: could not start device authorization: %v\n", err)
+		return AuthenticationError
+	}
+	fmt.Fprintf(out, "Verification URL: %s\nUser code: %s\n", device.VerificationURIComplete, device.UserCode)
+	if !noBrowser {
+		if err := openVerificationURL(device.VerificationURIComplete); err != nil {
+			fmt.Fprintln(out, "Browser could not be opened automatically; use the verification URL above.")
 		}
 	}
+	fmt.Fprintln(out, "Waiting for authorization...")
 
+	token, err := client.PollForToken(ctx, device, workfloOAuthClientID, workfloOAuthScopes)
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			fmt.Fprintln(errOut, "error: device authorization cancelled")
+			return 130
+		}
+		fmt.Fprintf(errOut, "error: device authorization failed: %v\n", err)
+		return AuthenticationError
+	}
+
+	store := auth.NewKeyringStore()
+	if err := store.Save(auth.Session{
+		BaseURL:       client.Origin(),
+		RefreshToken:  token.RefreshToken,
+		AllowInsecure: allowInsecure,
+	}); err != nil {
+		// The credential vault rejected storage; revoke the newly issued
+		// refresh token instead of leaving an unreachable active session.
+		revokeCtx, revokeCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer revokeCancel()
+		_ = client.RevokeToken(revokeCtx, token.RefreshToken, workfloOAuthClientID)
+		fmt.Fprintln(errOut, "error: native OS credential vault unavailable; login was not saved")
+		return AuthenticationError
+	}
+	fmt.Fprintln(out, "Authenticated. Refresh credentials were stored in the native OS credential vault.")
+	return 0
+}
+
+func authStatus(out, errOut io.Writer) int {
+	store := auth.NewKeyringStore()
+	session, found, err := store.Load()
+	if err != nil {
+		fmt.Fprintln(errOut, "error: native OS credential vault could not be read")
+		return AuthenticationError
+	}
+	if !found {
+		fmt.Fprintln(out, "Not authenticated. Run workflo auth login.")
+		return 0
+	}
+	fmt.Fprintln(out, "Authenticated: local refresh credential found")
+	fmt.Fprintf(out, "Control plane: %s\n", session.BaseURL)
+	fmt.Fprintln(out, "Server-side validity: not checked; the control plane validates the credential on use")
+	fmt.Fprintln(out, "Credential storage: native OS vault")
+	return 0
+}
+
+func authLogout(out, errOut io.Writer) int {
+	store := auth.NewKeyringStore()
+	session, found, err := store.Load()
+	if err != nil {
+		fmt.Fprintln(errOut, "error: native OS credential vault could not be read")
+		return AuthenticationError
+	}
+	if !found {
+		fmt.Fprintln(out, "Not authenticated.")
+		return 0
+	}
+
+	client, err := auth.NewClient(session.BaseURL, session.AllowInsecure)
+	if err != nil {
+		fmt.Fprintln(errOut, "error: stored control-plane origin is invalid; local credential cleanup will still be attempted")
+		if clearErr := store.Clear(); clearErr != nil {
+			fmt.Fprintln(errOut, "error: local credentials could not be removed from the OS vault")
+			return AuthenticationError
+		}
+		return AuthenticationError
+	}
+	defer client.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	revokeErr := client.RevokeToken(ctx, session.RefreshToken, workfloOAuthClientID)
+	clearErr := store.Clear()
+	if clearErr != nil {
+		fmt.Fprintln(errOut, "error: local credentials could not be removed from the OS vault")
+		return AuthenticationError
+	}
 	if revokeErr != nil {
-		return apperr.Infraf("local credentials were removed, but server-side revocation failed: %v", revokeErr)
+		fmt.Fprintln(out, "Local credentials removed; server-side revocation could not be confirmed.")
+		return AuthenticationError
 	}
-	return nil
+	fmt.Fprintln(out, "Logged out. Refresh credential revoked and local credentials removed.")
+	return 0
 }
 
-func (a *App) runAuthRefresh(ctx context.Context, args []string) error {
-	fs := newFlagSet("auth refresh")
-	apiURL := fs.String("api-url", "", "control-plane base URL")
-	jsonOut := fs.Bool("json", false, "machine-readable output")
-	if help, err := parseFlags(fs, args); err != nil {
-		return err
-	} else if help {
-		a.printer(false).Printf("%s", commandHelp["auth"])
-		return nil
+func openVerificationURL(rawURL string) error {
+	var command *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
+	case "darwin":
+		command = exec.Command("open", rawURL)
+	case "linux":
+		command = exec.Command("xdg-open", rawURL)
+	default:
+		return errors.New("unsupported platform")
 	}
-
-	store, err := a.openStore()
-	if err != nil {
-		return err
-	}
-	base, err := a.apiBaseURL(ctx, store, *apiURL)
-	if err != nil {
+	command.Stdout = io.Discard
+	command.Stderr = io.Discard
+	if err := command.Start(); err != nil {
 		return err
 	}
-	client, err := a.oauthClient(base)
-	if err != nil {
-		return err
-	}
-
-	source := newTokenSource(store, client, a.env.now)
-	tok, err := source.ForceRefresh(ctx)
-	if err != nil {
-		return err
-	}
-
-	status, err := a.statusFromStore(ctx, store)
-	if err != nil {
-		return err
-	}
-	status.APIBaseURL = base
-
-	p := a.printer(*jsonOut)
-	if *jsonOut {
-		return p.Emit(status)
-	}
-	p.Println("Session refreshed.")
-	if status.Subject != "" {
-		p.Println("Logged in as: " + status.Subject)
-	}
-	if status.ExpiresAt != "" {
-		p.Println("Expires:     " + status.ExpiresAt)
-	}
-	if tok.Scope != "" {
-		p.Println("Scopes:      " + tok.Scope)
-	}
-	return nil
-}
-
-// statusFromStore builds the reported identity without exposing any secret.
-func (a *App) statusFromStore(ctx context.Context, store credstore.Store) (authStatus, error) {
-	status := authStatus{Store: store.Describe()}
-	access, err := optionalValue(ctx, store, credstore.KeyAccessToken)
-	if err != nil {
-		return status, apperr.Configf("cannot read credential store: %v", err)
-	}
-	status.Authenticated = access != ""
-	if access != "" {
-		if claims, ok := oauth.ParseClaims(access); ok && claims.Email != "" {
-			status.Email = claims.Email
-		}
-	}
-	status.Subject, _ = optionalValue(ctx, store, credstore.KeySubject)
-	if status.Subject == "" {
-		status.Subject = status.Email
-	}
-	status.Scopes, _ = optionalValue(ctx, store, credstore.KeyScopes)
-	status.ExpiresAt, _ = optionalValue(ctx, store, credstore.KeyExpiresAt)
-	status.APIBaseURL, _ = optionalValue(ctx, store, credstore.KeyAPIBaseURL)
-	if status.APIBaseURL == "" {
-		status.APIBaseURL = a.env.getenv("WORKFLO_API_URL")
-	}
-	refresh, err := optionalValue(ctx, store, credstore.KeyRefreshToken)
-	if err != nil {
-		return status, apperr.Configf("cannot read credential store: %v", err)
-	}
-	status.HasRefreshToken = refresh != ""
-	return status, nil
-}
-
-// apiBaseURL resolves the control-plane origin. An explicit flag wins over the
-// environment, which wins over the origin recorded at login. The CLI never
-// guesses a host.
-func (a *App) apiBaseURL(ctx context.Context, store credstore.Store, explicit string) (string, error) {
-	if value := strings.TrimSpace(explicit); value != "" {
-		return value, nil
-	}
-	if value := strings.TrimSpace(a.env.getenv("WORKFLO_API_URL")); value != "" {
-		return value, nil
-	}
-	stored, err := optionalValue(ctx, store, credstore.KeyAPIBaseURL)
-	if err != nil {
-		return "", apperr.Configf("cannot read credential store: %v", err)
-	}
-	if strings.TrimSpace(stored) != "" {
-		return stored, nil
-	}
-	return "", apperr.Configf("no control-plane URL configured").
-		WithHint("pass --api-url or set WORKFLO_API_URL")
-}
-
-func (a *App) oauthClient(baseURL string) (*oauth.Client, error) {
-	client, err := oauth.New(oauth.Config{
-		BaseURL:    baseURL,
-		HTTPClient: a.env.HTTPClient,
-		Now:        a.env.Now,
-		Sleep:      a.env.Sleep,
-		UserAgent:  "workflo-cli/" + a.env.Version.Version,
-	})
-	if err != nil {
-		var oe *oauth.Error
-		if errors.As(err, &oe) {
-			return nil, apperr.Configf("%s", oe.Description)
-		}
-		return nil, apperr.Configf("%v", err)
-	}
-	return client, nil
-}
-
-func expiryFrom(now time.Time, tok oauth.Token) string {
-	if expiry := tok.ExpiresAt(now); !expiry.IsZero() {
-		return expiry.UTC().Format(time.RFC3339)
-	}
-	return ""
+	return command.Process.Release()
 }
