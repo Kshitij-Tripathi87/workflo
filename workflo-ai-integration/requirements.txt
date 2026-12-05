@@ -1,0 +1,6 @@
+httpx>=0.27
+pydantic>=2.6
+pytest>=8.0
+fastapi>=0.110,<0.142
+uvicorn>=0.27
+click>=8.0

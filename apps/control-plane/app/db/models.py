@@ -1,0 +1,523 @@
+"""ORM models for the Tenant Shield Control Plane."""
+
+import uuid
+from datetime import datetime, timezone
+from sqlalchemy import (
+    String, Integer, Float, Text, DateTime, ForeignKey, JSON, Boolean,
+    ForeignKeyConstraint, UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+
+from workflo_schema.contracts import LifecycleState
+
+from app.db.base import Base
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now() -> datetime:
+    # Naive UTC — see app.core.crypto.utc_now for why (SQLite round-trip).
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    plan_tier: Mapped[str] = mapped_column(String(50), default="free")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    projects: Mapped[list["Project"]] = relationship(back_populates="org", cascade="all, delete-orphan")
+    users: Mapped[list["User"]] = relationship(back_populates="org")
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    config_json: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    org: Mapped["Organization"] = relationship(back_populates="projects")
+    api_keys: Mapped[list["ApiKey"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    devices: Mapped[list["Device"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    runs: Mapped[list["TestRun"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    key_hash: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    label: Mapped[str] = mapped_column(String(255), default="")
+    scopes: Mapped[dict] = mapped_column(JSON, default=list)
+    last_used: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    project: Mapped["Project"] = relationship(back_populates="api_keys")
+
+
+class Device(Base):
+    """A registered device (e.g. a CI runner / developer machine) that runs
+    sandboxed test runs on behalf of a project.
+
+    The demo-token flow (POST /v1/auth/demo-token) registers a device
+    bound to the demo project. Real OAuth device flows are on the
+    roadmap; this model is the frozen skeleton the future flow fills in.
+    """
+
+    __tablename__ = "devices"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255), default="")
+    token_hash: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    project: Mapped["Project"] = relationship(back_populates="devices")
+
+
+class TestRun(Base):
+    __tablename__ = "test_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    goal: Mapped[str] = mapped_column(String(50), nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="queued")
+    spec_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    summary_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    logs: Mapped[str] = mapped_column(Text, default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Run-creation idempotency (brief §9): a client-supplied key makes a
+    # retried POST return the original run instead of creating a duplicate.
+    # Absent keys are generated server-side in development; production
+    # requires the client key (startup guard).
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    project: Mapped["Project"] = relationship(back_populates="runs")
+    results: Mapped[list["TestResultRecord"]] = relationship(back_populates="run", cascade="all, delete-orphan")
+    artifacts: Mapped[list["Artifact"]] = relationship(back_populates="run", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_runs_project_idempotency"),
+    )
+
+
+class M1Run(Base):
+    """An immutable admission request for the strict runner plane."""
+
+    __tablename__ = "m1_runs"
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        UniqueConstraint("project_id", "requested_by", "key_digest", name="uq_m1_run_idempotency"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    requested_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    key_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    request_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    policy_bundle: Mapped[dict] = mapped_column(JSON, nullable=False)
+    image_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunAttempt(Base):
+    __tablename__ = "m1_run_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(["run_id", "project_id"], ["m1_runs.id", "m1_runs.project_id"], ondelete="CASCADE"),
+        UniqueConstraint("id", "run_id", "project_id"),
+        UniqueConstraint("run_id", "number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class M1DispatchIntent(Base):
+    """Project-scoped runner claim input, isolated from the compatibility outbox."""
+
+    __tablename__ = "m1_dispatch_intents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "run_id", "project_id"],
+            ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    runner_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunnerPresence(Base):
+    __tablename__ = "m1_runner_presence"
+
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    runner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    key_digest: Mapped[str] = mapped_column(String(71), nullable=False)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunnerNonce(Base):
+    __tablename__ = "m1_runner_nonces"
+
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    runner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    nonce_digest: Mapped[str] = mapped_column(String(71), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1RunnerLease(Base):
+    __tablename__ = "m1_runner_leases"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "run_id", "project_id"],
+            ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    runner_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    sandbox_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    fencing_token: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class M1WorkerProgress(Base):
+    """Fenced heartbeat sequence and immutable worker report for an M1 lease."""
+
+    __tablename__ = "m1_worker_progress"
+    __table_args__ = (ForeignKeyConstraint(
+        ["attempt_id", "run_id", "project_id"],
+        ["m1_run_attempts.id", "m1_run_attempts.run_id", "m1_run_attempts.project_id"],
+        ondelete="CASCADE",
+    ),)
+
+    attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    completion_digest: Mapped[str | None] = mapped_column(String(71), nullable=True)
+    completion_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TestResultRecord(Base):
+    __tablename__ = "test_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("test_runs.id", ondelete="CASCADE"))
+    nodeid: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(50), nullable=False)
+    duration: Mapped[float] = mapped_column(Float, default=0.0)
+    markers: Mapped[dict] = mapped_column(JSON, default=list)
+    soc2_controls: Mapped[dict] = mapped_column(JSON, default=list)
+    assertion: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    run: Mapped["TestRun"] = relationship(back_populates="results")
+
+
+class Artifact(Base):
+    __tablename__ = "artifacts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("test_runs.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(50), nullable=False)
+    storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    run: Mapped["TestRun"] = relationship(back_populates="artifacts")
+
+
+class DeviceCode(Base):
+    """OAuth 2.0 Device Authorization Grant (RFC 8628) — device code.
+
+    Created when a CLI requests a device code. The user authorizes it via
+    the verification URI, then the CLI polls /device/token to exchange the
+    device_code for tokens. ``user_id`` is bound at approval time (POST
+    /device, which requires an authenticated browser session) — the device
+    code carries no identity before then.
+    """
+
+    __tablename__ = "device_codes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    device_code: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    user_code: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
+    client_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    authorized_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    token_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # FK to OAuthToken after auth
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    user: Mapped["User | None"] = relationship(back_populates="device_codes")
+
+
+class OAuthToken(Base):
+    """OAuth access/refresh token pair for a user+client combination."""
+
+    __tablename__ = "oauth_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    organization_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    workspace_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    access_token_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    refresh_token_hash: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    access_token_expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    refresh_token_expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    user: Mapped["User"] = relationship(back_populates="oauth_tokens")
+
+    # Index for token lookup by refresh token hash
+    __table_args__ = ()
+
+
+class NativeDeviceCode(Base):
+    """Identifies device requests initiated on the native OAuth surface."""
+
+    __tablename__ = "native_device_codes"
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("device_codes.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class NativeOAuthGrant(Base):
+    """Native-only token lineage and lookup for revocation and rotation."""
+
+    __tablename__ = "native_oauth_grants"
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("oauth_tokens.id", ondelete="CASCADE"), primary_key=True
+    )
+    family_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    refresh_digest: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+
+
+class ProvisionedKey(Base):
+    """A registered Ed25519 public key for receipt provenance.
+
+    When a CLI user runs `workflo keygen --provision`, their local keypair
+    stays on their device; only the public key is sent to Cortex. The
+    private key signs receipts locally. The `key_id` is embedded in the
+    receipt, so verifiers can fetch the public key from this table to
+    verify the signature AND check that the key was provisioned by a
+    known, authenticated device/user.
+
+    This enables the authenticity/provenance guarantee: a receipt signed
+    by a key registered to a specific device + user + org is traceable,
+    not just internally consistent.
+    """
+
+    __tablename__ = "provisioned_keys"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    public_key: Mapped[str] = mapped_column(String(2048), nullable=False)  # PEM-encoded
+    fingerprint: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)  # SHA-256 hex
+    device_id: Mapped[str] = mapped_column(String(128), nullable=False)  # unique per device
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    organization_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    provisioned_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | revoked
+
+    user: Mapped["User"] = relationship(back_populates="provisioned_keys")
+
+    __table_args__ = (
+        # One key per (device, fingerprint) — prevents double-registration
+        {"sqlite_autoincrement": False},
+    )
+
+
+class OrgDataKey(Base):
+    """Per-organization Data Encryption Key (DEK), wrapped by the master KEK.
+
+    SOC 2 CC6.7/CC6.8 envelope encryption: credential columns (API key
+    hashes, OAuth token hashes, password hashes) are AES-256-GCM encrypted
+    under the owning org's DEK; the DEK itself is wrapped by the deployment
+    KEK (KMS/HSM in production, master_kek_hex in dev). The DEK is stored
+    ONLY wrapped — never in plaintext — so a database dump alone cannot
+    be used to brute-force credential hashes.
+
+    Rotation: incrementing ``key_version``; ciphertext fields carry the
+    version tag (``wfenc1:v{n}:...``) so old rows stay readable under a
+    retired DEK until re-encrypted.
+    """
+
+    __tablename__ = "org_data_keys"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    wrapped_dek: Mapped[str] = mapped_column(String(1024), nullable=False)  # b64(nonce):b64(ct)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | retired
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AuditEvent(Base):
+    """Immutable audit-trail event (SOC 2 CC7.2/CC7.3).
+
+    One row per security-relevant action: run creation, auth attempts,
+    key lifecycle events, provisioning/revocation. Written via a DEDICATED
+    session (audit_service) so the event survives even when the request's
+    own transaction rolls back (e.g. failed login — the denial itself must
+    be auditable).
+
+    Append-only by convention: no UPDATE/DELETE path exists in the API
+    surface — events are the system of record for "who did what, when".
+    """
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    actor_type: Mapped[str] = mapped_column(String(20), nullable=False)  # "user" | "api_key" | "system"
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # user.id or api_key.id
+    organization_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    action: Mapped[str] = mapped_column(String(100), nullable=False, index=True)  # "run.create" etc.
+    resource_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)  # "success" | "denied" | "error"
+    detail_json: Mapped[dict] = mapped_column(JSON, default=dict)  # bounded metadata, NEVER secrets
+    request_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    client_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+
+
+class User(Base):
+    """A registered user account with email + password hash.
+
+    Linked to an Organization. Owns OAuth tokens and provisioned keys.
+    ``project_id`` is the user's own default workspace (created at signup) —
+    per-user project ownership, so users never share a workspace.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)  # sealed argon2id hash
+    org_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"))
+    project_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("projects.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    org: Mapped["Organization | None"] = relationship(back_populates="users")
+    project: Mapped["Project | None"] = relationship()
+    oauth_tokens: Mapped[list["OAuthToken"]] = relationship(back_populates="user")
+    provisioned_keys: Mapped[list["ProvisionedKey"]] = relationship(back_populates="user")
+    device_codes: Mapped[list["DeviceCode"]] = relationship(back_populates="user")
+
+
+class RunAttempt(Base):
+    """One actual attempt to execute a run (brief §8 run identity).
+
+    A ``TestRun`` is the user's request; a ``RunAttempt`` is one real
+    execution with its own sandbox identity. A retry is a NEW attempt with
+    a NEW sandbox — never a resume of a possibly-compromised one. State
+    values use the frozen lifecycle names (workflo_schema.contracts,
+    ADR-0017); full state-machine transitions land with the durable
+    orchestrator, this table records the attempt identity and lease now.
+
+    Tenant-scoped like ``test_runs`` (project_id is denormalized so the
+    RLS policy mirrors tenant_isolation_test_runs).
+    """
+
+    __tablename__ = "run_attempts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("test_runs.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Canonical lifecycle name, not the legacy TestRun.status wire shape.
+    state: Mapped[str] = mapped_column(
+        String(40), nullable=False, default=LifecycleState.PROVISIONING.value
+    )
+    sandbox_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    worker_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Worker lease/heartbeat (brief §8): a claimed attempt whose lease
+    # expires is recoverable by another worker; heartbeats extend it.
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Terminal execution status (frozen ExecutionStatus value) once done.
+    execution_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class DispatchOutbox(Base):
+    """Transactional outbox for run dispatch intent (brief §8, ADR-006).
+
+    The row is inserted in the SAME transaction as the run + attempt, so a
+    crash between "run admitted" and "worker dispatched" is impossible:
+    either both exist or neither does. A dispatcher claims rows with a
+    time-bounded lease; a claimed row whose lease expires becomes claimable
+    again (worker loss recovery). Retries are classified: only transient
+    infrastructure failures re-dispatch (as a NEW attempt); everything else
+    terminates the outbox row.
+
+    Internal infrastructure table — not tenant-facing, no RLS policy: the
+    dispatcher runs without tenant context by design, and no customer API
+    reads or writes this table. ``project_id`` is denormalized for
+    attribution and a future scoped internal view.
+    """
+
+    __tablename__ = "dispatch_outbox"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("test_runs.id", ondelete="CASCADE"), index=True
+    )
+    attempt_id: Mapped[str] = mapped_column(
+        ForeignKey("run_attempts.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False, default="run.dispatch")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # pending -> claimed -> done | failed (terminal)
+    #                |-> pending (lease expired or classified retry)
+    # pending -> cancelled (cancellation before execution)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    claimed_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    claimed_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    attempts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    available_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
