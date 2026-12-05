@@ -197,8 +197,10 @@ Strict dispatch intents are stored separately from the V1 compatibility outbox u
 ### 5.6 `GET /v2/runs/{run_id}/receipt`
 → `200` raw stored DSSE envelope bytes (`application/vnd.workflo.receipt.v5+json`), byte-identical to what was signed; `404` until available.
 
+The pilot read path accepts externally published receipts from a read-only directory. Configure `M1_RECEIPT_PUBLICATION_DIR` and `M1_RECEIPT_PUBLIC_KEY_PATH` with absolute paths and mount the publisher's Ed25519 public PEM separately. The publisher writes a raw envelope to `<run_id>.json` atomically after independent verification. The API verifies the signature and scopes it to the run, attempt, sandbox, source, policy, and runtime. Development, assignment, and registered runner keys cannot authorize publication. Invalid publications return `503` from the receipt route and remain unavailable in status. The API does not possess the receipt private key or issue receipts from worker reports.
+
 ### 5.7 `GET /v2/runs/{run_id}/evidence`
-→ `200 {"manifest_digest","artifacts":[{"name","media_type","size_bytes","sha256","classification","download":{"url","expires_at"}?}]}`. M1 evidence stays on the runner by default; `download` present only when uploaded **[DECISION: evidence upload to control plane in M1, or runner-local + CLI fetch via runner?]**.
+The implemented read path returns `404` until the latest attempt records a completion. It then returns `200` with `run_id`, the runner-reported `manifest_digest` when present, an empty `artifacts` list, and a `worker_observation` with attempt, timestamp, QA, and teardown check results. Free-form diagnostics are excluded. Observation metadata does not establish independent verification. Immutable artifact inventory and transport are pending.
 
 ## 6. Runner protocol V1 (`/v2`)
 
@@ -311,6 +313,8 @@ The guest image provisions `/dev/vdc`, Git, pinned Python and pytest, and a writ
 Existing Go behaviour (`run --dry-run --test` offline preview, `doctor --control-plane`, `--allow-insecure-loopback`) is preserved.
 
 ### 10.2 Exit codes
+
+The native pilot implements live `run` with `--test`, `--policy-id`, `--policy-digest`, exactly one of `--runner-id` or `--pool-id`, and an explicit `--idempotency-key`. It resolves the authenticated project through `/v2/me` and supports optional `--vcpu`, `--memory-mib`, `--disk-mib`, and `--timeout-seconds`. Run submission returns admission information. `status <run-id> [--json]` reports the latest attempt and verified outcome when a receipt is published. `evidence <run-id> --json` reads the observation metadata. `receipt <run-id> --output <file>` saves an unchanged envelope to a new file. `verify --offline --signature-only --receipt <file> --trust-key <PEM>` verifies a v5 signature. Offline artifact verification is a separate capability. An OS lock serializes live credentials from refresh through the request, as rotation retires the previous access token.
 
 Proposal: keep the Python CLI's established numbering (`workflo_cli/exit_codes.py`) for compatibility and add codes above 6.
 

@@ -149,11 +149,18 @@ func authLogin(args []string, out, errOut io.Writer) int {
 	}
 
 	store := auth.NewKeyringStore()
-	if err := store.Save(auth.Session{
-		BaseURL:       client.Origin(),
-		RefreshToken:  token.RefreshToken,
-		AllowInsecure: allowInsecure,
-	}); err != nil {
+	lockCtx, lockCancel := context.WithTimeout(ctx, 15*time.Second)
+	defer lockCancel()
+	unlock, err := auth.LockVault(lockCtx)
+	if err == nil {
+		defer unlock()
+		err = store.Save(auth.Session{
+			BaseURL:       client.Origin(),
+			RefreshToken:  token.RefreshToken,
+			AllowInsecure: allowInsecure,
+		})
+	}
+	if err != nil {
 		// The credential vault rejected storage; revoke the newly issued
 		// refresh token instead of leaving an unreachable active session.
 		revokeCtx, revokeCancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -185,6 +192,14 @@ func authStatus(out, errOut io.Writer) int {
 }
 
 func authLogout(out, errOut io.Writer) int {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	unlock, err := auth.LockVault(ctx)
+	if err != nil {
+		fmt.Fprintln(errOut, "error: could not lock the Workflo credential vault")
+		return AuthenticationError
+	}
+	defer unlock()
 	store := auth.NewKeyringStore()
 	session, found, err := store.Load()
 	if err != nil {
@@ -207,8 +222,6 @@ func authLogout(out, errOut io.Writer) int {
 	}
 	defer client.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	revokeErr := client.RevokeToken(ctx, session.RefreshToken, workfloOAuthClientID)
 	clearErr := store.Clear()
 	if clearErr != nil {

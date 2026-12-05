@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -143,7 +144,12 @@ func RenewAccessToken(ctx context.Context, store Store, clientID string, scopes 
 		return TokenResponse{}, ErrInvalidSession
 	}
 	defer client.Close()
-	token, err := client.RefreshToken(ctx, session.RefreshToken, clientID, scopes)
+	return client.RotateSession(ctx, store, session, clientID, scopes)
+}
+
+// RotateSession is called under the vault lock when using the OS credential vault.
+func (c *Client) RotateSession(ctx context.Context, store Store, session Session, clientID string, scopes []string) (TokenResponse, error) {
+	token, err := c.RefreshToken(ctx, session.RefreshToken, clientID, scopes)
 	if err != nil {
 		return TokenResponse{}, err
 	}
@@ -151,7 +157,11 @@ func RenewAccessToken(ctx context.Context, store Store, clientID string, scopes 
 	if err := store.Save(session); err != nil {
 		// The server may already have invalidated the previous refresh token.
 		// Do not return an access token without first persisting its successor.
-		return TokenResponse{}, errors.New("rotated credential could not be saved; authenticate again")
+		revokeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = c.RevokeToken(revokeCtx, token.RefreshToken, clientID)
+		_ = store.Clear()
+		return TokenResponse{}, ErrCredentialStore
 	}
 	return token, nil
 }

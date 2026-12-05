@@ -481,3 +481,16 @@ Provision `PinnedRepositoryAdapter` with an operator-controlled `(project_id, re
 | Linux worker with Git and Python 3.12, `python -m pytest -q -ra --tb=short` | Exit 0, 157 passed. The local protocol harness used the real Git object verifier and pytest subprocess. Four KVM checks skipped because `/dev/kvm` was unavailable. |
 
 **Remaining integration.** Gate B requires an authorized Linux KVM host with the pinned, provisioned guest image and real Firecracker isolation controls. Automated GitHub mirror acquisition, guest image build provenance, independent evidence and teardown verification, receipt issuance and safe runner-slot recovery remain open.
+
+## P4/P9 — Native live commands and verification reads (2026-12-05)
+
+The Go CLI submits an exact GitHub commit to the signed-in project with an explicit policy, runner or pool, and idempotency key. It reads current run status, fetches worker evidence metadata, downloads the original published receipt envelope and verifies a v5 signature offline against a pinned Ed25519 public key. The OS vault continues to hold rotating credentials. Its process lock file holds no credentials.
+
+The control plane reads observations from the project-scoped worker completion record. Optional read-only receipt publication uses an independent key, validates the signed run and runtime binding, and preserves the signed envelope bytes. A recorded worker completion alone leaves the receipt unavailable. The external verifier and signer, the complete evidence artifact bundle, full offline evidence validation, and real KVM acceptance remain open.
+
+| Check | Result |
+|---|---|
+| Native `go test -count=1 ./...`, `go vet ./...`, and Linux amd64 `go build -mod=readonly ./...` | Passed. The three native test packages also passed in Linux. The CLI integration test exercised refresh rotation, live submission and status against an HTTP fixture, exact receipt download, and offline key verification. |
+| PostgreSQL authorization, isolation, admission and worker publication integration | 14 passed. The receipt case also passed a final targeted rerun with rejection of the assignment signer. The publication fixture uses synthetic signed evidence. |
+| Full control-plane suite with PostgreSQL enabled | 199 passed. |
+| Linux worker suite | 157 passed. Four KVM checks skipped because `/dev/kvm` was unavailable. |

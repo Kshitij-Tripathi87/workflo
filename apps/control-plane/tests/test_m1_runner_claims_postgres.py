@@ -1,7 +1,7 @@
 """Trusted admission, signed claims, and lease fencing on PostgreSQL."""
 
 import asyncio
-from base64 import urlsafe_b64decode, urlsafe_b64encode
+from base64 import b64decode, b64encode, urlsafe_b64decode, urlsafe_b64encode
 from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
@@ -266,15 +266,16 @@ async def test_expired_lease_cannot_heartbeat_or_post_completion(postgres_api, t
             assert refused.json()["error"]["code"] == "LEASE_EXPIRED"
 
 
-async def test_worker_client_consumes_a_signed_claim_and_submits_evidence(postgres_api, tmp_path):
+async def test_worker_client_consumes_a_signed_claim_and_submits_evidence(postgres_api, tmp_path, monkeypatch):
     from workflo_schema.contracts.common import utc_now_ms
     from workflo_schema.contracts.m1_lease import WorkerCompletion
-    from workflo_schema.contracts.receipt import TeardownCheckId, TeardownVerificationV1
+    from workflo_schema.contracts.receipt import ReceiptV5Payload, TeardownCheckId, TeardownVerificationV1, encode_dsse_payload
+    from app.services.m1_publications import MEDIA_TYPE
     from workflo_worker_host.m1_runner import M1RunnerClient, M1Worker
 
     base, _ = postgres_api
-    path, signer_path, _, signer, accounts = await configure(base, tmp_path)
-    account, token, payload, runner, key = accounts[0]
+    path, signer_path, registry, signer, accounts = await configure(base, tmp_path, tenants=2)
+    (account, token, payload, runner, key), (_, foreign_token, _, _, _) = accounts
     trust = M1Trust(str(path), str(signer_path), mock_github({"calls": 0}))
     transport = httpx.ASGITransport(app=create_app(m1_trust=trust))
     ran = []
@@ -282,11 +283,12 @@ async def test_worker_client_consumes_a_signed_claim_and_submits_evidence(postgr
     def fixture_workload(claim, should_stop):
         assert not should_stop()
         assert claim.assignment.source.commit == COMMIT
-        ran.append(claim.assignment.attempt_id)
+        ran.append(claim.assignment)
         teardown = TeardownVerificationV1.model_validate({
             "verification_id": "fixture-teardown", "outcome": "verified_clean", "observed_at": utc_now_ms(),
             "verifier": {"component": "host_worker", "instance_id": "fixture-host", "version": "1"},
-            "checks": [{"check_id": check.value, "passed": True} for check in TeardownCheckId],
+            "checks": [{"check_id": check.value, "passed": True, "detail": "fixture-private-diagnostic"}
+                       for check in TeardownCheckId],
         })
         return WorkerCompletion(status="reported", qa_verdict="pass", evidence_digest="sha256:" + "b" * 64,
                                 teardown=teardown)
@@ -300,11 +302,84 @@ async def test_worker_client_consumes_a_signed_claim_and_submits_evidence(postgr
         async with httpx.AsyncClient(transport=transport, base_url="https://m1.test") as client:
             admitted = await client.post("/v2/runs", headers=keyed(token), json=payload)
             assert admitted.status_code == 201
+            run_path = f"/v2/runs/{admitted.json()['run_id']}"
+            assert (await client.get(f"{run_path}/evidence", headers=bearer(token))).status_code == 404
             result = await worker.run_once()
             assert result == {"attempt_id": admitted.json()["attempt_id"], "completion_status": "recorded"}
-            assert ran == [admitted.json()["attempt_id"]]
-            status = (await client.get(f"/v2/runs/{admitted.json()['run_id']}", headers=bearer(token))).json()
+            assert [item.attempt_id for item in ran] == [admitted.json()["attempt_id"]]
+            status = (await client.get(run_path, headers=bearer(token))).json()
             assert status["worker_completion_status"] == "recorded"
             assert status["outcome"] is None and status["receipt_available"] is False
+            evidence = await client.get(f"{run_path}/evidence", headers=bearer(token))
+            assert evidence.status_code == 200 and evidence.headers["cache-control"] == "no-store"
+            assert evidence.json()["worker_observation"]["classification"] == "worker_reported"
+            assert evidence.json()["manifest_digest"] == "sha256:" + "b" * 64
+            assert "fixture-private-diagnostic" not in evidence.text
+            assert (await client.get(f"{run_path}/evidence", headers=bearer(foreign_token))).status_code == 404
+            assert (await client.get(f"{run_path}/receipt", headers=bearer(token))).status_code == 404
+
+            publication_key = Ed25519PrivateKey.generate()
+            public = publication_key.public_key()
+            public_path = tmp_path / "receipt-public.pem"
+            public_path.write_bytes(public.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+            monkeypatch.setattr(settings, "m1_receipt_publication_dir", str(tmp_path))
+            monkeypatch.setattr(settings, "m1_receipt_public_key_path", str(public_path))
+            assignment = ran[0]
+            now = utc_now_ms()
+            fingerprint = hash_bytes(public.public_bytes_raw())
+            digest = "sha256:" + "a" * 64
+            receipt = ReceiptV5Payload.model_validate({
+                "receipt_id": "fixture-receipt", "organization_id": registry["projects"][account["project_id"]]["policy_bundle"]["organization_id"],
+                "project_id": assignment.project_id, "run_id": assignment.run_id, "attempt_id": assignment.attempt_id,
+                "sandbox_id": assignment.sandbox_id,
+                "source": {"provider": "github", "url": assignment.source.clone_url, "ref": COMMIT, "commit": COMMIT, "snapshot_digest": digest},
+                "runtime": {"runtime_type": "microvm", "runtime_image_digest": assignment.image_digest,
+                            "guest_kernel_digest": digest, "guest_rootfs_digest": digest},
+                "execution_policy_digest": assignment.policy_digest, "execution_started_at": now, "execution_completed_at": now,
+                "outcome": {"execution_status": "completed", "qa_verdict": "pass", "trust_status": "verified_clean",
+                            "evidence_validation": "verified", "teardown_verification": "verified", "receipt_status": "verified"},
+                "finding_summary_digest": digest, "evidence_manifest_digest": digest, "evidence_ledger_root": digest,
+                "evidence_chain_version": 2, "limitations": ["synthetic receipt delivery fixture"], "issued_at": now,
+                "teardown_verification": {"verification_id": "fixture-independent-teardown", "outcome": "verified_clean", "observed_at": now,
+                    "verifier": {"component": "host_worker", "instance_id": "fixture-verifier", "version": "1"},
+                    "checks": [{"check_id": check.value, "passed": True} for check in TeardownCheckId]},
+                "signer_identity": {"signer_id": "fixture-publisher", "key_id": fingerprint, "provider": "kms", "public_key_fingerprint": fingerprint},
+            })
+
+            def sign(payload, issuer=publication_key):
+                encoded = encode_dsse_payload(payload)
+                raw = b64decode(encoded)
+                kind = MEDIA_TYPE.encode("ascii")
+                message = b"DSSEv1 %d %s %d %s" % (len(kind), kind, len(raw), raw)
+                signature = issuer.sign(message)
+                return json.dumps({"payload_type": MEDIA_TYPE, "payload": encoded, "signatures": [
+                    {"keyid": payload.signer_identity.key_id, "sig": b64encode(signature).decode("ascii")},
+                ]}, indent=2).encode("utf-8")
+
+            file = tmp_path / f"{assignment.run_id}.json"
+            published = sign(receipt)
+            file.write_bytes(published)
+            downloaded = await client.get(f"{run_path}/receipt", headers=bearer(token))
+            assert downloaded.status_code == 200 and downloaded.content == published
+            assert downloaded.headers["content-type"] == MEDIA_TYPE
+            assert (await client.get(f"{run_path}/receipt", headers=bearer(foreign_token))).status_code == 404
+            assert (await client.get(run_path, headers=bearer(token))).json()["receipt_available"] is True
+            file.write_bytes(sign(receipt.model_copy(update={"execution_policy_digest": "sha256:" + "f" * 64})))
+            assert (await client.get(f"{run_path}/receipt", headers=bearer(token))).status_code == 503
+            tampered = json.loads(published)
+            tampered["signatures"][0]["sig"] = b64encode(bytes(64)).decode("ascii")
+            file.write_text(json.dumps(tampered), encoding="utf-8")
+            assert (await client.get(f"{run_path}/receipt", headers=bearer(token))).status_code == 503
+            assert (await client.get(run_path, headers=bearer(token))).json()["receipt_available"] is False
+            assignment_public = signer.public_key()
+            assignment_fingerprint = hash_bytes(assignment_public.public_bytes_raw())
+            public_path.write_bytes(assignment_public.public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+            ))
+            wrong_signer = receipt.signer_identity.model_copy(update={
+                "key_id": assignment_fingerprint, "public_key_fingerprint": assignment_fingerprint,
+            })
+            file.write_bytes(sign(receipt.model_copy(update={"signer_identity": wrong_signer}), signer))
+            assert (await client.get(f"{run_path}/receipt", headers=bearer(token))).status_code == 503
     finally:
         await agent.aclose()

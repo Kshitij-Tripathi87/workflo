@@ -25,11 +25,9 @@ type dryRunPlan struct {
 	Limitations        string `json:"limitations"`
 }
 
-// runPreview accepts only an offline, local syntax preview. It does not
-// resolve references, access the repository, authorize a project or create a VM.
-func runPreview(args []string, out, errOut io.Writer) int {
+func runCommand(args []string, out, errOut io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		_, err := fmt.Fprint(out, "Usage: workflo run --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run [--json]\n\nOffline syntax preview only; no sandbox is created and no request is submitted.\n")
+		_, err := fmt.Fprint(out, runHelp)
 		if err != nil {
 			fmt.Fprintln(errOut, "error: could not write run help")
 			return 6
@@ -47,7 +45,7 @@ func runPreview(args []string, out, errOut io.Writer) int {
 		}
 		seen[flag] = true
 		switch flag {
-		case "--repo", "--ref":
+		case "--repo", "--ref", "--policy-id", "--policy-digest", "--runner-id", "--pool-id", "--idempotency-key", "--vcpu", "--memory-mib", "--disk-mib", "--timeout-seconds":
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
 				valid = false
 				break
@@ -75,11 +73,18 @@ func runPreview(args []string, out, errOut io.Writer) int {
 		}
 	}
 	sha := values["--ref"]
-	if !fullCommit.MatchString(sha) || sha == strings.Repeat("0", 40) || !seen["--test"] || !seen["--dry-run"] {
+	if !fullCommit.MatchString(sha) || sha == strings.Repeat("0", 40) || !seen["--test"] {
 		valid = false
 	}
 	if !valid {
-		fmt.Fprintln(errOut, "error: dry-run requires --repo <GitHub HTTPS URL> --ref <full lowercase SHA> --test --dry-run; submission is not implemented")
+		fmt.Fprintln(errOut, "error: run requires a GitHub HTTPS URL, a full lowercase commit SHA, and --test")
+		return ConfigurationError
+	}
+	if !seen["--dry-run"] {
+		return submitRun(repo, sha, values, seen["--json"], out, errOut)
+	}
+	if len(values) != 2 {
+		fmt.Fprintln(errOut, "error: dry-run accepts only repository, revision, test and output options")
 		return ConfigurationError
 	}
 	plan := dryRunPlan{
