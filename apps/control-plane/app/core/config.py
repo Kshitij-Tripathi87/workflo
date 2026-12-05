@@ -93,6 +93,7 @@ class Settings(BaseSettings):
     m1_github_token: SecretStr = SecretStr("")
     m1_receipt_publication_dir: str = ""
     m1_receipt_public_key_path: str = ""
+    m1_evidence_observer_key_path: str = ""
 
     model_config = {"env_file": ".env", "env_prefix": ""}
 

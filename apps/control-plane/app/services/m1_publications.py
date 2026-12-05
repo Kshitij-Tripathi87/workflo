@@ -4,7 +4,6 @@ from base64 import b64decode
 from dataclasses import dataclass
 from pathlib import Path
 import re
-import stat
 
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
@@ -15,12 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import M1Run, M1RunAttempt, M1RunnerLease, M1WorkerProgress
 from app.services.m1_admission import timestamp, unavailable
 from app.services.m1_trust import M1Trust
+from sandbox_isolation.m1_signer import receipt_payload, verify_observation
 from workflo_schema.contracts.canonical import canonical_bytes, sha256_digest
 from workflo_schema.contracts.constants import DSSE_PAYLOAD_TYPE, SCHEMA_VERSION
 from workflo_schema.contracts.events import ProducerComponent
 from workflo_schema.contracts.m1_lease import WorkerCompletion
+from workflo_schema.contracts.m1_evidence import MAX_BUNDLE_BYTES, VerifiedEvidence
 from workflo_schema.contracts.outcomes import TrustVerificationStatus, is_clean_success
 from workflo_schema.contracts.receipt import DsseEnvelopeV1, ReceiptV5Payload, RuntimeType, decode_dsse_payload
+from workflo_schema.m1_files import read_regular
 
 MEDIA_TYPE = DSSE_PAYLOAD_TYPE
 _RUN_ID = re.compile(r"run_[0-9a-f]{32}")
@@ -38,11 +40,12 @@ async def latest_worker_report(db: AsyncSession, run: M1Run) -> M1WorkerProgress
 
 
 def evidence_view(run_id: str, progress: M1WorkerProgress) -> dict:
-    report = WorkerCompletion.model_validate(progress.completion_json)
+    report = worker_report(progress)
     teardown = report.teardown
     return {
         "run_id": run_id,
         "manifest_digest": report.evidence_digest,
+        "worker_bundle_digest": report.evidence.digest() if report.evidence else None,
         "artifacts": [],
         "worker_observation": {
             "classification": "worker_reported",
@@ -58,26 +61,20 @@ def evidence_view(run_id: str, progress: M1WorkerProgress) -> dict:
     }
 
 
-def _read_regular(path: Path, limit: int) -> bytes:
-    metadata = path.lstat()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
-        raise ValueError("publication is not a bounded regular file")
-    with path.open("rb") as stream:
-        raw = stream.read(limit + 1)
-    if len(raw) > limit:
-        raise ValueError("publication exceeds its byte limit")
-    return raw
+def worker_report(progress: M1WorkerProgress) -> WorkerCompletion:
+    return WorkerCompletion.model_validate_json(canonical_bytes(progress.completion_json))
 
 
 @dataclass(frozen=True)
 class PublishedReceipt:
     body: bytes
     payload: ReceiptV5Payload
+    evidence: bytes | None = None
 
 
 async def published_receipt(
     db: AsyncSession, run: M1Run, progress: M1WorkerProgress | None, *, organization_id: str,
-    directory: str, trust_key_path: str, runner_trust: M1Trust | None,
+    directory: str, trust_key_path: str, runner_trust: M1Trust | None, observer_key_path: str = "",
 ) -> PublishedReceipt | None:
     if progress is None or (not directory and not trust_key_path):
         return None
@@ -87,7 +84,7 @@ async def published_receipt(
     if not root.is_absolute() or not key_path.is_absolute() or not root.is_dir():
         raise unavailable()
     try:
-        body = _read_regular(root / f"{run.id}.json", _MAX_RECEIPT_BYTES)
+        body = read_regular(root / f"{run.id}.json", _MAX_RECEIPT_BYTES)
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
@@ -105,7 +102,7 @@ async def published_receipt(
         payload = decode_dsse_payload(envelope)
         signature = envelope.signatures[0]
         raw = b64decode(envelope.payload, validate=True)
-        key = load_pem_public_key(_read_regular(key_path, 16384))
+        key = load_pem_public_key(read_regular(key_path, 16384))
         if (not isinstance(key, Ed25519PublicKey) or payload.schema_version != SCHEMA_VERSION
             or raw != canonical_bytes(payload.model_dump(mode="json"))):
             raise ValueError("invalid key type or noncanonical receipt payload")
@@ -136,6 +133,29 @@ async def published_receipt(
             or not timestamp(run.created_at) <= payload.execution_started_at <= payload.execution_completed_at
                 <= teardown.observed_at <= payload.issued_at):
             raise ValueError("published receipt differs from the strict run or teardown contract")
+        evidence_bytes = None
+        worker = worker_report(progress).evidence
+        if worker is None and observer_key_path:
+            raise ValueError("strict publication requires recorded worker evidence")
+        if worker is not None:
+            observer_path = Path(observer_key_path)
+            if not observer_path.is_absolute():
+                raise ValueError("independent observation key is unavailable")
+            observer = load_pem_public_key(read_regular(observer_path, 16384))
+            if not isinstance(observer, Ed25519PublicKey):
+                raise ValueError("independent observation key is not Ed25519")
+            observer_raw = observer.public_bytes_raw()
+            if (observer_raw in {key.public_bytes_raw(), assignment_key.public_key().public_bytes_raw()}
+                or any(registration.key_digest == sha256_digest(observer_raw) for registration in registry.runners.values())):
+                raise ValueError("observer key must be independent")
+            evidence_bytes = read_regular(root / f"{run.id}.evidence.json", MAX_BUNDLE_BYTES)
+            confirmed = VerifiedEvidence.model_validate_json(evidence_bytes)
+            if confirmed.canonical() != evidence_bytes or confirmed.worker != worker:
+                raise ValueError("published evidence differs from the recorded worker bundle")
+            verified_evidence = verify_observation(worker, confirmed.independent, observer, lease.runner_id)
+            expected = receipt_payload(verified_evidence, key, provider=signer.provider, issued_at=payload.issued_at)
+            if payload != expected:
+                raise ValueError("published receipt differs from independently validated evidence")
     except (OSError, ValueError, TypeError, InvalidSignature, UnsupportedAlgorithm):
         raise unavailable() from None
-    return PublishedReceipt(body, payload)
+    return PublishedReceipt(body, payload, evidence_bytes)

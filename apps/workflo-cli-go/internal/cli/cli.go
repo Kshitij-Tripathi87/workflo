@@ -21,9 +21,9 @@ Commands:
   doctor       Report readiness; optionally check control-plane health
   run          Submit a pinned GitHub commit or preview it with --dry-run
   status       Read a run by ID
-  evidence     Read recorded evidence metadata by run ID
+  evidence     Read metadata or download a verified evidence bundle
   receipt      Download a published receipt by run ID
-  verify       Check a receipt signature with a pinned Ed25519 public key
+  verify       Check a receipt signature and evidence offline
   help         Show this help
   --version    Show development version and build platform
 

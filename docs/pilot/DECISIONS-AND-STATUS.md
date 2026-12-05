@@ -494,3 +494,20 @@ The control plane reads observations from the project-scoped worker completion r
 | PostgreSQL authorization, isolation, admission and worker publication integration | 14 passed. The receipt case also passed a final targeted rerun with rejection of the assignment signer. The publication fixture uses synthetic signed evidence. |
 | Full control-plane suite with PostgreSQL enabled | 199 passed. |
 | Linux worker suite | 157 passed. Four KVM checks skipped because `/dev/kvm` was unavailable. |
+
+## P9 — Evidence bundles and isolated receipt publication (2026-12-05)
+
+The worker records a canonical, metadata-only bundle through signed completion. The optional `M1Worker(evidence_spool=...)` directory receives a write-once `<run_id>.json` after PostgreSQL acknowledges that completion. The project-scoped worker-bundle endpoint can recover the same bytes if spool publication fails. Each bundle binds the guest manifest and output digests to project, attempt, source, policy, image and redacted worker teardown.
+
+The separate `python -m sandbox_isolation.m1_signer` publisher pairs the worker bundle with a canonical `<run_id>.json` from an independently operated KVM observer. The observer signs `workflo-m1-kvm-observation-v1` followed by NUL and the canonical `observation` object. It signs only after measuring the actual KVM boundary, jailer, source, guest identity, egress, resource limits, and all eight teardown checks. The publisher verifies the observer signature and worker digest, builds the two-record evidence ledger, and invokes the configured signing adapter automatically. Pinned runner, assignment, observer, and receipt public keys must all be distinct.
+
+Run the publisher once or use `--watch`. Supply separate `--worker-dir`, `--observer-dir`, and `--output-dir` paths, the pilot `--runner-id`, Ed25519 PEMs via `--runner-key`, `--assignment-key`, `--observer-key` and `--signer-key`, and `--provider kms` or `hsm`. `--sign-command` is an operator-owned absolute executable that signs the DSSE pre-authentication bytes from stdin and returns the 64 raw Ed25519 signature bytes on stdout. It holds or accesses the KMS/HSM credentials outside the worker and control plane. Mount the publisher output read-only at the API with the configured receipt and observer public keys. The publisher writes the verified evidence bundle before the receipt and refuses replacement with different bytes.
+
+| Check | Result |
+|---|---|
+| Full control-plane suite with PostgreSQL enabled | 200 passed, including scoped bundle intake, observer forgery rejection, idempotent signing, project isolation and tamper rejection. |
+| Native Go tests and `go vet` | Passed. The offline binary verified a Python-issued fixture receipt and independent observation, returned the verified QA findings status, and rejected a modified bundle. |
+| Schema and sandbox-isolation suites | 312 and 87 passed respectively. Export check found 24 current schemas. |
+| Linux worker suite | 157 passed, four skipped because `/dev/kvm` was unavailable. |
+
+**Remaining integration.** No `/dev/kvm` was available in the test environment. The launch still needs an authorized KVM host and image, an independently operated host observer producing measured attestations, and the real KMS/HSM adapter. Synthetic observer and signing keys exercise the data and trust boundaries. The bundle verifies embedded metadata and commitments to test output; it carries no raw stdout or JUnit bytes.

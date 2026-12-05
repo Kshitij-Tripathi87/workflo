@@ -174,6 +174,9 @@ def test_firecracker_adapter_runs_the_pinned_pytest_protocol(
         result = FirecrackerM1Executor({image.image_digest: image}, factory, adapter)(claim, lambda: False)
         assert result.status == "reported" and result.qa_verdict == verdict
         assert result.evidence_digest and result.teardown
+        assert result.evidence.guest.digest() == result.evidence_digest
+        assert result.evidence.commit == commit
+        assert all(check.detail is None for check in result.evidence.worker_teardown.checks)
         for thread in sessions:
             thread.join(timeout=3)
             assert not thread.is_alive()

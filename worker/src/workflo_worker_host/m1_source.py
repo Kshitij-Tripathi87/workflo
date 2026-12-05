@@ -10,16 +10,9 @@ import re
 import subprocess
 from tempfile import TemporaryFile
 from threading import Timer
-from typing import Annotated, Literal
+from workflo_schema.contracts.m1_evidence import MAX_SOURCE_BYTES, PinnedGuestSource
 
-from pydantic import Field
-
-from workflo_schema.contracts.common import DigestString
-from workflo_schema.contracts.m1_lease import LeaseWireModel
-
-MAX_SOURCE_BYTES = 32 * 1024 * 1024
 MAX_TREE_ENTRIES = 4096
-MAX_OUTPUT_BYTES = 1024 * 1024
 SOURCE_DEVICE = Path("/dev/vdc")
 PYTEST_PROFILE = ("python-pytest", "1.0.0")
 _OID = re.compile(r"[0-9a-f]{40}")
@@ -28,15 +21,6 @@ _MAX_OBJECT_BYTES = MAX_SOURCE_BYTES + 1024 * 1024
 
 class SourceRejected(RuntimeError):
     """The source cannot safely be presented for execution."""
-
-
-class PinnedGuestSource(LeaseWireModel):
-    format: Literal["git-pack-sha1-v1"] = "git-pack-sha1-v1"
-    commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
-    artifact_digest: DigestString
-    artifact_bytes: Annotated[int, Field(ge=32, le=_MAX_OBJECT_BYTES)]
-    profile: Literal["python-pytest"] = "python-pytest"
-    version: Literal["1.0.0"] = "1.0.0"
 
 
 @dataclass(frozen=True)

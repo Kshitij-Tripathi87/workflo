@@ -13,13 +13,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import monotonic
-from typing import Annotated, Literal
-
-from pydantic import Field
-
-from workflo_schema.contracts.common import DigestString
-from workflo_schema.contracts.m1_lease import LeaseWireModel
-from workflo_worker_host.m1_source import MAX_OUTPUT_BYTES, SOURCE_DEVICE, PinnedGuestSource, SourceRejected, materialize_source
+from workflo_schema.contracts.m1_evidence import MAX_OUTPUT_BYTES, OutputDigest, PinnedGuestSource, PinnedPytestResult
+from workflo_worker_host.m1_source import SOURCE_DEVICE, SourceRejected, materialize_source
 
 _WORKLOAD_UID = 65534
 _WORKLOAD_GID = 65534
@@ -32,23 +27,6 @@ limit = int(sys.argv[1])
 resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
 os.execv(sys.executable, (sys.executable, '-I', '-m', 'pytest', '-q', '--junitxml=' + sys.argv[2]))
 """
-
-
-class OutputDigest(LeaseWireModel):
-    digest: DigestString
-    size: Annotated[int, Field(ge=0, le=MAX_OUTPUT_BYTES)]
-
-
-class PinnedPytestResult(LeaseWireModel):
-    format: Literal["m1-pinned-pytest-v1"] = "m1-pinned-pytest-v1"
-    source: PinnedGuestSource
-    exit_code: Annotated[int, Field(ge=0, le=5)]
-    output: OutputDigest
-    junit: OutputDigest
-
-    @property
-    def qa_verdict(self) -> Literal["pass", "fail", "inconclusive"]:
-        return {0: "pass", 1: "fail"}.get(self.exit_code, "inconclusive")
 
 
 def _hash_output(stream, limit: int) -> OutputDigest:

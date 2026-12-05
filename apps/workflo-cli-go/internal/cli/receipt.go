@@ -71,18 +71,28 @@ func parseReceipt(raw []byte) (parsedReceipt, error) {
 }
 
 func verifySignature(receipt parsedReceipt, publicKeyPEM []byte) bool {
-	block, rest := pem.Decode(publicKeyPEM)
-	if block == nil || block.Type != "PUBLIC KEY" || len(bytes.TrimSpace(rest)) != 0 {
-		return false
-	}
-	key, err := x509.ParsePKIXPublicKey(block.Bytes)
-	public, ok := key.(ed25519.PublicKey)
-	if err != nil || !ok || receipt.Signer.Fingerprint != fmt.Sprintf("sha256:%x", sha256.Sum256(public)) {
+	public := decodePublicKey(publicKeyPEM)
+	if public == nil || receipt.Signer.Fingerprint != digestBytes(public) {
 		return false
 	}
 	message := fmt.Appendf(nil, "DSSEv1 %d %s %d ", len(receiptType), receiptType, len(receipt.body))
 	return ed25519.Verify(public, append(message, receipt.body...), receipt.signature)
 }
+
+func decodePublicKey(publicKeyPEM []byte) ed25519.PublicKey {
+	block, rest := pem.Decode(publicKeyPEM)
+	if block == nil || block.Type != "PUBLIC KEY" || len(bytes.TrimSpace(rest)) != 0 {
+		return nil
+	}
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	public, ok := key.(ed25519.PublicKey)
+	if err != nil || !ok {
+		return nil
+	}
+	return public
+}
+
+func digestBytes(data []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(data)) }
 
 func readFile(path string, limit int64) ([]byte, error) {
 	info, err := os.Stat(path)
@@ -115,7 +125,7 @@ func writeNewFile(path string, data []byte) error {
 }
 
 func verifyCommand(args []string, out, errOut io.Writer) int {
-	const usage = "Usage: workflo verify --offline --signature-only --receipt <file> --trust-key <Ed25519 PEM> [--json]"
+	const usage = "Usage: workflo verify --offline --receipt <file> --trust-key <Ed25519 PEM> (--signature-only | --evidence <bundle> --observer-key <Ed25519 PEM>) [--json]"
 	flags := flag.NewFlagSet("verify", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	offline := flags.Bool("offline", false, "")
@@ -123,13 +133,16 @@ func verifyCommand(args []string, out, errOut io.Writer) int {
 	machine := flags.Bool("json", false, "")
 	receiptPath := flags.String("receipt", "", "")
 	keyPath := flags.String("trust-key", "", "")
+	bundlePath := flags.String("evidence", "", "")
+	observerPath := flags.String("observer-key", "", "")
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		if _, err := fmt.Fprintln(out, usage); err != nil {
 			return liveError(errOut, 0, err, false)
 		}
 		return 0
 	}
-	if flags.Parse(args) != nil || flags.NArg() != 0 || !*offline || !*signatureOnly || *receiptPath == "" || *keyPath == "" {
+	if flags.Parse(args) != nil || flags.NArg() != 0 || !*offline || *receiptPath == "" || *keyPath == "" ||
+		(*signatureOnly && (*bundlePath != "" || *observerPath != "")) || (!*signatureOnly && (*bundlePath == "" || *observerPath == "")) {
 		fmt.Fprintln(errOut, usage)
 		return ConfigurationError
 	}
@@ -140,15 +153,38 @@ func verifyCommand(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "error: receipt signature verification failed")
 		return 4
 	}
+	var qa string
+	if !*signatureOnly {
+		bundle, bundleErr := readFile(*bundlePath, maxEvidenceBytes)
+		observer, observerErr := readFile(*observerPath, 16384)
+		if bundleErr != nil || observerErr != nil || !verifyEvidence(receipt, bundle, observer) {
+			fmt.Fprintln(errOut, "error: receipt evidence verification failed")
+			return 4
+		}
+		var outcome struct {
+			Outcome verificationOutcome `json:"outcome"`
+		}
+		_ = json.Unmarshal(receipt.body, &outcome) // The verified bundle check already parsed the payload.
+		qa = outcome.Outcome.QA
+	}
 	var err error
 	if *machine {
-		err = json.NewEncoder(out).Encode(map[string]any{"run_id": receipt.RunID, "attempt_id": receipt.AttemptID,
-			"signature_verified": true, "evidence_verified": false})
+		result := map[string]any{"run_id": receipt.RunID, "attempt_id": receipt.AttemptID,
+			"signature_verified": true, "evidence_verified": !*signatureOnly}
+		if qa != "" {
+			result["qa_verdict"] = qa
+		}
+		err = json.NewEncoder(out).Encode(result)
+	} else if !*signatureOnly {
+		_, err = fmt.Fprintf(out, "Receipt signature, evidence bundle, and independent observation verified. QA verdict %s.\n", qa)
 	} else {
 		_, err = fmt.Fprintln(out, "Receipt signature verified. Evidence and teardown still require independent verification.")
 	}
 	if err != nil {
 		return liveError(errOut, 0, err, false)
+	}
+	if qa == "fail" || qa == "inconclusive" {
+		return 1
 	}
 	return 0
 }

@@ -214,6 +214,8 @@ func readRunCommand(command string, args []string, out, errOut io.Writer) int {
 		option := "[--json]"
 		if command == "receipt" {
 			option = "--output <file>"
+		} else if command == "evidence" {
+			option = "[--json | --output <bundle-file>]"
 		}
 		if _, err := fmt.Fprintf(out, "Usage: workflo %s <run-id> %s\n", command, option); err != nil {
 			return liveError(errOut, 0, err, false)
@@ -221,7 +223,8 @@ func readRunCommand(command string, args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	valid := len(args) > 0 && runID.MatchString(args[0])
-	if command == "receipt" {
+	fileOutput := command == "receipt" || (command == "evidence" && len(args) > 1 && args[1] == "--output")
+	if fileOutput {
 		valid = valid && len(args) == 3 && args[1] == "--output" && args[2] != "" && !strings.HasPrefix(args[2], "--")
 	} else {
 		valid = valid && (len(args) == 1 || len(args) == 2 && args[1] == "--json")
@@ -234,6 +237,10 @@ func readRunCommand(command string, args []string, out, errOut io.Writer) int {
 	limit := int64(65536)
 	if command != "status" {
 		path += "/" + command
+	}
+	if command == "evidence" && fileOutput {
+		path += "/bundle"
+		limit = maxEvidenceBytes
 	}
 	if command == "receipt" {
 		limit = maxReceiptBytes
@@ -258,14 +265,26 @@ func readRunCommand(command string, args []string, out, errOut io.Writer) int {
 			}
 			return 0
 		case "evidence":
+			if fileOutput {
+				if evidenceRun(body) != args[0] {
+					return liveError(errOut, status, auth.ErrInvalidResponse, false)
+				}
+				if err := writeNewFile(args[2], body); err != nil {
+					fmt.Fprintln(errOut, "error: could not create a new evidence bundle file")
+					return ConfigurationError
+				}
+				return 0
+			}
 			var data struct {
-				RunID          string            `json:"run_id"`
-				ManifestDigest *string           `json:"manifest_digest"`
-				Observation    json.RawMessage   `json:"worker_observation"`
-				Artifacts      []json.RawMessage `json:"artifacts"`
+				RunID              string            `json:"run_id"`
+				ManifestDigest     *string           `json:"manifest_digest"`
+				WorkerBundleDigest *string           `json:"worker_bundle_digest"`
+				Observation        json.RawMessage   `json:"worker_observation"`
+				Artifacts          []json.RawMessage `json:"artifacts"`
 			}
 			if json.Unmarshal(body, &data) != nil || data.RunID != args[0] ||
-				(data.ManifestDigest != nil && !shaDigest.MatchString(*data.ManifestDigest)) {
+				(data.ManifestDigest != nil && !shaDigest.MatchString(*data.ManifestDigest)) ||
+				(data.WorkerBundleDigest != nil && !shaDigest.MatchString(*data.WorkerBundleDigest)) {
 				return liveError(errOut, status, auth.ErrInvalidResponse, false)
 			}
 			if err := json.NewEncoder(out).Encode(data); err != nil {

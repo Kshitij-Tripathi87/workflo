@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from workflo_schema.contracts.common import CanonicalTimestamp, DigestString
 from workflo_schema.contracts.events import ProducerComponent
+from workflo_schema.contracts.m1_evidence import WorkerEvidence
 from workflo_schema.contracts.receipt import TeardownVerificationV1
 
 
@@ -28,6 +29,7 @@ class WorkerCompletion(LeaseWireModel):
     qa_verdict: Literal["pass", "fail", "inconclusive", "not_run"] = "not_run"
     evidence_digest: DigestString | None = None
     teardown: TeardownVerificationV1 | None = None
+    evidence: WorkerEvidence | None = None
 
     @model_validator(mode="after")
     def require_report_evidence(self):
@@ -37,6 +39,13 @@ class WorkerCompletion(LeaseWireModel):
             raise ValueError("an execution failure cannot carry a QA verdict")
         if self.teardown is not None and self.teardown.verifier.component is not ProducerComponent.HOST_WORKER:
             raise ValueError("teardown observations must come from the host worker")
+        if self.evidence is not None:
+            redacted = self.teardown.model_copy(update={"checks": tuple(
+                check.model_copy(update={"detail": None}) for check in self.teardown.checks
+            )}) if self.teardown is not None else None
+            if (self.status != "reported" or self.evidence.guest.digest() != self.evidence_digest
+                or self.evidence.worker_teardown != redacted or self.evidence.guest.workload_result.qa_verdict != self.qa_verdict):
+                raise ValueError("evidence conflicts with the worker report")
         return self
 
 

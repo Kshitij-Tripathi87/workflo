@@ -19,14 +19,16 @@ from uuid import uuid4
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from workflo_schema.contracts.canonical import canonical_bytes, digest_matches, digest_of
+from workflo_schema.contracts.canonical import canonical_bytes, digest_matches
+from workflo_schema.contracts.common import utc_now_ms
+from workflo_schema.contracts.m1_evidence import GuestManifest, WorkerEvidence
 from workflo_schema.contracts.m1_lease import (
     CLAIM_AUDIENCE, CLAIM_PATH, RunnerLease, WorkerCompletion, WorkerCompletionRequest, WorkerHeartbeat,
 )
+from workflo_schema.m1_files import publish_once
 from workflo_worker_host.assignment import SandboxAssignmentV1
 from workflo_worker_host.m1_assignment import LocalGuestImage, VerifiedClaim, verify_claim
-from workflo_worker_host.m1_guest import PinnedPytestResult
-from workflo_worker_host.m1_source import MAX_OUTPUT_BYTES, PYTEST_PROFILE, SourceRejected, StagedSource, stage_source
+from workflo_worker_host.m1_source import PYTEST_PROFILE, SourceRejected, StagedSource, stage_source
 from workflo_worker_host.manager import SandboxHandle, SandboxManager, SandboxState
 from workflo_worker_host.protocol import GuestMessageType
 
@@ -102,6 +104,7 @@ class M1Worker:
     def __init__(
         self, client: M1RunnerClient, *, project_id: str, assignment_keys: dict[str, Ed25519PublicKey],
         execute: Callable[[VerifiedClaim, Callable[[], bool]], WorkerCompletion], heartbeat_seconds: float = 30,
+        evidence_spool: Path | None = None,
     ):
         if not assignment_keys or not callable(execute) or not 0 < heartbeat_seconds <= 60:
             raise ValueError("The worker requires trusted assignment keys, an executor, and a bounded heartbeat interval")
@@ -110,6 +113,9 @@ class M1Worker:
         self._keys = dict(assignment_keys)
         self._execute = execute
         self._heartbeat_seconds = heartbeat_seconds
+        if evidence_spool is not None and (not evidence_spool.is_absolute() or not evidence_spool.is_dir()):
+            raise ValueError("Evidence spool must be an existing absolute directory")
+        self._evidence_spool = evidence_spool
 
     async def run_once(self) -> dict | None:
         envelope = await self._client.post(CLAIM_PATH)
@@ -173,16 +179,23 @@ class M1Worker:
         body = canonical_bytes(completion.model_dump(mode="json"))
         path = f"/v2/attempts/{assignment.attempt_id}/complete"
         try:
-            return await self._client.post(path, body)
+            recorded = await self._client.post(path, body)
         except RunnerTransportError:
             # A fresh request nonce can replay the identical completion if the response was lost.
-            return await self._client.post(path, body)
+            recorded = await self._client.post(path, body)
+        if self._evidence_spool is not None and result.evidence is not None:
+            if recorded != {"attempt_id": assignment.attempt_id, "completion_status": "recorded"}:
+                raise RunnerRequestError("Could not confirm evidence was recorded for the active attempt")
+            await asyncio.to_thread(publish_once, self._evidence_spool / f"{assignment.run_id}.json",
+                                    result.evidence.canonical())
+        return recorded
 
 
 @dataclass(frozen=True)
 class GuestWorkloadResult:
     qa_verdict: Literal["pass", "fail", "inconclusive", "not_run"]
     evidence_digest: str
+    guest_manifest: GuestManifest | None = None
 
 
 class GuestAdapter(Protocol):
@@ -234,14 +247,11 @@ class PinnedRepositoryAdapter:
             or manifest.get("attempt_id") != handle.attempt_id or manifest.get("sandbox_id") != handle.sandbox_id
             or manifest.get("capability_digest") != handle.capability_digest):
             raise SourceRejected("Guest evidence does not bind the active capability")
-        data = manifest.get("workload_result")
-        report = PinnedPytestResult.model_validate(data)
-        expected_artifacts = [{"artifact_type": "workload_result", "sha256": digest_of(data),
-                               "size_bytes": len(canonical_bytes(data))}]
-        if (report.source != source.spec or report.junit.size == 0 or report.output.size + report.junit.size > MAX_OUTPUT_BYTES
-            or manifest.get("artifacts") != expected_artifacts):
+        typed = GuestManifest.model_validate_json(canonical_bytes(manifest))
+        report = typed.workload_result
+        if report.source != source.spec or typed.digest() != fingerprint:
             raise SourceRejected("Guest evidence does not bind the staged source and output limits")
-        return GuestWorkloadResult(qa_verdict=report.qa_verdict, evidence_digest=fingerprint)
+        return GuestWorkloadResult(qa_verdict=report.qa_verdict, evidence_digest=fingerprint, guest_manifest=typed)
 
 
 class FirecrackerM1Executor:
@@ -268,20 +278,24 @@ class FirecrackerM1Executor:
                 if should_stop():
                     return WorkerCompletion(status="blocked")
                 manager = self._manager(binding.permits, should_stop)
+                started_at = utc_now_ms()
                 try:
                     handle = manager.provision_sandbox(binding.assignment, source=source)
                 except Exception:
                     return WorkerCompletion(status="blocked")
-                return self._collect(manager, handle, source, should_stop)
+                return self._collect(manager, handle, source, should_stop, claim, image, started_at)
         except (OSError, SourceRejected):
             return WorkerCompletion(status="blocked")
 
     def _collect(self, manager: SandboxManager, handle: SandboxHandle, source: StagedSource,
-                 should_stop: Callable[[], bool]) -> WorkerCompletion:
+                 should_stop: Callable[[], bool], claim: VerifiedClaim, image: LocalGuestImage,
+                 started_at: str) -> WorkerCompletion:
         result = None
+        completed_at = started_at
         try:
             if not should_stop():
                 result = self._guest_adapter.collect(manager, handle, source, should_stop)
+                completed_at = utc_now_ms()
                 manager.request_graceful_shutdown(handle)
         except Exception:
             # Trusted guest adapters may fail. Report a failed workload only after teardown has run.
@@ -293,5 +307,21 @@ class FirecrackerM1Executor:
                 teardown = manager.destroy_sandbox(handle)
         if result is None:
             return WorkerCompletion(status="execution_failed", teardown=teardown)
+        evidence = None
+        if result.guest_manifest is not None:
+            assignment = claim.assignment
+            teardown = teardown.model_copy(update={"checks": tuple(
+                check.model_copy(update={"detail": None}) for check in teardown.checks
+            )})
+            evidence = WorkerEvidence(
+                organization_id=assignment.policy_bundle.organization_id, project_id=assignment.project_id,
+                run_id=assignment.run_id, attempt_id=assignment.attempt_id, sandbox_id=assignment.sandbox_id,
+                runner_id=assignment.runner_id, repository=assignment.source.repository,
+                commit=assignment.source.commit, policy_digest=assignment.policy_digest,
+                image_digest=assignment.image_digest, kernel_digest=image.guest_image.kernel_sha256,
+                rootfs_digest=image.guest_image.rootfs_sha256, capability_digest=handle.capability_digest,
+                started_at=started_at, completed_at=completed_at, guest=result.guest_manifest,
+                worker_teardown=teardown,
+            )
         return WorkerCompletion(status="reported", qa_verdict=result.qa_verdict,
-                                evidence_digest=result.evidence_digest, teardown=teardown)
+                                evidence_digest=result.evidence_digest, teardown=teardown, evidence=evidence)

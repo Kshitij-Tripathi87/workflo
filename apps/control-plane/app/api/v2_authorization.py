@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.crypto import utc_now, verify_access_token, verify_token
 from app.core.rate_limit import check_credential_rate_limit
 from app.db.database import get_db
-from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, NativeOAuthGrant, OAuthToken, Project, User
+from app.db.models import M1DispatchIntent, M1Run, M1RunAttempt, M1WorkerProgress, NativeOAuthGrant, OAuthToken, Project, User
 from app.services import m1_admission, m1_publications, m1_runner_claims
 from app.services.native_oauth import NATIVE_AUDIENCE, NATIVE_CLIENT, OPERATOR_SCOPE, is_personal_owner, personal_project
 from workflo_schema.contracts.m1_lease import CLAIM_PATH, WorkerCompletionRequest, WorkerHeartbeat
@@ -204,6 +204,15 @@ async def create_run(request: Request, principal: RunWriter, db: Database):
     return output
 
 
+async def run_publication(db: AsyncSession, run: M1Run, progress: M1WorkerProgress | None,
+                          request: Request, principal: Principal):
+    return await m1_publications.published_receipt(
+        db, run, progress, organization_id=principal.project.org_id,
+        directory=settings.m1_receipt_publication_dir, trust_key_path=settings.m1_receipt_public_key_path,
+        runner_trust=request.app.state.m1_trust, observer_key_path=settings.m1_evidence_observer_key_path,
+    )
+
+
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str, request: Request, principal: RunReader, db: Database):
     run = await check_run_project(run_id, principal, db)
@@ -216,11 +225,7 @@ async def get_run(run_id: str, request: Request, principal: RunReader, db: Datab
         raise unavailable()
     progress = await m1_publications.latest_worker_report(db, run)
     try:
-        publication = await m1_publications.published_receipt(
-            db, run, progress, organization_id=principal.project.org_id,
-            directory=settings.m1_receipt_publication_dir, trust_key_path=settings.m1_receipt_public_key_path,
-            runner_trust=request.app.state.m1_trust,
-        )
+        publication = await run_publication(db, run, progress, request, principal)
     except m1_admission.AdmissionRejected:
         publication = None
     return {
@@ -247,11 +252,7 @@ async def get_receipt(run_id: str, request: Request, principal: ReceiptReader, d
     run = await check_run_project(run_id, principal, db)
     progress = await m1_publications.latest_worker_report(db, run)
     try:
-        publication = await m1_publications.published_receipt(
-            db, run, progress, organization_id=principal.project.org_id,
-            directory=settings.m1_receipt_publication_dir, trust_key_path=settings.m1_receipt_public_key_path,
-            runner_trust=request.app.state.m1_trust,
-        )
+        publication = await run_publication(db, run, progress, request, principal)
     except m1_admission.AdmissionRejected as exc:
         raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
     if publication is None:
@@ -266,6 +267,29 @@ async def get_evidence(run_id: str, principal: EvidenceReader, db: Database):
     if progress is None:
         raise hidden_resource()
     return JSONResponse(m1_publications.evidence_view(run_id, progress), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/runs/{run_id}/evidence/worker-bundle")
+async def get_worker_bundle(run_id: str, principal: EvidenceReader, db: Database):
+    run = await check_run_project(run_id, principal, db)
+    progress = await m1_publications.latest_worker_report(db, run)
+    worker = m1_publications.worker_report(progress).evidence if progress else None
+    if worker is None:
+        raise hidden_resource()
+    return Response(worker.canonical(), media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/runs/{run_id}/evidence/bundle")
+async def get_verified_bundle(run_id: str, request: Request, principal: EvidenceReader, db: Database):
+    run = await check_run_project(run_id, principal, db)
+    progress = await m1_publications.latest_worker_report(db, run)
+    try:
+        publication = await run_publication(db, run, progress, request, principal)
+    except m1_admission.AdmissionRejected as exc:
+        raise M1AuthorizationError(exc.status, exc.code, str(exc)) from None
+    if publication is None or publication.evidence is None:
+        raise hidden_resource()
+    return Response(publication.evidence, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/runner-enrollments")

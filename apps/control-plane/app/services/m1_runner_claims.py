@@ -217,7 +217,13 @@ async def update_lease(
 
     progress = await db.get(M1WorkerProgress, attempt_id)
     submission = payload if isinstance(payload, WorkerCompletionRequest) else None
-    fingerprint = digest_of(submission.model_dump(mode="json")) if submission else None
+    report_payload = None
+    fingerprint = None
+    if submission is not None:
+        # Preserve the historical digest for clients whose report predates bundles.
+        excluded = {"result": {"evidence"}} if submission.result.evidence is None else None
+        report_payload = submission.model_dump(mode="json", exclude=excluded)
+        fingerprint = digest_of(report_payload)
     if progress and progress.completion_digest is not None:
         if submission and progress.completion_digest == fingerprint:
             await db.commit()
@@ -235,9 +241,23 @@ async def update_lease(
     if submission:
         if progress.heartbeat_at is None:
             raise AdmissionRejected(409, "INVALID_STATE", "A lease heartbeat must precede completion.")
+        evidence = submission.result.evidence
+        if evidence is not None:
+            run = await db.scalar(select(M1Run).where(M1Run.id == lease.run_id, M1Run.project_id == project_id))
+            if run is None:
+                raise AdmissionRejected(404, "RESOURCE_NOT_FOUND", "Resource not found.")
+            source = run.request_json["source"]
+            if ((evidence.organization_id, evidence.project_id, evidence.run_id, evidence.attempt_id,
+                 evidence.sandbox_id, evidence.runner_id) != (operation.organization, project_id, lease.run_id,
+                                                              attempt_id, lease.sandbox_id, lease.runner_id)
+                or (evidence.repository, evidence.commit) != (source["repository"], source["commit"])
+                or evidence.policy_digest != run.request_json["policy"]["digest"]
+                or evidence.image_digest != run.image_digest or evidence.started_at < timestamp(run.created_at)
+                or evidence.worker_teardown.observed_at > timestamp(now + timedelta(seconds=5))):
+                raise AdmissionRejected(422, "EVIDENCE_INVALID", "Evidence does not bind the active attempt.")
         progress.sequence = payload.sequence
         progress.completion_digest = fingerprint
-        progress.completion_json = submission.result.model_dump(mode="json")
+        progress.completion_json = report_payload["result"]
         progress.submitted_at = now
         # A worker report does not supply independent verification or a receipt.
         if submission.result.status == "blocked" and attempt.state == LifecycleState.PROVISIONING.value:
