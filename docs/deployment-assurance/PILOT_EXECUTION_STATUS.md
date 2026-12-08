@@ -10,9 +10,12 @@ responses exported by that database integration test and distinguished receipt
 unavailability from reconciliation. The browser test replayed the responses
 through mocked transport. See [qualification evidence](M1_QUALIFICATION.md).
 
-Still open are a real image QA run and disposable Kubernetes rollout with
-managed signing custody, and hosted CI confirmation against the qualification
-candidate. The historical implementation report below retains the earlier status.
+Hosted CI subsequently confirmed both PostgreSQL security cases and the
+forced-RLS regression on `ab4cbcc247e043626ffeece2fe24ea501688e738`.
+The [hosted run](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48117129102)
+passed all 202 control-plane tests without skips. The remaining operational gate
+is a real image QA run and disposable Kubernetes rollout with managed signing
+custody. The historical implementation report below retains the earlier status.
 
 ## Deployment action M1 implementation
 

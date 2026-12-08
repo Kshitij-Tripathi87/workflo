@@ -1,12 +1,48 @@
 # M1 qualification evidence
 
+## Hosted CI and live rehearsal
+
+The tested working tree was frozen on `qual/m1-deployment-assurance` at
+`cb25f50f20c19d0ae622e48d72f95345f5fe5394`. The first
+[Control Plane CI run](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48116808325)
+passed lint and schema parity, then stopped before PostgreSQL tests because
+pytest collided on two top-level `tests` packages. Its
+[Dashboard check](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48116808631),
+[Worker Engine check](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48116808477),
+and [CLI Agent check](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48116808276)
+passed. The follow-up commit `ab4cbcc247e043626ffeece2fe24ea501688e738`
+changes only the workflow test import mode. It leaves the application source
+identical to the first candidate.
+
+The [hosted rerun](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48117129102)
+passed on that follow-up commit. It ran **17 cross-package tests** and
+**202 control-plane tests**, with zero failures or skips, after bootstrapping
+PostgreSQL 16 with forced RLS. Ruff passed and **34 schemas** matched. The
+[job log](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48117129102/job/147657466348)
+records explicit passes for:
+
+- `test_concurrent_admission_replay_and_project_isolation`
+- `test_worker_bundle_and_independent_receipt_publication`
+- `test_real_postgres_forced_rls_and_api_key_auth`
+
+The hosted PostgreSQL and security gate is closed for the recorded candidate.
+
+The live rehearsal remains blocked on access to the approved disposable target,
+its PostgreSQL runtime, the approved OCI image and QA suite, and the managed
+signing command. The workspace has no configured Kubernetes context, rehearsal
+configuration or runtime database URL. The earlier loopback database and browser
+smoke remain local qualification evidence. No live deployment or managed-key
+signing attempt was made.
+
+## Local qualification baseline
+
 Recorded against the working tree based on `impl/m1-verified-evidence` at
 `d0e1d39385ea86370a53c0d61f18d2ff052c57b0`.
 
 | Gate | Verified in this workspace | Remaining qualification |
 | --- | --- | --- |
 | Image QA provenance | A separate producer binds signed QA to the exact OCI manifest, contract-pinned suite, report digest and action. Tests cover altered manifests, platform indexes, unrelated-image evidence and invalid receipt inputs. | Execute the approved suite against the real demo image on an authorized Linux image-test host and retain the actual report. |
-| PostgreSQL and leases | Both previously skipped cases and the forced-RLS regression passed against PostgreSQL 16.16 with a non-owner runtime role. Deployment test traverses admission, wrong image/target/signature rejection, replay and conflict, lease fencing, observer authentication, image-specific QA, signed receipt retrieval and tamper rejection. | Obtain hosted CI confirmation for the source revision used by the live rehearsal. GitHub returned no push workflow runs for the baseline SHA. |
+| PostgreSQL and leases | Both previously skipped cases and the forced-RLS regression passed against PostgreSQL 16.16 with a non-owner runtime role. Deployment test traverses admission, wrong image/target/signature rejection, replay and conflict, lease fencing, observer authentication, image-specific QA, signed receipt retrieval and tamper rejection. | Hosted confirmation was obtained on the candidate above. The live rehearsal still requires its authorized database and target. |
 | Live deployment and managed signing | The database integration uses synthetic execution, observer and QA inputs with distinct test signing keys. | Authorized disposable Kubernetes, approved image and test suite, actual independent observation, and managed signing command. |
 | Dashboard | Production Next.js build passed. A built-server smoke in headless Edge used actual action and receipt snapshots from the PostgreSQL test. It checked the QA report digest, event history and separate receipt error state. | Browser smoke used intercepted API transport. Rehearse authenticated readback against the live control plane. |
 
