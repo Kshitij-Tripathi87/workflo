@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "DsseSignatureV1": {
+      "additionalProperties": false,
+      "properties": {
+        "keyid": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+          "title": "Keyid",
+          "type": "string"
+        },
+        "sig": {
+          "maxLength": 1024,
+          "pattern": "^[A-Za-z0-9+/=]+$",
+          "title": "Sig",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyid",
+        "sig"
+      ],
+      "title": "DsseSignatureV1",
+      "type": "object"
+    }
+  },
+  "$id": "https://workflo.dev/schemas/v1/DeploymentReceipt.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "DSSE wire envelope with a deployment-specific payload type.",
+  "properties": {
+    "payload": {
+      "maxLength": 16384,
+      "minLength": 1,
+      "title": "Payload",
+      "type": "string"
+    },
+    "payload_type": {
+      "const": "application/vnd.workflo.deployment-receipt.v1+json",
+      "default": "application/vnd.workflo.deployment-receipt.v1+json",
+      "title": "Payload Type",
+      "type": "string"
+    },
+    "signatures": {
+      "items": {
+        "$ref": "#/$defs/DsseSignatureV1"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "title": "Signatures",
+      "type": "array"
+    }
+  },
+  "required": [
+    "payload",
+    "signatures"
+  ],
+  "title": "DeploymentReceipt",
+  "type": "object"
+}

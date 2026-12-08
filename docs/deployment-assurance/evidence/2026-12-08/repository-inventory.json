@@ -1,0 +1,113 @@
+{
+  "sha": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "rev-parse",
+      "HEAD"
+    ],
+    "exit_code": 0,
+    "stdout": "d0e1d39385ea86370a53c0d61f18d2ff052c57b0\n",
+    "stderr": ""
+  },
+  "branch": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "branch",
+      "--show-current"
+    ],
+    "exit_code": 0,
+    "stdout": "impl/m1-verified-evidence\n",
+    "stderr": ""
+  },
+  "final_status": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "status",
+      "--porcelain=v1"
+    ],
+    "exit_code": 0,
+    "stdout": "?? docs/architecture/CURRENT_TO_TARGET_MAP.md\n?? docs/deployment-assurance/\n?? packages/sandbox-isolation/tests/test_m1_signer.py\n",
+    "stderr": "warning: unable to access 'C:\\Users\\21330/.config/git/ignore': Permission denied\nwarning: unable to access 'C:\\Users\\21330/.config/git/ignore': Permission denied\n"
+  },
+  "branches": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "branch",
+      "-a"
+    ],
+    "exit_code": 0,
+    "stdout": "  docs/m1-native-oauth-contract\n  docs/m1-v2-authorization\n  impl/m1-cli-evidence\n+ impl/m1-v2-authorization\n* impl/m1-verified-evidence\n  main\n  publish/m1-v2-authorization\n  remotes/cortexlabshqq/main\n  remotes/origin/main\n",
+    "stderr": ""
+  },
+  "assurance_history": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "log",
+      "--all",
+      "--oneline",
+      "--",
+      "packages/workflo-schema/src/workflo_schema/contracts/assurance.py"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "other_checkout_sha": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/source",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\source",
+      "rev-parse",
+      "HEAD"
+    ],
+    "exit_code": 0,
+    "stdout": "678fdd98af25a6425f134206d3c9c85e08cf424e\n",
+    "stderr": ""
+  },
+  "candidate_files": {
+    "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo\\packages\\workflo-schema\\src\\workflo_schema\\contracts\\assurance.py": false,
+    "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo\\packages\\workflo-schema\\src\\workflo_schema\\contracts\\test_assurance_contracts.py": false,
+    "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\source\\packages\\workflo-schema\\src\\workflo_schema\\contracts\\assurance.py": false,
+    "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\source\\packages\\workflo-schema\\src\\workflo_schema\\contracts\\test_assurance_contracts.py": false
+  },
+  "dashboard_pages": [
+    "apps/dashboard/app/page.tsx",
+    "apps/dashboard/app/voice/page.tsx"
+  ],
+  "diff_check": {
+    "command": [
+      "git",
+      "-c",
+      "safe.directory=C:/Users/21330/OneDrive/Documents/Workflo/org-workflo",
+      "-C",
+      "C:\\Users\\21330\\OneDrive\\Documents\\Workflo\\org-workflo",
+      "diff",
+      "--check"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

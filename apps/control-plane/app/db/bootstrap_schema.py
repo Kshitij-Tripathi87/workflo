@@ -30,6 +30,11 @@ async def bootstrap_schema() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("""
+            ALTER TABLE deployment_actions
+                ADD COLUMN IF NOT EXISTS qa_evidence json,
+                ADD COLUMN IF NOT EXISTS qa_received_at timestamptz
+        """))
         # Existing installs used VARCHAR(128), which cannot store the sealed
         # Argon2 value. Widen only when the old column definition is present.
         await conn.execute(text("""

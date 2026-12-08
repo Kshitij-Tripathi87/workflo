@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from workflo_schema.contracts import LifecycleState
 
 from app.db.base import Base
+from app.db import deployment  # noqa: F401 (register deployment assurance tables)
 
 
 def _uuid() -> str:

@@ -1,0 +1,46 @@
+{
+  "$id": "https://workflo.dev/schemas/v1/DeploymentDecision.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "qa": {
+      "enum": [
+        "not_required",
+        "unverified",
+        "verified"
+      ],
+      "title": "Qa",
+      "type": "string"
+    },
+    "reason": {
+      "enum": [
+        "waiting_for_observation",
+        "observation_missing",
+        "image_mismatch",
+        "rollout_pending",
+        "rollout_unconfirmed",
+        "qa_unverified",
+        "verified_effect"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "pending",
+        "consistent",
+        "inconsistent",
+        "indeterminate"
+      ],
+      "title": "Result",
+      "type": "string"
+    }
+  },
+  "required": [
+    "result",
+    "reason",
+    "qa"
+  ],
+  "title": "DeploymentDecision",
+  "type": "object"
+}

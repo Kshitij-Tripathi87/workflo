@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "DeploymentObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "audience": {
+          "const": "workflo-deployment-assurance",
+          "default": "workflo-deployment-assurance",
+          "title": "Audience",
+          "type": "string"
+        },
+        "image": {
+          "maxLength": 320,
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "key_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Key Version",
+          "type": "integer"
+        },
+        "method": {
+          "const": "POST",
+          "default": "POST",
+          "title": "Method",
+          "type": "string"
+        },
+        "nonce": {
+          "pattern": "^[A-Za-z0-9_-]{24,128}$",
+          "title": "Nonce",
+          "type": "string"
+        },
+        "observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "observer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Observer Id",
+          "type": "string"
+        },
+        "path": {
+          "const": "/v2/assurance/observations",
+          "default": "/v2/assurance/observations",
+          "title": "Path",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "resource_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Resource Version",
+          "type": "string"
+        },
+        "rollout_ready": {
+          "title": "Rollout Ready",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/DeploymentTarget"
+        }
+      },
+      "required": [
+        "project_id",
+        "action_id",
+        "observer_id",
+        "key_version",
+        "target",
+        "resource_version",
+        "observed_at",
+        "nonce",
+        "image",
+        "rollout_ready"
+      ],
+      "title": "DeploymentObservation",
+      "type": "object"
+    },
+    "DeploymentTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Cluster",
+          "type": "string"
+        },
+        "container": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Container",
+          "type": "string"
+        },
+        "deployment": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Deployment",
+          "type": "string"
+        },
+        "namespace": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "uid": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Uid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster",
+        "namespace",
+        "deployment",
+        "container",
+        "uid"
+      ],
+      "title": "DeploymentTarget",
+      "type": "object"
+    }
+  },
+  "$id": "https://workflo.dev/schemas/v1/SignedDeploymentObservation.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "observation": {
+      "$ref": "#/$defs/DeploymentObservation"
+    },
+    "signature": {
+      "pattern": "^[0-9a-f]{128}$",
+      "title": "Signature",
+      "type": "string"
+    }
+  },
+  "required": [
+    "observation",
+    "signature"
+  ],
+  "title": "SignedDeploymentObservation",
+  "type": "object"
+}

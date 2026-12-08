@@ -6,6 +6,10 @@ export default function Home() {
         Verified execution evidence for AI-assisted software changes.
       </p>
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <a href="/assurance" className="rounded-lg border p-4 hover:border-workflo-500">
+          <h2 className="font-semibold">Deployment assurance</h2>
+          <p className="text-sm text-gray-500">Action history and observed deployment results</p>
+        </a>
         <a href="/projects" className="rounded-lg border p-4 hover:border-workflo-500">
           <h2 className="font-semibold">Projects</h2>
           <p className="text-sm text-gray-500">

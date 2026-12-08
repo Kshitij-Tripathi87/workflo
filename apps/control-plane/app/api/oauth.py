@@ -50,7 +50,7 @@ from app.db.models import NativeDeviceCode, NativeOAuthGrant, Organization, Proj
 from app.services.native_oauth import (
     NATIVE_AUDIENCE,
     NATIVE_CLIENT,
-    OPERATOR_SCOPE,
+    OPERATOR_SCOPES,
     find_native_access,
     find_native_refresh,
     is_personal_owner,
@@ -123,11 +123,11 @@ async def oauth_device_authorize(
     """RFC 8628 Section 3.1 — request a device authorization code."""
     get_client_config(client_id)
     requested_scopes = scope.split() if scope else []
-    operator_requested = client_id == NATIVE_CLIENT and OPERATOR_SCOPE in requested_scopes
+    operator_requested = OPERATOR_SCOPES.intersection(requested_scopes) if client_id == NATIVE_CLIENT else set()
     if operator_requested:
-        requested_scopes = [item for item in requested_scopes if item != OPERATOR_SCOPE]
+        requested_scopes = [item for item in requested_scopes if item not in operator_requested]
         scopes = parse_scopes(" ".join(requested_scopes), client_id) if requested_scopes else []
-        scopes.append(OPERATOR_SCOPE)
+        scopes.extend(sorted(operator_requested))
     else:
         scopes = parse_scopes(scope, client_id)
 
@@ -222,14 +222,14 @@ async def _handle_device_code_grant(
     if client_id == NATIVE_CLIENT and await db.get(NativeDeviceCode, dc.id):
         project = await personal_project(db, user)
         if project is not None:
-            if OPERATOR_SCOPE in dc.scopes and not await is_personal_owner(db, user, project):
+            if OPERATOR_SCOPES.intersection(dc.scopes) and not await is_personal_owner(db, user, project):
                 return _error("invalid_grant", "Operator authorization is no longer valid")
             expires_at = refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS)
             token, response = await _issue_native_token(db, user, project, dc.scopes, expires_at)
             dc.token_id = token.id
             await db.commit()
             return response
-        if user.project_id or OPERATOR_SCOPE in dc.scopes:
+        if user.project_id or OPERATOR_SCOPES.intersection(dc.scopes):
             return _error("invalid_grant", "Personal project is unavailable")
 
     project = await resolve_user_workspace(db, user)
@@ -406,7 +406,7 @@ async def refresh_native_device_session(
     scopes = scope.split() if scope else token.scopes
     if not set(scopes).issubset(token.scopes):
         return _error("invalid_scope", "Requested scopes were not granted")
-    if OPERATOR_SCOPE in scopes and not await is_personal_owner(db, user, project):
+    if OPERATOR_SCOPES.intersection(scopes) and not await is_personal_owner(db, user, project):
         return _error("invalid_grant", "Operator authorization is no longer valid")
     token.revoked_at = utc_now()
     _, response = await _issue_native_token(

@@ -1,0 +1,1628 @@
+isolation origin: C:\Users\21330\OneDrive\Documents\Workflo\org-workflo\packages\sandbox-isolation\src\sandbox_isolation\__init__.py
+schema origin: C:\Users\21330\OneDrive\Documents\Workflo\org-workflo\packages\workflo-schema\src\workflo_schema\__init__.py
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\21330\OneDrive\Documents\Workflo\org-workflo\packages\sandbox-isolation
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0, cov-7.1.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 87 items
+
+packages\sandbox-isolation\tests\test_evidence_binding.py EEEEEEEEEEE    [ 12%]
+packages\sandbox-isolation\tests\test_isolation.py ...........           [ 25%]
+packages\sandbox-isolation\tests\test_key_revocation.py ....EEEEE        [ 35%]
+packages\sandbox-isolation\tests\test_receipt_attacks.py EEEEEEEEEEEEEEE [ 52%]
+EEEEEEEEEE                                                               [ 64%]
+packages\sandbox-isolation\tests\test_spike.py ....                      [ 68%]
+packages\sandbox-isolation\tests\test_transparency.py ...EEEEEEEEEEEEEEE [ 89%]
+E.EE                                                                     [ 94%]
+packages\sandbox-isolation\tests\test_verifier.py EEEEE                  [100%]
+
+=================================== ERRORS ====================================
+__ ERROR at setup of TestComputeEvidenceDigests.test_recomputes_all_digests ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_recomputes_all_digests>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestComputeEvidenceDigests.test_missing_manifest_returns_none _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_missing_manifest_returns_none>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestComputeEvidenceDigests.test_broken_chain_returns_none _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_broken_chain_returns_none>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVerifyEvidenceBinding.test_matching_binding_passes ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_matching_binding_passes>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestVerifyEvidenceBinding.test_tampered_events_fail ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_tampered_events_fail>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestVerifyEvidenceBinding.test_extra_artifact_fails_bundle_digest _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_extra_artifact_fails_bundle_digest>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestVerifyEvidenceBinding.test_missing_binding_fails ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_missing_binding_fails>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestVerifyEvidenceBinding.test_missing_evidence_dir_fails _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_missing_evidence_dir_fails>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestResolveEvidenceDir.test_absolute_path_resolves _____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_absolute_path_resolves>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestResolveEvidenceDir.test_sibling_layout_resolves ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_sibling_layout_resolves>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestResolveEvidenceDir.test_unresolvable_returns_none ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_unresolvable_returns_none>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestClaim7Classification.test_revoked_key_is_INVALID_even_with_valid_signature _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_revoked_key_is_INVALID_even_with_valid_signature>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestClaim7Classification.test_active_key_passes_claim ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_active_key_passes_claim>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestClaim7Classification.test_unregistered_key_is_INCOMPLETE _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_unregistered_key_is_INCOMPLETE>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestClaim7Classification.test_unreachable_directory_is_INCOMPLETE _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_unreachable_directory_is_INCOMPLETE>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestClaim7Classification.test_no_key_directory_means_claim_skipped _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_no_key_directory_means_claim_skipped>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_____ ERROR at setup of TestFieldMutations.test_r1_field_mutation_invalid _____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r1_field_mutation_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestFieldMutations.test_r2a_delete_required_field_corrupt _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r2a_delete_required_field_corrupt>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestFieldMutations.test_r2b_optional_field_deletion_at_default_is_valid _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r2b_optional_field_deletion_at_default_is_valid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestFieldMutations.test_r4_field_reordering_is_neutralized _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r4_field_reordering_is_neutralized>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_____ ERROR at setup of TestFieldMutations.test_r5_type_mutation_invalid ______
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r5_type_mutation_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestFieldMutations.test_r6_integer_overflow_invalid ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r6_integer_overflow_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestFieldMutations.test_r7_timestamp_mutation_invalid ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r7_timestamp_mutation_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestSignatureAttacks.test_r8_digest_substitution_invalid __
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r8_digest_substitution_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestSignatureAttacks.test_r9_signature_substitution_invalid _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r9_signature_substitution_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestSignatureAttacks.test_signature_deletion_invalid ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_signature_deletion_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestVersionConfusion.test_r10_unsupported_versions[5] ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r10_unsupported_versions[5]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestVersionConfusion.test_r10_unsupported_versions[0] ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r10_unsupported_versions[0]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVersionConfusion.test_r10_unsupported_versions[-1] ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r10_unsupported_versions[-1]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVersionConfusion.test_r10_unsupported_versions[99] ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r10_unsupported_versions[99]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVersionConfusion.test_r11_legacy_v1_still_verifies ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r11_legacy_v1_still_verifies>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestStructuralAttacks.test_r12_unknown_field_ignored_not_signed _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r12_unknown_field_ignored_not_signed>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestStructuralAttacks.test_r13a_invalid_utf8_corrupt ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r13a_invalid_utf8_corrupt>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_____ ERROR at setup of TestStructuralAttacks.test_r13b_nul_bytes_corrupt _____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r13b_nul_bytes_corrupt>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+________ ERROR at setup of TestStructuralAttacks.test_r13c_bom_corrupt ________
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r13c_bom_corrupt>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestStructuralAttacks.test_r14a_truncated_receipt_corrupt _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r14a_truncated_receipt_corrupt>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestStructuralAttacks.test_r15_event_reorder_invalid ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r15_event_reorder_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestStructuralAttacks.test_r16_event_deletion_invalid ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r16_event_deletion_invalid>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestStructuralAttacks.test_r17_empty_ledger_incomplete ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_r17_empty_ledger_incomplete>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestProofObligationStates.test_no_pubkey_incomplete ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_no_pubkey_incomplete>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestProofObligationStates.test_missing_evidence_bundle_incomplete _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_missing_evidence_bundle_incomplete>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[1] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[1]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[2] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[2]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[3] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[3]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[4] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[4]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[5] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[5]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_every_leaf_proves_against_current_root[8] _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_every_leaf_proves_against_current_root[8]>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+___ ERROR at setup of TestInclusionProofs.test_proof_fails_for_absent_leaf ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_proof_fails_for_absent_leaf>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestInclusionProofs.test_proof_fails_against_wrong_root __
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_proof_fails_against_wrong_root>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestInclusionProofs.test_proof_fails_at_wrong_index ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_proof_fails_at_wrong_index>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestInclusionProofs.test_truncated_or_extended_proof_rejected _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_truncated_or_extended_proof_rejected>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestAppendOnlyStore.test_persistence_reload_consistent ___
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_persistence_reload_consistent>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestAppendOnlyStore.test_tampered_history_fails_closed_on_load _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_tampered_history_fails_closed_on_load>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestAppendOnlyStore.test_records_carry_monotonic_checkpoints _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_records_carry_monotonic_checkpoints>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestVerifierClaim8.test_proof_present_and_valid_is_VALID __
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_proof_present_and_valid_is_VALID>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestVerifierClaim8.test_valid_receipt_with_FOREIGN_proof_is_INVALID _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_valid_receipt_with_FOREIGN_proof_is_INVALID>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_ ERROR at setup of TestVerifierClaim8.test_required_but_missing_is_INCOMPLETE _
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_required_but_missing_is_INCOMPLETE>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_____ ERROR at setup of TestReceiptBinding.test_signed_receipt_round_trip _____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_signed_receipt_round_trip>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of test_concurrent_instances_append_without_colliding _____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_concurrent_instances_append_without_colliding>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVerifyReceipts.test_valid_receipt_passes_all_checks __
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_valid_receipt_passes_all_checks>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+______ ERROR at setup of TestVerifyReceipts.test_tampered_receipt_fails _______
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_tampered_receipt_fails>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+_______ ERROR at setup of TestVerifyReceipts.test_canary_success_fails ________
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_canary_success_fails>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+____ ERROR at setup of TestVerifyReceipts.test_container_not_removed_fails ____
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_container_not_removed_fails>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+__ ERROR at setup of TestVerifyReceipts.test_no_pubkey_flagged_as_incomplete __
+
+fixturedef = <FixtureDef argname='tmp_path' scope='function' baseid=''>
+request = <SubRequest 'tmp_path' for <Function test_no_pubkey_flagged_as_incomplete>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+E               PermissionError: [WinError 5] Access is denied: 'C:\\Users\\21330\\AppData\\Local\\Temp\\pytest-of-21330'
+
+..\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:934: PermissionError
+- generated xml file: C:\Users\21330\OneDrive\Documents\Workflo\org-workflo\docs\deployment-assurance\evidence\2026-12-08\trust-pinned.xml -
+=========================== short test summary info ===========================
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestComputeEvidenceDigests::test_recomputes_all_digests
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestComputeEvidenceDigests::test_missing_manifest_returns_none
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestComputeEvidenceDigests::test_broken_chain_returns_none
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestVerifyEvidenceBinding::test_matching_binding_passes
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestVerifyEvidenceBinding::test_tampered_events_fail
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestVerifyEvidenceBinding::test_extra_artifact_fails_bundle_digest
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestVerifyEvidenceBinding::test_missing_binding_fails
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestVerifyEvidenceBinding::test_missing_evidence_dir_fails
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestResolveEvidenceDir::test_absolute_path_resolves
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestResolveEvidenceDir::test_sibling_layout_resolves
+ERROR packages\sandbox-isolation\tests\test_evidence_binding.py::TestResolveEvidenceDir::test_unresolvable_returns_none
+ERROR packages\sandbox-isolation\tests\test_key_revocation.py::TestClaim7Classification::test_revoked_key_is_INVALID_even_with_valid_signature
+ERROR packages\sandbox-isolation\tests\test_key_revocation.py::TestClaim7Classification::test_active_key_passes_claim
+ERROR packages\sandbox-isolation\tests\test_key_revocation.py::TestClaim7Classification::test_unregistered_key_is_INCOMPLETE
+ERROR packages\sandbox-isolation\tests\test_key_revocation.py::TestClaim7Classification::test_unreachable_directory_is_INCOMPLETE
+ERROR packages\sandbox-isolation\tests\test_key_revocation.py::TestClaim7Classification::test_no_key_directory_means_claim_skipped
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r1_field_mutation_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r2a_delete_required_field_corrupt
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r2b_optional_field_deletion_at_default_is_valid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r4_field_reordering_is_neutralized
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r5_type_mutation_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r6_integer_overflow_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestFieldMutations::test_r7_timestamp_mutation_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestSignatureAttacks::test_r8_digest_substitution_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestSignatureAttacks::test_r9_signature_substitution_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestSignatureAttacks::test_signature_deletion_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestVersionConfusion::test_r10_unsupported_versions[5]
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestVersionConfusion::test_r10_unsupported_versions[0]
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestVersionConfusion::test_r10_unsupported_versions[-1]
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestVersionConfusion::test_r10_unsupported_versions[99]
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestVersionConfusion::test_r11_legacy_v1_still_verifies
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r12_unknown_field_ignored_not_signed
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r13a_invalid_utf8_corrupt
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r13b_nul_bytes_corrupt
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r13c_bom_corrupt
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r14a_truncated_receipt_corrupt
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r15_event_reorder_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r16_event_deletion_invalid
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestStructuralAttacks::test_r17_empty_ledger_incomplete
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestProofObligationStates::test_no_pubkey_incomplete
+ERROR packages\sandbox-isolation\tests\test_receipt_attacks.py::TestProofObligationStates::test_missing_evidence_bundle_incomplete
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[1]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[2]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[3]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[4]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[5]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_every_leaf_proves_against_current_root[8]
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_proof_fails_for_absent_leaf
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_proof_fails_against_wrong_root
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_proof_fails_at_wrong_index
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestInclusionProofs::test_truncated_or_extended_proof_rejected
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestAppendOnlyStore::test_persistence_reload_consistent
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestAppendOnlyStore::test_tampered_history_fails_closed_on_load
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestAppendOnlyStore::test_records_carry_monotonic_checkpoints
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestVerifierClaim8::test_proof_present_and_valid_is_VALID
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestVerifierClaim8::test_valid_receipt_with_FOREIGN_proof_is_INVALID
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestVerifierClaim8::test_required_but_missing_is_INCOMPLETE
+ERROR packages\sandbox-isolation\tests\test_transparency.py::TestReceiptBinding::test_signed_receipt_round_trip
+ERROR packages\sandbox-isolation\tests\test_transparency.py::test_concurrent_instances_append_without_colliding
+ERROR packages\sandbox-isolation\tests\test_verifier.py::TestVerifyReceipts::test_valid_receipt_passes_all_checks
+ERROR packages\sandbox-isolation\tests\test_verifier.py::TestVerifyReceipts::test_tampered_receipt_fails
+ERROR packages\sandbox-isolation\tests\test_verifier.py::TestVerifyReceipts::test_canary_success_fails
+ERROR packages\sandbox-isolation\tests\test_verifier.py::TestVerifyReceipts::test_container_not_removed_fails
+ERROR packages\sandbox-isolation\tests\test_verifier.py::TestVerifyReceipts::test_no_pubkey_flagged_as_incomplete
+======================== 23 passed, 64 errors in 6.14s ========================
+C:\Users\21330\OneDrive\Documents\Workflo\.venv-m1\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))

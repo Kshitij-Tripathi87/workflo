@@ -1,0 +1,608 @@
+{
+  "$defs": {
+    "DeploymentContract": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_digests": {
+          "items": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Allowed Digests",
+          "type": "array"
+        },
+        "contract_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Contract Id",
+          "type": "string"
+        },
+        "image_repository": {
+          "maxLength": 240,
+          "pattern": "^[a-z0-9.-]+(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)+$",
+          "title": "Image Repository",
+          "type": "string"
+        },
+        "observation_seconds": {
+          "default": 300,
+          "maximum": 3600,
+          "minimum": 30,
+          "title": "Observation Seconds",
+          "type": "integer"
+        },
+        "observer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Observer Id",
+          "type": "string"
+        },
+        "qa_producer_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Qa Producer Id"
+        },
+        "qa_suite_digest": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Qa Suite Digest"
+        },
+        "require_action_approval": {
+          "default": false,
+          "title": "Require Action Approval",
+          "type": "boolean"
+        },
+        "require_qa_evidence": {
+          "title": "Require Qa Evidence",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/DeploymentTarget"
+        },
+        "version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "contract_id",
+        "version",
+        "target",
+        "image_repository",
+        "allowed_digests",
+        "observer_id",
+        "require_qa_evidence"
+      ],
+      "title": "DeploymentContract",
+      "type": "object"
+    },
+    "DeploymentDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "qa": {
+          "enum": [
+            "not_required",
+            "unverified",
+            "verified"
+          ],
+          "title": "Qa",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "waiting_for_observation",
+            "observation_missing",
+            "image_mismatch",
+            "rollout_pending",
+            "rollout_unconfirmed",
+            "qa_unverified",
+            "verified_effect"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "pending",
+            "consistent",
+            "inconsistent",
+            "indeterminate"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result",
+        "reason",
+        "qa"
+      ],
+      "title": "DeploymentDecision",
+      "type": "object"
+    },
+    "DeploymentIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Agent Id",
+          "type": "string"
+        },
+        "audience": {
+          "const": "workflo-deployment-assurance",
+          "default": "workflo-deployment-assurance",
+          "title": "Audience",
+          "type": "string"
+        },
+        "contract_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Contract Digest",
+          "type": "string"
+        },
+        "contract_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Contract Id",
+          "type": "string"
+        },
+        "contract_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "expires_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "pattern": "^[A-Za-z0-9_-]{24,128}$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "image_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Image Digest",
+          "type": "string"
+        },
+        "issued_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Issued At",
+          "type": "string"
+        },
+        "key_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Key Version",
+          "type": "integer"
+        },
+        "method": {
+          "const": "POST",
+          "default": "POST",
+          "title": "Method",
+          "type": "string"
+        },
+        "nonce": {
+          "pattern": "^[A-Za-z0-9_-]{24,128}$",
+          "title": "Nonce",
+          "type": "string"
+        },
+        "operation": {
+          "const": "update_image_digest",
+          "default": "update_image_digest",
+          "title": "Operation",
+          "type": "string"
+        },
+        "path": {
+          "const": "/v2/assurance/actions",
+          "default": "/v2/assurance/actions",
+          "title": "Path",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/DeploymentTarget"
+        }
+      },
+      "required": [
+        "project_id",
+        "agent_id",
+        "key_version",
+        "contract_id",
+        "contract_version",
+        "contract_digest",
+        "target",
+        "image_digest",
+        "issued_at",
+        "expires_at",
+        "nonce",
+        "idempotency_key"
+      ],
+      "title": "DeploymentIntent",
+      "type": "object"
+    },
+    "DeploymentObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "audience": {
+          "const": "workflo-deployment-assurance",
+          "default": "workflo-deployment-assurance",
+          "title": "Audience",
+          "type": "string"
+        },
+        "image": {
+          "maxLength": 320,
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "key_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Key Version",
+          "type": "integer"
+        },
+        "method": {
+          "const": "POST",
+          "default": "POST",
+          "title": "Method",
+          "type": "string"
+        },
+        "nonce": {
+          "pattern": "^[A-Za-z0-9_-]{24,128}$",
+          "title": "Nonce",
+          "type": "string"
+        },
+        "observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "observer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Observer Id",
+          "type": "string"
+        },
+        "path": {
+          "const": "/v2/assurance/observations",
+          "default": "/v2/assurance/observations",
+          "title": "Path",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "resource_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Resource Version",
+          "type": "string"
+        },
+        "rollout_ready": {
+          "title": "Rollout Ready",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/DeploymentTarget"
+        }
+      },
+      "required": [
+        "project_id",
+        "action_id",
+        "observer_id",
+        "key_version",
+        "target",
+        "resource_version",
+        "observed_at",
+        "nonce",
+        "image",
+        "rollout_ready"
+      ],
+      "title": "DeploymentObservation",
+      "type": "object"
+    },
+    "DeploymentTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Cluster",
+          "type": "string"
+        },
+        "container": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Container",
+          "type": "string"
+        },
+        "deployment": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Deployment",
+          "type": "string"
+        },
+        "namespace": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "uid": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Uid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster",
+        "namespace",
+        "deployment",
+        "container",
+        "uid"
+      ],
+      "title": "DeploymentTarget",
+      "type": "object"
+    },
+    "ImageQAEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "contract_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Contract Digest",
+          "type": "string"
+        },
+        "finished_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "image_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Image Digest",
+          "type": "string"
+        },
+        "image_repository": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Image Repository",
+          "type": "string"
+        },
+        "key_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Key Version",
+          "type": "integer"
+        },
+        "path": {
+          "const": "/v2/assurance/qa-evidence",
+          "default": "/v2/assurance/qa-evidence",
+          "title": "Path",
+          "type": "string"
+        },
+        "producer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "report_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Report Digest",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "started_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Started At",
+          "type": "string"
+        },
+        "suite_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Suite Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "action_id",
+        "producer_id",
+        "key_version",
+        "contract_digest",
+        "image_repository",
+        "image_digest",
+        "suite_digest",
+        "report_digest",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "ImageQAEvidence",
+      "type": "object"
+    },
+    "SignedDeploymentIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "$ref": "#/$defs/DeploymentIntent"
+        },
+        "signature": {
+          "pattern": "^[0-9a-f]{128}$",
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "intent",
+        "signature"
+      ],
+      "title": "SignedDeploymentIntent",
+      "type": "object"
+    },
+    "SignedDeploymentObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "observation": {
+          "$ref": "#/$defs/DeploymentObservation"
+        },
+        "signature": {
+          "pattern": "^[0-9a-f]{128}$",
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "observation",
+        "signature"
+      ],
+      "title": "SignedDeploymentObservation",
+      "type": "object"
+    },
+    "SignedImageQA": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/ImageQAEvidence"
+        },
+        "signature": {
+          "pattern": "^[0-9a-f]{128}$",
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "signature"
+      ],
+      "title": "SignedImageQA",
+      "type": "object"
+    }
+  },
+  "$id": "https://workflo.dev/schemas/v1/DeploymentEvidence.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "action_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Action Id",
+      "type": "string"
+    },
+    "admitted_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "title": "Admitted At",
+      "type": "string"
+    },
+    "completed_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "title": "Completed At",
+      "type": "string"
+    },
+    "contract": {
+      "$ref": "#/$defs/DeploymentContract"
+    },
+    "decision": {
+      "$ref": "#/$defs/DeploymentDecision"
+    },
+    "observation": {
+      "$ref": "#/$defs/SignedDeploymentObservation"
+    },
+    "qa_evidence": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SignedImageQA"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "qa_received_at": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Qa Received At"
+    },
+    "received_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "title": "Received At",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/SignedDeploymentIntent"
+    }
+  },
+  "required": [
+    "action_id",
+    "contract",
+    "request",
+    "observation",
+    "admitted_at",
+    "completed_at",
+    "received_at",
+    "decision"
+  ],
+  "title": "DeploymentEvidence",
+  "type": "object"
+}

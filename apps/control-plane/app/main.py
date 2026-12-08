@@ -30,8 +30,10 @@ from app.core.config import settings
 from app.core.crypto import utc_now, verify_access_token
 from app.core.security import verify_bearer_token
 from app.core.startup_guards import enforce_production_config, is_production
-from app.services.native_oauth import OPERATOR_SCOPE, is_personal_owner, personal_project
+from app.services.native_oauth import DEPLOYMENT_OPERATOR_SCOPE, OPERATOR_SCOPES, is_personal_owner, personal_project
 from app.services.m1_admission import StrictAdmissionAuthority
+from app.api import deployment_assurance
+from app.services.deployment_assurance import Rejected as AssuranceRejected
 from app.services.m1_trust import GitHubCommitVerifier, M1Trust
 
 
@@ -134,6 +136,8 @@ def create_app(*, strict_admission_authority: StrictAdmissionAuthority | None = 
     # cortex-auth client compatibility.
     app.include_router(oauth_router)
     app.include_router(v2_router)
+    app.include_router(deployment_assurance.router)
+    app.add_exception_handler(AssuranceRejected, deployment_assurance.error_response)
     app.add_exception_handler(M1AuthorizationError, authorization_error)
 
     @app.get("/")
@@ -176,13 +180,17 @@ def create_app(*, strict_admission_authority: StrictAdmissionAuthority | None = 
         """Show the device authorization page for user approval."""
         device = await db.scalar(select(DeviceCode).where(DeviceCode.user_code == user_code))
         scopes = device.scopes if device else []
-        operator = OPERATOR_SCOPE in scopes
+        operator = OPERATOR_SCOPES.intersection(scopes)
+        if DEPLOYMENT_OPERATOR_SCOPE in operator:
+            approval_label = "Allow deployment management" if len(operator) == 1 else "Allow deployment and runner management"
+        else:
+            approval_label = "Allow runner management" if operator else "Allow"
         return HTMLResponse(content=DEVICE_AUTH_HTML.format(
             user_code=_html_escape(user_code),
             client_name=_html_escape(device.client_id if device else "Workflo CLI"),
             scopes=_html_escape(" ".join(scopes)),
             allow_action="allow_operator" if operator else "allow",
-            allow_label="Allow runner management" if operator else "Allow",
+            allow_label=approval_label,
         ))
 
     @app.post("/device", response_class=HTMLResponse)
@@ -238,7 +246,7 @@ def create_app(*, strict_admission_authority: StrictAdmissionAuthority | None = 
                 message="This code has already been used.",
             ))
 
-        operator_requested = OPERATOR_SCOPE in dc.scopes
+        operator_requested = OPERATOR_SCOPES.intersection(dc.scopes)
         if operator_requested and action != "deny":
             claims = verify_access_token(access_token) or {}
             project = await personal_project(db, user)
@@ -254,7 +262,7 @@ def create_app(*, strict_admission_authority: StrictAdmissionAuthority | None = 
                     title="Approval required",
                     h1_class="error",
                     h1_text="Approval required",
-                    message="Sign in as the personal project owner and explicitly approve runner management.",
+                    message="Sign in as the personal project owner and explicitly approve the requested management scopes.",
                 ))
 
         if action == ("allow_operator" if operator_requested else "allow"):

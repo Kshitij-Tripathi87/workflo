@@ -1,0 +1,65 @@
+{
+  "$id": "https://workflo.dev/schemas/v1/QAEvidenceReference.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "build_provenance": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Build Provenance",
+      "type": "string"
+    },
+    "contract_digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Contract Digest",
+      "type": "string"
+    },
+    "image_digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Image Digest",
+      "type": "string"
+    },
+    "profile": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Profile",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "source_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Source Commit",
+      "type": "string"
+    },
+    "source_snapshot": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Source Snapshot",
+      "type": "string"
+    },
+    "verified_report_digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Verified Report Digest",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "run_id",
+    "source_commit",
+    "source_snapshot",
+    "image_digest",
+    "build_provenance",
+    "contract_digest",
+    "profile",
+    "verified_report_digest"
+  ],
+  "title": "QAEvidenceReference",
+  "type": "object"
+}

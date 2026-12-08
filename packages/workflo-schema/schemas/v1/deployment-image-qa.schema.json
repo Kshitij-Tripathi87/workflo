@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "ImageQAEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "contract_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Contract Digest",
+          "type": "string"
+        },
+        "finished_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "image_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Image Digest",
+          "type": "string"
+        },
+        "image_repository": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Image Repository",
+          "type": "string"
+        },
+        "key_version": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Key Version",
+          "type": "integer"
+        },
+        "path": {
+          "const": "/v2/assurance/qa-evidence",
+          "default": "/v2/assurance/qa-evidence",
+          "title": "Path",
+          "type": "string"
+        },
+        "producer_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "report_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Report Digest",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "started_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Started At",
+          "type": "string"
+        },
+        "suite_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Suite Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "action_id",
+        "producer_id",
+        "key_version",
+        "contract_digest",
+        "image_repository",
+        "image_digest",
+        "suite_digest",
+        "report_digest",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "ImageQAEvidence",
+      "type": "object"
+    }
+  },
+  "$id": "https://workflo.dev/schemas/v1/SignedImageQA.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "evidence": {
+      "$ref": "#/$defs/ImageQAEvidence"
+    },
+    "signature": {
+      "pattern": "^[0-9a-f]{128}$",
+      "title": "Signature",
+      "type": "string"
+    }
+  },
+  "required": [
+    "evidence",
+    "signature"
+  ],
+  "title": "SignedImageQA",
+  "type": "object"
+}

@@ -1,0 +1,12 @@
+# Deployment action M1 acceptance
+
+| Gate | Available implementation and evidence | Qualification |
+| --- | --- | --- |
+| Identity and authorization | Operator enrollment, versioned keys, revocation, signed canonical intent and exact project/contract/target checks. Contract and route tests in [local results](m1-local.xml) and [API results](m1-api.xml). | Local checks passed. Real PostgreSQL admission test pending. |
+| Persistence and recovery | PostgreSQL action, nonce, events and outbox; fenced lease consumes one target. An expired claim only reads the Kubernetes action marker. [Integration test](../../apps/control-plane/tests/test_deployment_assurance_postgres.py). | PostgreSQL test pending. Network failure, rollback and restart rehearsal still required. |
+| Deployment | Resource UID, resourceVersion and container-name preconditions constrain one image patch plus correlation marker. [Adapter protocol checks](m1-local.xml). | Mock transport passed. Live restricted RBAC and disposable target unavailable. |
+| Observer and decision | Separate read-only adapter and signing identity. Signed image and rollout state correlate by action marker and exact resource. The reconciler keeps missing evidence indeterminate at cutoff. [Contract checks](m1-local.xml). | Mock transport and golden cases passed. Live observer and continuous heartbeat qualification outstanding. |
+| QA | Contract gate blocks consistency when QA is required. Canonical QA reference includes artifact provenance. [Contract checks](m1-local.xml). | A verified QA producer and source-to-image evidence integration are outstanding. Use an optional-QA contract for the first demo. |
+| Signing and offline verification | Separate DSSE publisher verifies agent and observer signatures with independently pinned authority, recomputes the decision and delegates to an external signing command. The API verifies a published receipt against the persisted record before returning it. [Signer tests](m1-local.xml). | Synthetic keys passed. Managed custody, rotation history, and a live receipt are outstanding. |
+| Console | Existing dashboard reads action, timeline, decision and receipt via scoped OAuth API. | Dashboard dependency install and browser verification outstanding. This surface currently accepts a short-lived token in memory and offers manual refresh. |
+| Release | Runbook requires actual deployment, genuine observation, offline verification and repeated runs. | **M1 qualification open.** |

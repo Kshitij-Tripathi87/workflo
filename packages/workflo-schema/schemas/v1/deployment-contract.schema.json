@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "DeploymentTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Cluster",
+          "type": "string"
+        },
+        "container": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Container",
+          "type": "string"
+        },
+        "deployment": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Deployment",
+          "type": "string"
+        },
+        "namespace": {
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "uid": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Uid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster",
+        "namespace",
+        "deployment",
+        "container",
+        "uid"
+      ],
+      "title": "DeploymentTarget",
+      "type": "object"
+    }
+  },
+  "$id": "https://workflo.dev/schemas/v1/DeploymentContract.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allowed_digests": {
+      "items": {
+        "pattern": "^sha256:[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "maxItems": 32,
+      "minItems": 1,
+      "title": "Allowed Digests",
+      "type": "array"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "image_repository": {
+      "maxLength": 240,
+      "pattern": "^[a-z0-9.-]+(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)+$",
+      "title": "Image Repository",
+      "type": "string"
+    },
+    "observation_seconds": {
+      "default": 300,
+      "maximum": 3600,
+      "minimum": 30,
+      "title": "Observation Seconds",
+      "type": "integer"
+    },
+    "observer_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Observer Id",
+      "type": "string"
+    },
+    "qa_producer_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Qa Producer Id"
+    },
+    "qa_suite_digest": {
+      "anyOf": [
+        {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Qa Suite Digest"
+    },
+    "require_action_approval": {
+      "default": false,
+      "title": "Require Action Approval",
+      "type": "boolean"
+    },
+    "require_qa_evidence": {
+      "title": "Require Qa Evidence",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/DeploymentTarget"
+    },
+    "version": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "contract_id",
+    "version",
+    "target",
+    "image_repository",
+    "allowed_digests",
+    "observer_id",
+    "require_qa_evidence"
+  ],
+  "title": "DeploymentContract",
+  "type": "object"
+}

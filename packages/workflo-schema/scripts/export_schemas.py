@@ -48,10 +48,33 @@ from workflo_schema.contracts import (
     TeardownVerificationV1,
 )
 
+from workflo_schema.contracts.assurance import (
+    DeploymentContract,
+    DeploymentDecision,
+    DeploymentEvidence,
+    DeploymentReceipt,
+    Enrollment,
+    QAEvidenceReference,
+    SignedDeploymentIntent,
+    SignedDeploymentObservation,
+    SignedImageQA,
+    SignedObserverHeartbeat,
+)
+
 REPO_SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas" / "v1"
 
 #: name -> contract; names are stable file names, do not rename casually.
 EXPORTED: dict[str, type[BaseModel] | type[LifecycleState]] = {
+    "deployment-contract": DeploymentContract,
+    "deployment-decision": DeploymentDecision,
+    "deployment-enrollment": Enrollment,
+    "deployment-evidence": DeploymentEvidence,
+    "deployment-intent": SignedDeploymentIntent,
+    "deployment-observation": SignedDeploymentObservation,
+    "deployment-observer-heartbeat": SignedObserverHeartbeat,
+    "deployment-qa-evidence": QAEvidenceReference,
+    "deployment-image-qa": SignedImageQA,
+    "deployment-receipt": DeploymentReceipt,
     "agent-profile": AgentProfileV1,
     "agent-profile-ref": AgentProfileRefV1,
     "agent-tool-definition": AgentToolDefinitionV1,

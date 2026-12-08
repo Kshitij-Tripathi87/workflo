@@ -13,6 +13,8 @@ from app.db.models import NativeOAuthGrant, OAuthToken, Project, User
 NATIVE_CLIENT = "workflo_cli"
 NATIVE_AUDIENCE = "workflo-v2"
 OPERATOR_SCOPE = "workflo:runners:manage"
+DEPLOYMENT_OPERATOR_SCOPE = "workflo:deployments:manage"
+OPERATOR_SCOPES = frozenset({OPERATOR_SCOPE, DEPLOYMENT_OPERATOR_SCOPE})
 
 
 def refresh_digest(raw_token: str) -> str:

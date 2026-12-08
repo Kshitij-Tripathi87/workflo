@@ -27,8 +27,8 @@ from workflo_schema.m1_files import publish_once, read_regular
 _RUN_FILE = re.compile(r"run_[0-9a-f]{32}\.json")
 
 
-def _pae(payload: bytes) -> bytes:
-    kind = DSSE_PAYLOAD_TYPE.encode("ascii")
+def _pae(payload: bytes, payload_type: str = DSSE_PAYLOAD_TYPE) -> bytes:
+    kind = payload_type.encode("ascii")
     return b"DSSEv1 %d %s %d %s" % (len(kind), kind, len(payload), payload)
 
 

@@ -8,11 +8,16 @@ on:
       - "packages/workflo-schema/**"
       - "packages/workflo-utils/**"
       - "packages/sandbox-isolation/**"
+      - "worker/**"
+      - ".github/workflows/control-plane.yml"
   pull_request:
     paths:
       - "apps/control-plane/**"
       - "apps/sandbox-executor/**"
       - "packages/sandbox-isolation/**"
+      - "packages/workflo-schema/**"
+      - "worker/**"
+      - ".github/workflows/control-plane.yml"
   workflow_dispatch:
 
 # Least privilege: these jobs only read the checkout and use repository
@@ -23,6 +28,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: workflo-ci-schema
+          POSTGRES_DB: workflo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d workflo"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -38,7 +54,27 @@ jobs:
           pip install -e ./packages/workflo-utils
           pip install -e ./packages/sandbox-isolation
           pip install -e ./apps/sandbox-executor
-          pip install -e "./apps/control-plane[dev]"
+          pip install -e "./apps/control-plane[dev,postgres]" -e ./worker "ruff==0.17.5"
+      - name: Check deployment assurance contracts and lint
+        run: |
+          ruff check apps/control-plane/app/{api,db,services}/deployment*.py apps/control-plane/tests/test_deployment_assurance_postgres.py packages/workflo-schema/{src/workflo_schema/contracts/assurance.py,tests/test_deployment_assurance.py} worker/src/workflo_worker_host/deployment*.py worker/tests/test_deployment_adapter.py packages/sandbox-isolation/{src/sandbox_isolation/deployment_receipt.py,tests/test_deployment_receipt.py}
+          python packages/workflo-schema/scripts/export_schemas.py --check
+          pytest packages/workflo-schema/tests/test_deployment_assurance.py worker/tests/test_deployment_adapter.py worker/tests/test_deployment_qa.py packages/sandbox-isolation/tests/test_deployment_receipt.py
+      - name: Bootstrap forced PostgreSQL RLS
+        working-directory: apps/control-plane
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:workflo-ci-schema@localhost:5432/workflo
+          PGPASSWORD: workflo-ci-schema
+        run: |
+          python -m app.db.bootstrap_schema
+          psql -h localhost -U postgres -d workflo -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE workflo_runtime LOGIN PASSWORD 'workflo-ci-runtime' NOSUPERUSER NOBYPASSRLS;
+          GRANT USAGE ON SCHEMA public TO workflo_runtime;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO workflo_runtime;
+          SQL
       - name: Run tests
+        env:
+          WORKFLO_TEST_POSTGRES_URL: postgresql+asyncpg://workflo_runtime:workflo-ci-runtime@localhost:5432/workflo
         run: |
           cd apps/control-plane && pytest -v

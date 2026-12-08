@@ -1,0 +1,9 @@
+# M1 security results
+
+[Local JUnit](m1-local.xml) covers strict deployment contracts, explicit target and image pinning, deterministic reconciliation, read-only observer behavior, correct rollout generation, optimistic resource preconditions, inspection-only recovery, independent signature verification, altered receipt rejection, wrong key rejection and revoked observer denial. Adapter tests use HTTPX mock transport. Signer tests use ephemeral Ed25519 keys.
+
+The eight previous sandbox signer checks cover signed observation binding, corrupted signatures, project substitution, correctly signed but out-of-scope runner identity, the same verifier identity, future observations, wrong signing domain, altered receipt payload, idempotent publication, wrong signing key and separation of observer from signer. They contribute regression coverage for the existing test-run receipt path. Key rotation and historical trust require separately provisioned trust records.
+
+[API JUnit](m1-api.xml) identifies two skipped PostgreSQL tests. `test_worker_bundle_and_independent_receipt_publication` exercises project isolation, lease-scoped worker evidence, signer publication and unauthorized artifact reads on the forced-RLS fixture. `test_concurrent_admission_replay_and_project_isolation` covers signed deployment admission, duplicate and conflicting submissions, foreign reads, direct RLS reads, exclusive dispatch, stale completion, authenticated observer evidence and key revocation. Both require `WORKFLO_TEST_POSTGRES_URL`. CI now provisions PostgreSQL 16 and the non-superuser `workflo_runtime` role before running them. CI execution is pending.
+
+Ruff 0.17.5 is available and used for changed deployment Python modules. The report does not establish managed key custody, authorized production mutation, browser security, worker hardening for distribution outside the trusted control-plane boundary, source-to-image QA provenance or independent-host isolation.
