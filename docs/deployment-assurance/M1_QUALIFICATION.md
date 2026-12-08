@@ -34,6 +34,11 @@ configuration or runtime database URL. The earlier loopback database and browser
 smoke remain local qualification evidence. No live deployment or managed-key
 signing attempt was made.
 
+The [live rehearsal preparation record](M1_LIVE_REHEARSAL.md) lists the required
+approvals, records the exact source archive hash, and provides the namespace
+and QA-required contract renderer. Preparation checks ran locally without a
+Kubernetes connection.
+
 ## Local qualification baseline
 
 Recorded against the working tree based on `impl/m1-verified-evidence` at
