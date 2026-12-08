@@ -59,7 +59,7 @@ jobs:
         run: |
           ruff check apps/control-plane/app/{api,db,services}/deployment*.py apps/control-plane/tests/test_deployment_assurance_postgres.py packages/workflo-schema/{src/workflo_schema/contracts/assurance.py,tests/test_deployment_assurance.py} worker/src/workflo_worker_host/deployment*.py worker/tests/test_deployment_adapter.py packages/sandbox-isolation/{src/sandbox_isolation/deployment_receipt.py,tests/test_deployment_receipt.py}
           python packages/workflo-schema/scripts/export_schemas.py --check
-          pytest packages/workflo-schema/tests/test_deployment_assurance.py worker/tests/test_deployment_adapter.py worker/tests/test_deployment_qa.py packages/sandbox-isolation/tests/test_deployment_receipt.py
+          pytest --import-mode=importlib packages/workflo-schema/tests/test_deployment_assurance.py worker/tests/test_deployment_adapter.py worker/tests/test_deployment_qa.py packages/sandbox-isolation/tests/test_deployment_receipt.py
       - name: Bootstrap forced PostgreSQL RLS
         working-directory: apps/control-plane
         env:
