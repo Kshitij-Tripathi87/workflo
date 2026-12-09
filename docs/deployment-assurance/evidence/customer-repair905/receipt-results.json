@@ -1,0 +1,11 @@
+{
+  "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+  "action_id": "act_661b885a4fa54df891299047646a17bd",
+  "publisher_exit": 0,
+  "offline_exit": 0,
+  "wrong_action_exit": 1,
+  "receipt_sha256": "97e95d9ca956f339979572ac23200e2eabb66dfa3307e506faecaf50e5e81150",
+  "image_digest": "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+  "qa_report_sha256": "dd1b58dc4761132618c24ff95f3472e3724457a2d238c4b575aa8193a3544132",
+  "customer_signer": "local Vault Transit"
+}

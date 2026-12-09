@@ -1,0 +1,18 @@
+{
+  "namespace": "workflo-m1-demo",
+  "namespace_absent": true,
+  "deletion": "namespace \"workflo-m1-demo\" deleted",
+  "dedicated_processes_stopped": true,
+  "containers_running": {
+    "workflo-postgres-repair905": false,
+    "workflo-enterprise-postgres": false,
+    "workflo-customer-vault": false,
+    "workflo-m1-local-control-plane": false
+  },
+  "vault_sign_only_token_revoked": true,
+  "revoked_credential_cannot_sign": true,
+  "vault_sealed": true,
+  "qa_sudo_rule_removed": true,
+  "retention": "Cluster, stopped databases, and sealed customer Vault storage retained; no cluster rebuild.",
+  "network_policy_enforcement": "Not established by kindnet; no isolation claim."
+}

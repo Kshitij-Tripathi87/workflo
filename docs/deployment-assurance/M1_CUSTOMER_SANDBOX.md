@@ -1,5 +1,12 @@
 # Customer-controlled enterprise sandbox run
 
+**Current result:** the owner-approved repair `905b9b4` subsequently completed
+the live workflow, including customer Vault receipts, network-disabled offline
+verification, a non-root publisher and actual dashboard/API readback. Cleanup
+passed. See [the repaired run and its limits](M1_REPAIRED_REHEARSAL.md).
+The original failed `ab4cbcc` attempt below is retained as historical evidence;
+its pending items and retained-resource descriptions describe that first attempt.
+
 Date: 9 December 2026. The owner approved a new local, non-dev-mode Vault
 Transit service for customer-custody simulation. This supersedes the prior
 restriction to an already-provisioned signer for this local simulation only.

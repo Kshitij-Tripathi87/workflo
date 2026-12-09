@@ -1,0 +1,32 @@
+[
+  {
+    "identity": "m1-mutator",
+    "verb": "patch",
+    "resource": "deployment/workflo-m1-target",
+    "allowed": true
+  },
+  {
+    "identity": "m1-observer",
+    "verb": "get",
+    "resource": "deployment/workflo-m1-target",
+    "allowed": true
+  },
+  {
+    "identity": "m1-observer",
+    "verb": "patch",
+    "resource": "deployment/workflo-m1-target",
+    "allowed": false
+  },
+  {
+    "identity": "m1-mutator",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "identity": "m1-mutator",
+    "verb": "patch",
+    "resource": "deployment/unrelated",
+    "allowed": false
+  }
+]

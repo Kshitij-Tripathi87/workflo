@@ -1,0 +1,27 @@
+{
+  "protocol": "WORKFLO-M1-DEPLOYMENT-ASSURANCE-SIGNER-CHALLENGE-v1",
+  "key_reference": "transit/keys/m1-receipt/1",
+  "runtime_principal": "HPQpNdZ84vz4juSnf8Hr53Vy",
+  "approval_reference": "owner-chat-local-Vault-customer-sandbox",
+  "public_key_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1",
+  "pem_sha256": "32980a855b718043c5d64bb9c4d154a7c632a4a6fa8cfd914f0bc302e1715e37",
+  "wrapper_sha256": "e050a1f50f26d2297fe3440f3590237b8c4d90ab222bcbf48ad817824f823591",
+  "checks": [
+    {
+      "challenge_sha256": "e3b4591813852a3ef47dd5631131f2abe9aa2245fa1999027cab8adc826bcf61",
+      "signature_sha256": "07a71be5dbe16b7054e6039e36329b25470e9bd2519174a48e75ea2df2b0e78f",
+      "positive": "PASS",
+      "wrong_message": "REJECTED",
+      "wrong_key": "REJECTED"
+    },
+    {
+      "challenge_sha256": "08d2d0bf735f3afb03074c0abf8fe40ac40d20bf7bd8af67d92ba56ce3b9b5a5",
+      "signature_sha256": "206a651539572832ae6258001af2504cee0613c0e01b9f789952ee7a8613956c",
+      "positive": "PASS",
+      "wrong_message": "REJECTED",
+      "wrong_key": "REJECTED"
+    }
+  ],
+  "backend_audit_review": "PENDING_ADMINISTRATOR",
+  "receipt_authorization": "BLOCKED_UNTIL_BACKEND_AUDIT_AND_POLICY_REVIEW"
+}

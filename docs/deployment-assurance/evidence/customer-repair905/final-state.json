@@ -1,0 +1,35 @@
+{
+  "node_identity_preserved": true,
+  "namespace_absent_on_recheck": true,
+  "observed_reactivation": {
+    "node_running": true,
+    "restart_policy": {
+      "Name": "on-failure",
+      "MaximumRetryCount": 1
+    }
+  },
+  "final_containers": {
+    "workflo-m1-local-control-plane": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "d9d6588c2679ef040b721fc00099d0ce99d9c19e292f7a392ad9f2eb721dfba4"
+    },
+    "workflo-customer-vault": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "5f0c53de78acd487bb37744316a617a4052561141e90dc5e7f897aeb09b4e8b4"
+    },
+    "workflo-postgres-repair905": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "f4c061e821c054cb9943968bd30ac8c673fcb5256191d3eca8bb0d619e6f03af"
+    },
+    "workflo-enterprise-postgres": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "a9fe370aca4af1fb4af2678585cd00d86d399d67572c8a8031fb0976e540d27f"
+    }
+  },
+  "qa_sudo_rule_absent": true,
+  "signer_token_file_absent": true
+}

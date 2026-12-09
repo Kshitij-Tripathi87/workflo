@@ -1,0 +1,33 @@
+{
+  "version": "16.16 (Debian 16.16-1.pgdg13+1)",
+  "runtime": {
+    "role": "workflo_runtime",
+    "rolsuper": false,
+    "rolbypassrls": false
+  },
+  "tables": [
+    {
+      "relname": "deployment_actions",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true
+    },
+    {
+      "relname": "deployment_dispatch",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true
+    },
+    {
+      "relname": "deployment_events",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true
+    }
+  ],
+  "without_project_visible_actions": 0,
+  "persisted_action_dispatch": {
+    "id": "act_661b885a4fa54df891299047646a17bd",
+    "phase": "reconciled",
+    "state": "done",
+    "generation": 1,
+    "worker_id": "customer-worker"
+  }
+}

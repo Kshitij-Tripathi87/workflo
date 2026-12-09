@@ -1,0 +1,124 @@
+{
+  "action_id": "act_661b885a4fa54df891299047646a17bd",
+  "project_id": "1ccca6d1-3657-4dda-9fd7-b29ce05cdb05",
+  "phase": "awaiting_observation",
+  "request": {
+    "schema_version": "1",
+    "audience": "workflo-deployment-assurance",
+    "method": "POST",
+    "path": "/v2/assurance/actions",
+    "project_id": "1ccca6d1-3657-4dda-9fd7-b29ce05cdb05",
+    "agent_id": "customer-agent",
+    "key_version": 1,
+    "contract_id": "customer-local",
+    "contract_version": 1,
+    "contract_digest": "sha256:cf80eb866af89b8aaccb13cf67bd9904f2b6b879a63498b7aad18a557dbda83b",
+    "target": {
+      "cluster": "kind-workflo-m1-local",
+      "namespace": "workflo-m1-demo",
+      "deployment": "workflo-m1-target",
+      "container": "application",
+      "uid": "b183c3fe-a588-4e85-8641-0000d210456d"
+    },
+    "operation": "update_image_digest",
+    "image_digest": "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "issued_at": "2026-12-09T04:41:35.347Z",
+    "expires_at": "2026-12-09T04:44:35.347Z",
+    "nonce": "YhiwPwoUjxJT-ssrVZdQzSWhCgSewuAPE8RzaKXlRd0",
+    "idempotency_key": "EVajW3dg_hvV1yXQu3QkBzD83wbU2PcEq5hOH0JF5rw"
+  },
+  "request_digest": "sha256:251588f1108b8c1aa6e1ff4b88f18891eb4085b8ad32df5d1e6b7d825fdb063d",
+  "admitted_at": "2026-12-09T04:41:35.440339+00:00",
+  "cutoff": "2026-12-09T04:56:35.440339+00:00",
+  "execution": {
+    "adapter": "kubernetes-image-v1",
+    "status": "applied",
+    "resource_version": "3390",
+    "started_at": "2026-12-09T04:41:38.598Z",
+    "completed_at": "2026-12-09T04:41:38.751Z",
+    "requested_image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "worker_id": "customer-worker"
+  },
+  "observation": {
+    "observation": {
+      "schema_version": "1",
+      "audience": "workflo-deployment-assurance",
+      "method": "POST",
+      "path": "/v2/assurance/observations",
+      "project_id": "1ccca6d1-3657-4dda-9fd7-b29ce05cdb05",
+      "action_id": "act_661b885a4fa54df891299047646a17bd",
+      "observer_id": "customer-observer",
+      "key_version": 1,
+      "target": {
+        "cluster": "kind-workflo-m1-local",
+        "namespace": "workflo-m1-demo",
+        "deployment": "workflo-m1-target",
+        "container": "application",
+        "uid": "b183c3fe-a588-4e85-8641-0000d210456d"
+      },
+      "resource_version": "3390",
+      "observed_at": "2026-12-09T04:41:41.259Z",
+      "nonce": "2Uc77UsKYkDG-uaSj0_noR4XHGRd1oxF5Zm8uhyjiz0",
+      "image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+      "rollout_ready": false
+    },
+    "signature": "db3591951de1c45681d5968f4927194154a40699208a76ec3ebd3db26962c1bad3fc57de8448a0608f1faa34466786d6d413d34f7bb51bbbc1981c96628eae0e"
+  },
+  "decision": {
+    "result": "pending",
+    "reason": "rollout_pending",
+    "qa": "unverified"
+  },
+  "receipt": {
+    "status": "unavailable"
+  },
+  "image_qa": null,
+  "observer": {
+    "state": "reachable",
+    "last_seen_at": "2026-12-09T04:41:41.240888+00:00"
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "kind": "admitted",
+      "at": "2026-12-09T04:41:35.464686+00:00",
+      "data": {
+        "agent_id": "customer-agent",
+        "contract_digest": "sha256:cf80eb866af89b8aaccb13cf67bd9904f2b6b879a63498b7aad18a557dbda83b",
+        "request_id": "68eaaf33-672e-4abe-b090-08f03457df06"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "claimed",
+      "at": "2026-12-09T04:41:38.672195+00:00",
+      "data": {
+        "generation": 1,
+        "worker_id": "customer-worker"
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "execution_recorded",
+      "at": "2026-12-09T04:41:38.758578+00:00",
+      "data": {
+        "adapter": "kubernetes-image-v1",
+        "status": "applied",
+        "resource_version": "3390",
+        "started_at": "2026-12-09T04:41:38.598Z",
+        "completed_at": "2026-12-09T04:41:38.751Z",
+        "requested_image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+        "worker_id": "customer-worker"
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "observed",
+      "at": "2026-12-09T04:41:41.278087+00:00",
+      "data": {
+        "digest": "sha256:63f148687aedf658d0b7d17cc76a70327f7f3f491aba94e2803821c5b05465bf",
+        "received_at": "2026-12-09T04:41:41.270355+00:00"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "sign_only_token_revoked": true,
+  "token_file_removed": true,
+  "vault_sealed": true,
+  "vault_running": false,
+  "key_storage_retained": "sealed customer-local software storage"
+}

@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "customer-agent",
+    "role": "agent",
+    "runtime": "customer-sandbox",
+    "key_version": 1,
+    "public_key_hex": "9c28535f5aa30003c17d0180265b830b14ec0b8cb39ea93d0b3b31969d27d9a7",
+    "created_at": "2026-12-09T04:41:34.140Z",
+    "expires_at": "2026-12-09T05:41:35.140Z",
+    "contract_ids": [
+      "customer-local"
+    ]
+  },
+  "observer": {
+    "identity_id": "customer-observer",
+    "role": "observer",
+    "runtime": "customer-sandbox",
+    "key_version": 1,
+    "public_key_hex": "a2d900ffb35acca8e7adee8a9c06331001910cb2a5c3c90be54202cac6df0ab8",
+    "created_at": "2026-12-09T04:41:34.209Z",
+    "expires_at": "2026-12-09T05:41:35.209Z",
+    "contract_ids": [
+      "customer-local"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "customer-qa",
+    "role": "qa_producer",
+    "runtime": "customer-sandbox",
+    "key_version": 1,
+    "public_key_hex": "823a8c18a5466be6630740b6c8a0562a95908e304da920ec1f9385bcd5843bf6",
+    "created_at": "2026-12-09T04:41:34.253Z",
+    "expires_at": "2026-12-09T05:41:35.253Z",
+    "contract_ids": [
+      "customer-local"
+    ]
+  }
+}

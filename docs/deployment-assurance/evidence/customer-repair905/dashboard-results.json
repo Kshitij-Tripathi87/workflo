@@ -1,0 +1,26 @@
+{
+  "action_id": "act_661b885a4fa54df891299047646a17bd",
+  "intercepted": false,
+  "production_build": true,
+  "live_receipt": "verified",
+  "receipt_outage_retains_decision": true,
+  "tls": "local rehearsal CA; browser ignores certificate errors",
+  "responses": [
+    {
+      "url": "https://127.0.0.1:60289/v2/assurance/actions/act_661b885a4fa54df891299047646a17bd",
+      "status": 200
+    },
+    {
+      "url": "https://127.0.0.1:60289/v2/assurance/actions/act_661b885a4fa54df891299047646a17bd/receipt",
+      "status": 200
+    },
+    {
+      "url": "https://127.0.0.1:60289/v2/assurance/actions/act_661b885a4fa54df891299047646a17bd",
+      "status": 200
+    },
+    {
+      "url": "https://127.0.0.1:60289/v2/assurance/actions/act_661b885a4fa54df891299047646a17bd/receipt",
+      "status": 404
+    }
+  ]
+}

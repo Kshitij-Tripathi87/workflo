@@ -1,0 +1,10 @@
+{
+  "key_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1",
+  "key_unchanged": true,
+  "policies": [
+    "m1-sign-only"
+  ],
+  "lease_duration": 3600,
+  "accessor": "gIth3AnqlyFtJ5ok1tV9QdDu",
+  "exportable": false
+}

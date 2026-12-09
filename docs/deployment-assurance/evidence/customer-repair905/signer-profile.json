@@ -1,0 +1,15 @@
+{
+  "backend": "customer-local-vault-transit",
+  "key_reference": "transit/keys/m1-receipt/1",
+  "runtime_principal": "HPQpNdZ84vz4juSnf8Hr53Vy",
+  "credential_mechanism": "vault-policy-token-1h",
+  "approval_reference": "owner-chat-local-Vault-customer-sandbox",
+  "cost_approved": true,
+  "enabled": true,
+  "public_key_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1",
+  "image": "hashicorp/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569",
+  "exportable": false,
+  "allow_plaintext_backup": false,
+  "production_custody_qualified": false,
+  "wrapper_sha256": "e050a1f50f26d2297fe3440f3590237b8c4d90ab222bcbf48ad817824f823591"
+}

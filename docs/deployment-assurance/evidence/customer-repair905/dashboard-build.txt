@@ -1,0 +1,28 @@
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.js took 138ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.4s
+  Running TypeScript ...
+  Finished TypeScript in 4.9s ...
+  Collecting page data using 6 workers ...
+  Generating static pages using 6 workers (0/5) ...
+  Generating static pages using 6 workers (1/5) 
+  Generating static pages using 6 workers (2/5) 
+  Generating static pages using 6 workers (3/5) 
+✓ Generating static pages using 6 workers (5/5) in 1312ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /assurance
+└ ○ /voice
+
+
+○  (Static)  prerendered as static content
+
+(node:22996) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/21330/OneDrive/Documents/Workflo/org-workflo/apps/dashboard/tailwind.config.ts?id=1796791778110 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\21330\OneDrive\Documents\Workflo\org-workflo\apps\dashboard\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

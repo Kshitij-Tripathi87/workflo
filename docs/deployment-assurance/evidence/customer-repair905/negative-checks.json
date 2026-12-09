@@ -1,0 +1,14 @@
+{
+  "tampered-report": {
+    "exit": 1,
+    "network_disabled": true
+  },
+  "wrong-image": {
+    "exit": 1,
+    "network_disabled": true
+  },
+  "tampered-published-receipt": {
+    "http_status": 503,
+    "decision_preserved": true
+  }
+}

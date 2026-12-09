@@ -1,0 +1,42 @@
+{
+  "checks": [
+    {
+      "path": "transit/export/signing-key/m1-receipt",
+      "method": "GET",
+      "result": "DENIED_403"
+    },
+    {
+      "path": "transit/keys/m1-receipt/rotate",
+      "method": "POST",
+      "result": "DENIED_403"
+    },
+    {
+      "path": "transit/keys/unrelated",
+      "method": "POST",
+      "result": "DENIED_403"
+    },
+    {
+      "path": "sys/policies/acl/unrelated",
+      "method": "POST",
+      "result": "DENIED_403"
+    },
+    {
+      "message_length": 0,
+      "result": "REJECTED_NO_SIGNATURE"
+    },
+    {
+      "message_length": 4097,
+      "result": "REJECTED_NO_SIGNATURE"
+    }
+  ],
+  "sign_request_ids": [
+    "4055055e-5f7f-4abc-f9a0-21862de48e9b",
+    "498c7f69-3e2a-5214-707a-74cb435fd7f8",
+    "4fea8bd6-68dc-2af0-6b77-748307e31b25",
+    "6327018f-5c1b-c9d1-a410-b4a71b6c77a3",
+    "7bf97695-ccce-4d2c-6083-dd140f4543ea",
+    "80facbf5-8f7f-10af-5ece-d6139ee6767a",
+    "d9007efa-cf7d-6b2a-5976-889ea3b18898"
+  ],
+  "custody_scope": "local customer Vault simulation, software-sealed storage"
+}

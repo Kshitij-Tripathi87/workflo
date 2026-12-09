@@ -1,0 +1,15 @@
+{
+  "user": "m1-publisher",
+  "actual_vault_signing_exit": 0,
+  "offline_verification_exit": 0,
+  "receipt_sha256": "06afd3cd4518c41472e74ecb64d383022c260fcc70b625abe99f86b92030d5b1",
+  "action_id": "act_661b885a4fa54df891299047646a17bd",
+  "os_read_denied": [
+    "/var/lib/workflo-m1-rehearsal/customer-signer/private/bootstrap.json",
+    "/var/lib/workflo-m1-rehearsal/customer-signer/storage",
+    "/var/lib/workflo-m1-rehearsal/repair905-private/m1-control/session.json",
+    "/run/docker.sock"
+  ],
+  "network_disabled_for_verifier": true,
+  "evidence_origin": "retained real repaired deployment; no new Kubernetes mutation"
+}

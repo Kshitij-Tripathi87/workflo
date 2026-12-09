@@ -20,11 +20,15 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 BASE = Path("/srv/workflo-m1-sandbox")
-SOURCE = BASE / "source"
+SOURCE = Path(os.environ.get("WORKFLO_SANDBOX_SOURCE", str(BASE / "source")))
 PYTHON = BASE / "venv/bin/python"
 CUSTOMER = Path("/var/lib/workflo-m1-rehearsal")
-EVIDENCE = CUSTOMER / "enterprise-evidence"
-PRIVATE = CUSTOMER / "enterprise-private"
+RUN = os.environ.get("WORKFLO_SANDBOX_RUN", "enterprise")
+if not RUN.replace("-", "").isalnum():
+    raise ValueError("invalid sandbox run name")
+CANDIDATE = os.environ.get("WORKFLO_SANDBOX_CANDIDATE", "ab4cbcc247e043626ffeece2fe24ea501688e738")
+EVIDENCE = CUSTOMER / f"{RUN}-evidence"
+PRIVATE = CUSTOMER / f"{RUN}-private"
 NODE = "workflo-m1-local-control-plane"
 SEED = "docker.io/nginxinc/nginx-unprivileged@sha256:28d91bdce70ad09025ea901458fdd149259d8e05982ade79d4ef2c0d9470eb48"
 UPDATE = "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15"
@@ -104,7 +108,7 @@ async def main():
     pgport, apiport = port(), port()
     pg_env = PRIVATE / "postgres.env"
     save(pg_env, f"POSTGRES_USER=workflo_schema\nPOSTGRES_PASSWORD={owner_password}\nPOSTGRES_DB=workflo\n")
-    run("docker", "run", "-d", "--name", "workflo-enterprise-postgres", "--restart", "no",
+    run("docker", "run", "-d", "--name", "workflo-postgres-" + RUN, "--restart", "no",
         "--env-file", pg_env, "-p", f"127.0.0.1:{pgport}:5432", "postgres:16")
     for _ in range(60):
         try:
@@ -142,7 +146,7 @@ async def main():
                               "--host", "127.0.0.1", "--port", str(apiport),
                               "--ssl-keyfile", tlskey, "--ssl-certfile", cert], env, EVIDENCE / "api.log")
     processes = [api]
-    results = {"candidate": "ab4cbcc247e043626ffeece2fe24ea501688e738", "deployment_mutated": False}
+    results = {"candidate": CANDIDATE, "deployment_mutated": False}
     try:
         async with httpx.AsyncClient(base_url=f"https://127.0.0.1:{apiport}", verify=str(cert),
                                       timeout=20, trust_env=False) as client:

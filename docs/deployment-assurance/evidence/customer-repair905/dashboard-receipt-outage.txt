@@ -1,0 +1,54 @@
+Deployment assurance
+Action ID
+Workflo access token
+Load or refresh action
+act_661b885a4fa54df891299047646a17bd
+Project
+1ccca6d1-3657-4dda-9fd7-b29ce05cdb05
+Agent
+customer-agent
+Contract
+customer-local v1
+Lifecycle
+reconciled
+Requested image digest
+sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15
+Execution
+applied
+Observer
+reachable
+Last observer heartbeat
+2026-12-09T04:49:49.326077+00:00
+Observed image
+docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15
+Rollout
+Ready
+Decision
+consistent
+Decision reason
+verified_effect
+QA
+verified
+QA image digest
+sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15
+QA report digest
+sha256:dd1b58dc4761132618c24ff95f3472e3724457a2d238c4b575aa8193a3544132
+Receipt
+Unavailable to this session
+Action history
+admitted
+2026-12-09T04:41:35.464686+00:00
+claimed
+2026-12-09T04:41:38.672195+00:00
+execution_recorded
+2026-12-09T04:41:38.758578+00:00
+observed
+2026-12-09T04:41:41.278087+00:00
+observed
+2026-12-09T04:41:50.387472+00:00
+observed
+2026-12-09T04:41:53.453089+00:00
+image_qa_verified
+2026-12-09T04:42:17.183620+00:00
+reconciled
+2026-12-09T04:42:17.197404+00:00

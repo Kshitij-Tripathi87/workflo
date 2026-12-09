@@ -1,13 +1,19 @@
 # M1 qualification evidence
 
-The [customer sandbox live run](M1_CUSTOMER_SANDBOX.md) exercised actual
-Kubernetes mutation and independent observation with customer-local Vault.
-The frozen application failed closed during image QA on Docker 29. No
-deployment receipt was issued. The original managed-backend blocker was
-superseded only for the owner-approved local Vault simulation; production
-custody qualification remains open.
+**Current, 9 December 2026:** the owner-approved repaired candidate
+`905b9b4a208ba747fbdab4560ef9f5f832ace8c1` completed the real local Kubernetes,
+QA, customer Vault signing, offline verification and live dashboard workflow.
+See the [repaired rehearsal record](M1_REPAIRED_REHEARSAL.md) for evidence,
+cleanup and remaining boundaries. Status is LOCAL_INTEGRATION_TESTED /
+OFFLINE_VERIFIED, not production qualification or PILOT_COMPLETE.
 
-## Hosted CI and live rehearsal
+The earlier `ab4cbcc` run failed closed on Docker 29 with no receipt; its
+[failure record](M1_CUSTOMER_SANDBOX.md) remains intact. Hosted CI also passed
+on descendant `ae73953`, whose application source matches repaired `905b9b4`.
+The sections below preserve the earlier baseline and its then-pending gates;
+they must be read with the current repaired-run record above.
+
+## Earlier hosted CI and rehearsal baseline
 
 The tested working tree was frozen on `qual/m1-deployment-assurance` at
 `cb25f50f20c19d0ae622e48d72f95345f5fe5394`. The first

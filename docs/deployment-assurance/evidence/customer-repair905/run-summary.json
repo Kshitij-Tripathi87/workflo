@@ -1,0 +1,9 @@
+{
+  "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+  "deployment_mutated": true,
+  "altered-signature": 401,
+  "wrong-image": 403,
+  "wrong-target": 403,
+  "idempotent_replay": "PASS",
+  "action_id": "act_661b885a4fa54df891299047646a17bd"
+}
