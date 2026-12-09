@@ -1,5 +1,8 @@
 # Local zero-spend rehearsal
 
+The [managed signer closure record](M1_SIGNER_CLOSURE.md) freezes the exact
+source and evidence baseline and records the outstanding administrator decision.
+
 The local host is Ubuntu WSL2, x86_64, with 7,554 MiB total memory and about
 909 GiB free disk at preflight. Docker Engine 29.1.3 and Buildx 0.30.1 were
 installed through Ubuntu packages. These services remain installed and running.

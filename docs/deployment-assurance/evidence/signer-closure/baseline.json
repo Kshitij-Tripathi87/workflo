@@ -1,0 +1,169 @@
+{
+  "preparation": {
+    "exit": 0,
+    "stdout": "a6da54d29a061123ea8e44ec05b0d70e30e5f64b"
+  },
+  "target": {
+    "exit": 0,
+    "stdout": "ab4cbcc247e043626ffeece2fe24ea501688e738"
+  },
+  "branch": {
+    "exit": 0,
+    "stdout": "qual/m1-deployment-assurance"
+  },
+  "head": {
+    "exit": 0,
+    "stdout": "a6da54d29a061123ea8e44ec05b0d70e30e5f64b"
+  },
+  "merge_base": {
+    "exit": 0,
+    "stdout": "ab4cbcc247e043626ffeece2fe24ea501688e738"
+  },
+  "preparation_is_target_ancestor": {
+    "exit": 1,
+    "stdout": ""
+  },
+  "changed_files": {
+    "exit": 0,
+    "stdout": "docs/deployment-assurance/M1_LIVE_REHEARSAL.md\ndocs/deployment-assurance/M1_LOCAL_REHEARSAL.md\ndocs/deployment-assurance/M1_QUALIFICATION.md\ndocs/deployment-assurance/PILOT_EXECUTION_STATUS.md\ndocs/deployment-assurance/check_demo_image.sh\ndocs/deployment-assurance/demo_nginx_qa.py\ndocs/deployment-assurance/evidence/local-preflight/demo-qa-report.json\ndocs/deployment-assurance/evidence/local-preflight/seed-deployment.json\ndocs/deployment-assurance/prepare_rehearsal.py"
+  },
+  "status": {
+    "exit": 0,
+    "stdout": "?? docs/deployment-assurance/freeze_signer_baseline.py"
+  },
+  "diff_check": {
+    "exit": 0,
+    "stdout": ""
+  },
+  "artifact_sha256": [
+    {
+      "path": "docs/deployment-assurance/demo_nginx_qa.py",
+      "sha256": "0a0e7c17139d95b64ed603e5aa5ffb4e6f93909a28c305c36dc8e546b59c9088"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/clean-installed-imports.txt",
+      "sha256": "844331103e4ee1296b6f439b068ded842d9f63c67b20eef3097da4a978945543"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/control-regression.txt",
+      "sha256": "c5d99107218caa832f0d378cb7b8caedcb094a0fcb55ea388df189e518205102"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/control-regression.xml",
+      "sha256": "f359108edb5d1164ecbfdb7c5eea6f369f0e8817dfc32049f1eb56de2b1ec1e1"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/initial-status.txt",
+      "sha256": "8ebb405f7af57ca00122a4cbed7d22a3445911f61305262841e85017373b2afc"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/installed-packages.json",
+      "sha256": "b20d6c58290c84d1efce386bc851bca179195b1acccf6750d98c30751328ebf0"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/repository-inventory.json",
+      "sha256": "be324d37a3cf42f94ce3252405e91418db9db1482b0c87c162152f28cfa1d206"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/results-schema-pinned-trust-pinned-schema-exports.json",
+      "sha256": "cf8902dd1b1dcd8333d027a1278f508e48e9b4b183c26104ca8a529989ddccaa"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/results-trust-writable-temp.json",
+      "sha256": "c976f5e1ba1ef1a2149a1d61abd8bfea103b94a38045fe3a0b0a5d6e586f9594"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/results-worker-contracts-control-regression.json",
+      "sha256": "477344cb29e2341a58cb4a19ab02b4f0b3898a456cda562f5f515ee71db98977"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/schema-exports.txt",
+      "sha256": "602441868866b4d463797c0370f29dc419da0264b77d1a06475dda02045a8bc1"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/schema-pinned.txt",
+      "sha256": "ddb673a8f010399a2d0c05c8b18041c33a0a151238aea988aac85be5f4665927"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/schema-pinned.xml",
+      "sha256": "ce4dc6458554a576cf1b0048232e0231191d13f0958fcc13b8fb7a4ded8bee11"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/schema-tests.txt",
+      "sha256": "ea72f674cf40a0bfcd086c151c2edfdbd7ca437ca41ca2bde360ec659d7a6bd4"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/schema.xml",
+      "sha256": "6b556f0a5d46603916a33405381b8f21f67a4e1cc67913b3a7a548ac94c483f7"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/SHA256SUMS.json",
+      "sha256": "f8004d0963c84258565651e303c437df95bbc6ce17a6ff32ed85be5d4daa277e"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/source-sha.txt",
+      "sha256": "a3a7bfe67f9343599e07b765daa5a53d8027a7ab3a252c00433b92ffc06d4cbe"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/trust-pinned.txt",
+      "sha256": "1946ec51c7a6d975aaa388c32e0a60f5de26c6a96b7a35a2320d1dc38e0b9916"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/trust-pinned.xml",
+      "sha256": "ccc3708d6e62f13caa3370f2bff5268a8be8e633f5d64bbd4aeeaeb7270bd23a"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/trust-writable-temp.txt",
+      "sha256": "f5bf051b350bebb0199548fe987c2c77ebc6493e84b0b7a2add922ebb2d8516c"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/trust-writable-temp.xml",
+      "sha256": "6f3817ef0b06f136f34b27408721427175dd822c8aea6f867a0ce4c7c00ca589"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/worker-contracts.txt",
+      "sha256": "af29245732a661a9228c225669cf15f06a0ad0f660cc981969b6ca3f6069da80"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/2026-12-08/worker-contracts.xml",
+      "sha256": "4a66ce26cd0315de4ee40766a79abbb01039d6617f013205a11fb455a11c0438"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/local-preflight/demo-qa-report.json",
+      "sha256": "dd1b58dc4761132618c24ff95f3472e3724457a2d238c4b575aa8193a3544132"
+    },
+    {
+      "path": "docs/deployment-assurance/evidence/local-preflight/seed-deployment.json",
+      "sha256": "226c2e24059f8825c6f36a6c2d443f2a21db1429854cbf16e28c7303f34ee6cc"
+    },
+    {
+      "path": "docs/deployment-assurance/m1-api.xml",
+      "sha256": "daf934176e72f51fcf2dfd93432f9933d3d68d805871788bd34b91961983c4dc"
+    },
+    {
+      "path": "docs/deployment-assurance/m1-local.xml",
+      "sha256": "d01ada9682dfc7359fd9d8d37e7844023546511b030535e2970a8cbea9239a52"
+    },
+    {
+      "path": "docs/deployment-assurance/m1-qualification-local.xml",
+      "sha256": "7f9e9f94d7cb0214b69edd78fa8951698b8b47ef24842d944da4de6914c18ec4"
+    },
+    {
+      "path": "docs/deployment-assurance/m1-qualification-postgres.xml",
+      "sha256": "bd0a859dcbc9fc59413fe1d672b8d075c03a984fca6bfaa4cae5e09ba75c36f0"
+    },
+    {
+      "path": "docs/deployment-assurance/M1_LOCAL_REHEARSAL.md",
+      "sha256": "ec58e54726f83c5b0070f0caed407fa55908570517451dc156c02f52db5efadd"
+    }
+  ],
+  "seed_image": "docker.io/nginxinc/nginx-unprivileged@sha256:28d91bdce70ad09025ea901458fdd149259d8e05982ade79d4ef2c0d9470eb48",
+  "update_image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+  "cluster": "workflo-m1-local",
+  "context": "kind-workflo-m1-local",
+  "namespace": "workflo-m1-demo",
+  "deployment": "workflo-m1-target",
+  "container": "application",
+  "signer_status": "BLOCKED_BACKEND_APPROVAL_AND_PROVISIONING",
+  "rehearsal_command_status": "Runbook has per-process commands. A fully instantiated command requires approved signer and host configuration."
+}
