@@ -1,0 +1,954 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="26" skipped="0" tests="50" time="1.675" timestamp="2026-12-09T11:42:46.428490+05:30" hostname="ARSENE-LUPIN"><testcase classname="tests.test_admission" name="test_fully_qualified_host_is_eligible" time="0.003"><failure message="AssertionError: assert ['Firecracker...ge allowlist'] == []&#10;  &#10;  Left contains 4 more items, first extra item: 'Firecracker path does not match the configured absolute pin'&#10;  Use -v to get more diff">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+
+    def test_fully_qualified_host_is_eligible(
+        make_assignment, make_pinned, make_capabilities
+    ):
+        blockers = check_eligibility(make_capabilities(), make_assignment(), make_pinned())
+&gt;       assert blockers == []
+E       AssertionError: assert ['Firecracker...ge allowlist'] == []
+E         
+E         Left contains 4 more items, first extra item: 'Firecracker path does not match the configured absolute pin'
+E         Use -v to get more diff
+
+worker\tests\test_admission.py:12: AssertionError</failure></testcase><testcase classname="tests.test_admission" name="test_non_linux_platform_blocks" time="0.001" /><testcase classname="tests.test_admission" name="test_missing_kvm_blocks_and_names_no_fallback" time="0.000" /><testcase classname="tests.test_admission" name="test_firecracker_version_mismatch_blocks" time="0.000" /><testcase classname="tests.test_admission" name="test_jailer_version_mismatch_blocks" time="0.001" /><testcase classname="tests.test_admission" name="test_missing_firecracker_binary_blocks" time="0.001" /><testcase classname="tests.test_admission" name="test_capacity_shortage_blocks_each_resource" time="0.001" /><testcase classname="tests.test_admission" name="test_unapproved_guest_image_blocks" time="0.001" /><testcase classname="tests.test_admission" name="test_unhealthy_host_blocks" time="0.002" /><testcase classname="tests.test_admission" name="test_kvm_probe_device_branch_never_raises" time="0.001" /><testcase classname="tests.test_admission" name="test_kvm_probe_absent_device_is_honest" time="0.001" /><testcase classname="tests.test_admission" name="test_full_probe_never_raises" time="0.217" /><testcase classname="tests.test_admission" name="test_wsl_kvm_cannot_satisfy_production_admission" time="0.002" /><testcase classname="tests.test_admission" name="test_unsupported_production_architecture_blocks" time="0.001" /><testcase classname="tests.test_admission" name="test_real_kvm_probe_closes_api_and_vm_descriptors" time="0.001" /><testcase classname="tests.test_admission" name="test_kvm_api_mismatch_and_vm_creation_failure_fail_closed" time="0.001" /><testcase classname="tests.test_admission" name="test_versions_require_complete_release_tokens" time="0.002" /><testcase classname="tests.test_admission" name="test_runtime_executable_paths_must_match_pins" time="0.002" /><testcase classname="tests.test_admission" name="test_image_digest_and_path_must_match_both_allowlists" time="0.001" /><testcase classname="tests.test_manager" name="test_signed_assignment_required_in_production" time="0.012" /><testcase classname="tests.test_manager" name="test_ineligible_worker_never_starts_the_vmm" time="0.006" /><testcase classname="tests.test_manager" name="test_network_enforcement_failure_blocks_the_vm" time="0.005"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'egress policy could not be enforced'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_network_enforcement_failu0')
+
+    def test_network_enforcement_failure_blocks_the_vm(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+    
+        def broken_apply(ruleset):
+            raise RuntimeError("nftables unavailable")
+    
+        manager = _manager(
+            client, make_assignment(), make_pinned=make_pinned,
+            make_capabilities=make_capabilities, apply_network=broken_apply,
+            tmp_path=tmp_path,
+        )
+&gt;       with pytest.raises(ProvisionError, match="egress policy could not be enforced"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'egress policy could not be enforced'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:161: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_boot_failure_cleans_the_scratch_disk" time="0.006"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'VMM failed to start'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_boot_failure_cleans_the_s0')
+
+    def test_boot_failure_cleans_the_scratch_disk(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient(fail_start=OSError("kvm run failed"))
+        manager = _manager(
+            client, make_assignment(), make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       with pytest.raises(ProvisionError, match="VMM failed to start"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'VMM failed to start'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:174: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_guest_ready_timeout_terminates_and_verifies" time="0.005"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'guest_ready'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_guest_ready_timeout_termi0')
+
+    def test_guest_ready_timeout_terminates_and_verifies(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+    
+        def silent(timeout: float = 1.0):
+            return None
+    
+        manager = _manager(
+            client, make_assignment(), make_pinned=make_pinned,
+            make_capabilities=make_capabilities, receive=silent, tmp_path=tmp_path,
+            guest_ready_timeout=1,
+        )
+&gt;       with pytest.raises(ProvisionError, match="guest_ready"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'guest_ready'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:193: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_happy_path_provision_marks_ready_and_binds_config" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_happy_path_provision_mark0')
+
+    def test_happy_path_provision_marks_ready_and_binds_config(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:208: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2D370&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-1a64214f', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.102Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_jailer_argv_uses_pinned_paths" time="0.001" /><testcase classname="tests.test_manager" name="test_graceful_shutdown_is_a_request_with_deadline" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_graceful_shutdown_is_a_re0')
+
+    def test_graceful_shutdown_is_a_request_with_deadline(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:249: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2E2A0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-33406e34', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.160Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_destroy_produces_verified_clean_with_full_probes" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_destroy_produces_verified0')
+
+    def test_destroy_produces_verified_clean_with_full_probes(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        # The manager's default probes cover VMM/disk/process scope; the
+        # cgroups/netns/sockets/capabilities probes belong to the Linux host
+        # integration — represented here by passing fakes so the full 8-check
+        # contract is exercised. The real ones land with the host integration.
+        from workflo_worker_host.manager import default_teardown_probes
+    
+        host_probes = {
+            **default_teardown_probes(),
+            TeardownCheckId.CGROUPS_REMOVED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.NETNS_REMOVED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.SOCKETS_CLOSED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.CAPABILITIES_EXPIRED: (lambda handle, cl: (True, None)),
+        }
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, probes=host_probes, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:278: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2F260&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-db93c930', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.209Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_failing_probe_produces_verification_failed" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_failing_probe_produces_ve0')
+
+    def test_failing_probe_produces_verification_failed(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        probes = {
+            TeardownCheckId.VMM_EXITED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.VM_STOPPED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.CGROUPS_REMOVED: (lambda handle, cl: (False, "cgroup still present")),
+            TeardownCheckId.NETNS_REMOVED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.DISK_DESTROYED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.SOCKETS_CLOSED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.CAPABILITIES_EXPIRED: (lambda handle, cl: (True, None)),
+            TeardownCheckId.PROCESS_SCOPE_EMPTY: (lambda handle, cl: (True, None)),
+        }
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, probes=probes, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:304: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8EB23F0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-45ad84c3', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.271Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_raising_probe_fails_closed" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_raising_probe_fails_close0')
+
+    def test_raising_probe_fails_closed(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+    
+        def broken(handle, cl):
+            raise RuntimeError("probe crashed")
+    
+        probes = {TeardownCheckId.VMM_EXITED: broken}
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, probes=probes, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:323: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8EB0EC0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-7896d066', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.327Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_no_probes_at_all_is_unknown_not_clean" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_no_probes_at_all_is_unkno0')
+
+    def test_no_probes_at_all_is_unknown_not_clean(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, probes={}, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:340: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2F110&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-29f45052', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.380Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_capability_is_delivered_before_ready" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_capability_is_delivered_b0')
+
+    def test_capability_is_delivered_before_ready(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """Provision must deliver a digest-bound capability frame first."""
+        from workflo_schema.contracts.canonical import digest_matches
+    
+        from workflo_worker_host.guest_supervisor import GuestCapabilityV1
+        from workflo_worker_host.protocol import parse_frame
+    
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:360: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2CE60&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-df8859f4', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.437Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_provision_refuses_without_send_seam" time="0.006"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'capability delivery path'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_provision_refuses_without0')
+
+    def test_provision_refuses_without_send_seam(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """No capability-delivery transport means no VM (fail closed)."""
+        from pathlib import Path as _Path
+    
+        client = FakeFirecrackerClient()
+        manager = SandboxManager(
+            client=client,
+            pinned=make_pinned(),
+            capabilities=make_capabilities(),
+            require_signed_assignment=False,
+            scratch_dir=str(tmp_path / "scratch"),
+            vsock_dir=str(tmp_path / "vsock"),
+            receive_guest_message=lambda timeout=1.0: None,
+            # send_guest_message intentionally omitted
+            create_scratch_disk=lambda path, mib: _Path(path).write_bytes(b""),
+        )
+&gt;       with pytest.raises(ProvisionError, match="capability delivery path"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'capability delivery path'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:405: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_boot_args_carry_identity_binding" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_boot_args_carry_identity_0')
+
+    def test_boot_args_carry_identity_binding(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """The guest must be able to verify WHICH attempt it is (boot args)."""
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       manager.provision_sandbox(assignment)
+
+worker\tests\test_manager.py:420: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8EF85F0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-1e6ca163', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.522Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_destroy_removes_applied_network_table" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_destroy_removes_applied_n0')
+
+    def test_destroy_removes_applied_network_table(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """A table applied at provision must be removed at destroy — recorded
+        on the handle so the netns probe can verify it (defect: seam absent)."""
+        from workflo_schema.contracts.receipt import TeardownCheckId
+    
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        applied: list = []
+        removed: list = []
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities,
+            apply_network=lambda ruleset: applied.append(ruleset),
+            tmp_path=tmp_path,
+        )
+        # Inject the removal seam post-construction (helper predates it).
+        manager._remove_network = lambda sandbox_id: removed.append(sandbox_id)
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:446: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8EF91F0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-2ea60e30', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.575Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_destroy_fails_closed_when_removal_seam_missing" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_destroy_fails_closed_when0')
+
+    def test_destroy_fails_closed_when_removal_seam_missing(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """Applied-but-unremovable network state must NOT verify clean."""
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities,
+            apply_network=lambda ruleset: None,
+            tmp_path=tmp_path,
+        )
+        # No remove_network seam wired.
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:473: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2C0E0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-b4d17e03', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.632Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_graceful_shutdown_sends_frame_to_guest" time="0.004"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_graceful_shutdown_sends_f0')
+
+    def test_graceful_shutdown_sends_frame_to_guest(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """Defect pin: the shutdown request must REACH the guest as a frame."""
+        from workflo_worker_host.protocol import parse_frame
+    
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:494: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8F2E180&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-43de426a', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.687Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_shutdown_send_failure_is_recorded_and_raised" time="0.005"><failure message="workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_shutdown_send_failure_is_0')
+
+    def test_shutdown_send_failure_is_recorded_and_raised(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        """A transport failure on shutdown must not be silently swallowed."""
+        client = FakeFirecrackerClient()
+        assignment = make_assignment()
+    
+        calls = {"n": 0}
+    
+        def flaky_send(frame):
+            # Capability delivery (frame 1) succeeds; the transport then
+            # breaks, so the shutdown request (frame 2) fails.
+            calls["n"] += 1
+            if calls["n"] &gt;= 2:
+                raise OSError("vsock pipe broken")
+    
+        manager = _manager(
+            client, assignment, make_pinned=make_pinned,
+            make_capabilities=make_capabilities, send=flaky_send,
+            tmp_path=tmp_path,
+        )
+&gt;       handle = manager.provision_sandbox(assignment)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+worker\tests\test_manager.py:529: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;workflo_worker_host.manager.SandboxManager object at 0x0000025FF8EB23F0&gt;
+assignment = SandboxAssignmentV1(schema_version='1', assignment_id='asg-3179fc88', run_id='run-1', attempt_id='attempt-1', sandbox_...VIDENCE_SUBMIT: 'evidence.submit'&gt;), issued_by='control-plane-1', issued_at='2026-12-09T06:12:47.739Z', signature=None)
+source = None
+
+    def provision_sandbox(self, assignment: SandboxAssignmentV1, *, source: StagedSource | None = None) -&gt; SandboxHandle:
+        """Fail-closed provisioning, in the brief's §3.1 order."""
+        if self._require_signed:
+            if not assignment.signature:
+                raise ProvisionError(
+                    "refusing an unsigned assignment (production requires "
+                    "authenticated execution assignments)"
+                )
+            if self._assignment_verifier is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if not self._assignment_verifier(assignment):
+                raise ProvisionError("assignment signature or local artifact binding is invalid")
+        self._require_active_lease()
+        blockers = check_eligibility(self._caps, assignment, self._pinned)
+        if blockers:
+&gt;           raise ProvisionError(
+                "worker ineligible for this assignment: " + "; ".join(blockers)
+            )
+E           workflo_worker_host.manager.ProvisionError: worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist
+
+worker\src\workflo_worker_host\manager.py:491: ProvisionError</failure></testcase><testcase classname="tests.test_manager" name="test_missing_network_applier_refuses_before_any_allocation" time="0.005"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'no network applier'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_missing_network_applier_r0')
+
+    def test_missing_network_applier_refuses_before_any_allocation(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        manager = _manager(client, make_assignment(), make_pinned=make_pinned,
+                           make_capabilities=make_capabilities, tmp_path=tmp_path)
+        manager._apply_network = None
+&gt;       with pytest.raises(ProvisionError, match="no network applier"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'no network applier'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:543: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_missing_transport_refuses_before_applying_network" time="0.005"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'readiness verification path'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_missing_transport_refuses0')
+
+    def test_missing_transport_refuses_before_applying_network(
+        make_assignment, make_pinned, make_capabilities, tmp_path
+    ):
+        client = FakeFirecrackerClient()
+        applied = []
+        manager = _manager(client, make_assignment(), make_pinned=make_pinned,
+                           make_capabilities=make_capabilities, tmp_path=tmp_path,
+                           apply_network=lambda rules: applied.append(rules))
+        manager._receive_guest_message = None
+&gt;       with pytest.raises(ProvisionError, match="readiness verification path"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'readiness verification path'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:558: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_signature_string_is_not_authentication" time="0.005" /><testcase classname="tests.test_manager" name="test_scratch_allocation_failure_attempts_network_rollback[False]" time="0.006"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'scratch disk allocation failed'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_scratch_allocation_failur0')
+removal_fails = False
+
+    @pytest.mark.parametrize("removal_fails", [False, True])
+    def test_scratch_allocation_failure_attempts_network_rollback(
+        make_assignment, make_pinned, make_capabilities, tmp_path, removal_fails
+    ):
+        assignment = make_assignment()
+        client = FakeFirecrackerClient()
+        removed = []
+        manager = _manager(client, assignment, make_pinned=make_pinned,
+                           make_capabilities=make_capabilities, tmp_path=tmp_path)
+        def fail_allocate(path, mib):
+            raise OSError("allocation failure")
+        def remove(sandbox_id):
+            removed.append(sandbox_id)
+            if removal_fails:
+                raise OSError("rollback failure")
+        manager._create_scratch_disk = fail_allocate
+        manager._remove_network = remove
+&gt;       with pytest.raises(ProvisionError, match="scratch disk allocation failed") as exc:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'scratch disk allocation failed'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:595: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_scratch_allocation_failure_attempts_network_rollback[True]" time="0.005"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'scratch disk allocation failed'&#10;[+1 more line; full report in element text]">make_assignment = &lt;function _make_assignment at 0x0000025FF621D940&gt;
+make_pinned = &lt;function _make_pinned at 0x0000025FF88291C0&gt;
+make_capabilities = &lt;function _make_capabilities at 0x0000025FF8829300&gt;
+tmp_path = WindowsPath('C:/Users/21330/OneDrive/Documents/Workflo/.cache-m1/kvm-admission-20261209/test_scratch_allocation_failur1')
+removal_fails = True
+
+    @pytest.mark.parametrize("removal_fails", [False, True])
+    def test_scratch_allocation_failure_attempts_network_rollback(
+        make_assignment, make_pinned, make_capabilities, tmp_path, removal_fails
+    ):
+        assignment = make_assignment()
+        client = FakeFirecrackerClient()
+        removed = []
+        manager = _manager(client, assignment, make_pinned=make_pinned,
+                           make_capabilities=make_capabilities, tmp_path=tmp_path)
+        def fail_allocate(path, mib):
+            raise OSError("allocation failure")
+        def remove(sandbox_id):
+            removed.append(sandbox_id)
+            if removal_fails:
+                raise OSError("rollback failure")
+        manager._create_scratch_disk = fail_allocate
+        manager._remove_network = remove
+&gt;       with pytest.raises(ProvisionError, match="scratch disk allocation failed") as exc:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'scratch disk allocation failed'
+E         Actual message: 'worker ineligible for this assignment: Firecracker path does not match the configured absolute pin; jailer path does not match the configured absolute pin; guest kernel sha256:1111111111111111111111111111111111111111111111111111111111111111 and path do not match the approved image allowlist; guest rootfs sha256:2222222222222222222222222222222222222222222222222222222222222222 and path do not match the approved image allowlist'
+
+worker\tests\test_manager.py:595: AssertionError</failure></testcase><testcase classname="tests.test_manager" name="test_image_path_mismatch_never_reaches_network_or_vmm" time="0.005" /><testcase classname="tests.test_slice" name="test_full_slice_pass_writes_report_with_three_axes" time="0.012"><failure message="AssertionError: {'error': &quot;AttributeError: module 'socket' has no attribute 'AF_UNIX'&quot;}&#10;assert None == 'completed'&#10; +  where None = &lt;built-in method get of dict object at 0x0000025FFB329F80&gt;('status')&#10; +    where &lt;built-in method get of dict object at 0x0000025FFB329F80&gt; = {'error': &quot;AttributeError: module 'socket' has no attribute 'AF_UNIX'&quot;}.get">slice_env = {'assignment': SandboxAssignmentV1(schema_version='1', assignment_id='asg-4dddad28', run_id='run-1', attempt_id='attem...768, available_disk_mib=204800, healthy=True, notes=[]), 'vmm': &lt;test_slice.FakeVmm object at 0x0000025FF8F90E00&gt;, ...}
+
+    def test_full_slice_pass_writes_report_with_three_axes(slice_env):
+        env = slice_env
+        # The "VM" boots first and dials the host channel — in production the
+        # Firecracker guest does this; capability delivery waits on accept.
+        guest_thread = env["start_guest"]()
+    
+        report = _run(env)
+    
+        guest_thread.join(timeout=15.0)
+        # The guest ran the REAL runtime: capability → ready → workload →
+        # manifest → shutdown, and reported completion.
+&gt;       assert env["guest_result"].get("status") == "completed", env["guest_result"]
+E       AssertionError: {'error': "AttributeError: module 'socket' has no attribute 'AF_UNIX'"}
+E       assert None == 'completed'
+E        +  where None = &lt;built-in method get of dict object at 0x0000025FFB329F80&gt;('status')
+E        +    where &lt;built-in method get of dict object at 0x0000025FFB329F80&gt; = {'error': "AttributeError: module 'socket' has no attribute 'AF_UNIX'"}.get
+
+worker\tests\test_slice.py:224: AssertionError</failure></testcase><testcase classname="tests.test_slice" name="test_slice_provision_failure_still_writes_report" time="0.010" /><testcase classname="tests.test_slice" name="test_slice_manifest_digest_mismatch_is_protocol_violation" time="0.010"><failure message="AssertionError: assert 'provision_failed' == 'protocol_violation'&#10;  &#10;  - protocol_violation&#10;  + provision_failed">slice_env = {'assignment': SandboxAssignmentV1(schema_version='1', assignment_id='asg-f71dda14', run_id='run-1', attempt_id='attem...768, available_disk_mib=204800, healthy=True, notes=[]), 'vmm': &lt;test_slice.FakeVmm object at 0x0000025FF8EFB410&gt;, ...}
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000025FF8EFB380&gt;
+
+    def test_slice_manifest_digest_mismatch_is_protocol_violation(slice_env, monkeypatch):
+        env = slice_env
+    
+        # Intercept manifest submission and corrupt the digest — the host
+        # must refuse to derive QA from a manifest whose digest fails
+        # re-derivation. Only the bad frame is emitted (no correct original).
+        import workflo_worker_host.guest_supervisor as gs
+        from workflo_schema.contracts.canonical import digest_of
+        from workflo_schema.contracts.common import SCHEMA_VERSION, utc_now_ms
+        from workflo_worker_host.protocol import (
+            GuestMessageType,
+            build_guest_message,
+            frame_message,
+        )
+    
+        def tampered(self, artifacts, *, workload_result=None):
+            manifest = {
+                "schema_version": SCHEMA_VERSION,
+                "attempt_id": self._capability.attempt_id,
+                "sandbox_id": self._capability.sandbox_id,
+                "capability_digest": self._capability.digest(),
+                "policy_digest": self._capability.policy_digest,
+                "artifacts": artifacts,
+                "built_at": utc_now_ms(),
+            }
+            if workload_result is not None:
+                manifest["workload_result"] = workload_result
+            entry = {
+                "manifest": manifest,
+                "manifest_digest": digest_of(manifest),
+            }
+            self.evidence_manifests.append(entry)
+            self._sequence += 1
+            message = build_guest_message(
+                message_id=f"guest-{self._sequence:08d}",
+                attempt_id=self._capability.attempt_id,
+                sandbox_id=self._capability.sandbox_id,
+                sequence_number=self._sequence,
+                message_type=GuestMessageType.EVIDENCE_MANIFEST_SUBMITTED,
+                sent_at=utc_now_ms(),
+                payload={
+                    "manifest_digest": "sha256:" + "00" * 32,  # wrong on purpose
+                    "manifest": manifest,
+                },
+            )
+            self._send(frame_message(message))
+            return entry
+    
+        monkeypatch.setattr(gs.GuestSupervisor, "build_evidence_manifest", tampered)
+    
+        guest_thread = env["start_guest"]()
+        report = _run(env)
+        guest_thread.join(timeout=15.0)
+    
+&gt;       assert report.execution_status == "protocol_violation"
+E       AssertionError: assert 'provision_failed' == 'protocol_violation'
+E         
+E         - protocol_violation
+E         + provision_failed
+
+worker\tests\test_slice.py:341: AssertionError</failure></testcase><testcase classname="tests.test_slice" name="test_slice_guest_failure_axis_is_independent" time="0.008"><failure message="AssertionError: assert 'provision_failed' == 'completed'&#10;  &#10;  - completed&#10;  + provision_failed">slice_env = {'assignment': SandboxAssignmentV1(schema_version='1', assignment_id='asg-059852c2', run_id='run-1', attempt_id='attem...768, available_disk_mib=204800, healthy=True, notes=[]), 'vmm': &lt;test_slice.FakeVmm object at 0x0000025FF8EF8B00&gt;, ...}
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000025FF8EF8B30&gt;
+
+    def test_slice_guest_failure_axis_is_independent(slice_env, monkeypatch):
+        env = slice_env
+    
+        # Make the workload fail → qa=fail but execution still completes.
+        import workflo_worker_host.guest_runtime as gr
+    
+        def failing_workload(workspace):
+            return {
+                "workload_id": "workflo-slice-workload-v1",
+                "checks": [{"name": "workspace_marker", "ok": False, "detail": "boom"}],
+                "ok": False,
+                "completed_at": "2026-01-01T00:00:00.000Z",
+            }
+    
+        monkeypatch.setattr(gr, "run_fixed_workload", failing_workload)
+    
+        guest_thread = env["start_guest"]()
+        report = _run(env)
+        guest_thread.join(timeout=15.0)
+    
+        # Execution completed (protocol loop fine) but QA failed — the axes
+        # must not be collapsed into one status.
+&gt;       assert report.execution_status == "completed"
+E       AssertionError: assert 'provision_failed' == 'completed'
+E         
+E         - completed
+E         + provision_failed
+
+worker\tests\test_slice.py:370: AssertionError</failure></testcase><testcase classname="tests.test_slice" name="test_slice_teardown_failure_is_visible_in_trust" time="0.009"><failure message="AssertionError: assert 'provision_failed' == 'completed'&#10;  &#10;  - completed&#10;  + provision_failed">slice_env = {'assignment': SandboxAssignmentV1(schema_version='1', assignment_id='asg-4cd41944', run_id='run-1', attempt_id='attem...768, available_disk_mib=204800, healthy=True, notes=[]), 'vmm': &lt;test_slice.FakeVmm object at 0x0000025FF8F2FE60&gt;, ...}
+
+    def test_slice_teardown_failure_is_visible_in_trust(slice_env):
+        env = slice_env
+    
+        # Break network removal: applied but removal raises → netns probe fails.
+        def broken_remove(sandbox_id):
+            raise RuntimeError("nft delete failed")
+    
+        guest_thread = env["start_guest"]()
+        report = _run(env, remove_network=broken_remove)
+        guest_thread.join(timeout=15.0)
+    
+&gt;       assert report.execution_status == "completed"
+E       AssertionError: assert 'provision_failed' == 'completed'
+E         
+E         - completed
+E         + provision_failed
+
+worker\tests\test_slice.py:387: AssertionError</failure></testcase><testcase classname="tests.test_slice" name="test_slice_forces_termination_when_vmm_ignores_shutdown" time="0.009"><failure message="assert None in {'completed', 'failed'}&#10; +  where None = &lt;built-in method get of dict object at 0x0000025FF8F609C0&gt;('status')&#10; +    where &lt;built-in method get of dict object at 0x0000025FF8F609C0&gt; = {'error': &quot;AttributeError: module 'socket' has no attribute 'AF_UNIX'&quot;}.get">slice_env = {'assignment': SandboxAssignmentV1(schema_version='1', assignment_id='asg-86f2b6bb', run_id='run-1', attempt_id='attem...t_slice.test_slice_forces_termination_when_vmm_ignores_shutdown.&lt;locals&gt;.NeverExits object at 0x0000025FF8F2E480&gt;, ...}
+
+    def test_slice_forces_termination_when_vmm_ignores_shutdown(slice_env):
+        env = slice_env
+    
+        # The VMM never exits on its own (guest ignores shutdown) → the
+        # runner must force termination at the deadline and label it.
+        class NeverExits(FakeVmm):
+            def simulate_guest_poweroff(self, sandbox_id):  # never called
+                pass
+    
+        # Use a VMM that stays running: replace after construction.
+        env["vmm"] = NeverExits()
+    
+        guest_thread = env["start_guest"]()
+        report = _run(env, shutdown_grace_seconds=1)
+        guest_thread.join(timeout=15.0)
+    
+        # The guest completed its workload before the forced stop.
+&gt;       assert env["guest_result"].get("status") in {"completed", "failed"}
+E       assert None in {'completed', 'failed'}
+E        +  where None = &lt;built-in method get of dict object at 0x0000025FF8F609C0&gt;('status')
+E        +    where &lt;built-in method get of dict object at 0x0000025FF8F609C0&gt; = {'error': "AttributeError: module 'socket' has no attribute 'AF_UNIX'"}.get
+
+worker\tests\test_slice.py:412: AssertionError</failure></testcase></testsuite></testsuites>

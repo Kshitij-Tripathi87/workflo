@@ -16,17 +16,15 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from workflo_schema.contracts.common import DigestString
-
 from workflo_worker_host.assignment import SandboxAssignmentV1
 
 __all__ = [
-    "WorkerCapabilities",
-    "PinnedRuntime",
-    "HostProbeError",
-    "probe_capabilities",
-    "check_eligibility",
     "ELIGIBILITY_BLOCKERS",
+    "HostProbeError",
+    "PinnedRuntime",
+    "WorkerCapabilities",
+    "check_eligibility",
+    "probe_capabilities",
 ]
 
 
@@ -84,7 +82,11 @@ def _run_version(command: list) -> str | None:
 
 
 def _kvm_available() -> tuple:
-    """Probe /dev/kvm honestly. Never assumes; a missing device is a fact."""
+    """Require the KVM API and VM creation, then close every acquired descriptor.
+
+    Device permissions alone do not establish usable hardware virtualization.
+    No vCPU is started and no guest code executes during this probe.
+    """
     kvm = Path("/dev/kvm")
     if not kvm.exists():
         return False, "/dev/kvm does not exist"
@@ -97,6 +99,19 @@ def _kvm_available() -> tuple:
 
     if not os.access(kvm, os.R_OK | os.W_OK):
         return False, "/dev/kvm is not rw-accessible to this service identity"
+    try:
+        import fcntl
+
+        descriptor = os.open(kvm, os.O_RDWR | os.O_CLOEXEC)
+        try:
+            if fcntl.ioctl(descriptor, 0xAE00, 0) != 12:  # KVM_GET_API_VERSION
+                return False, "unsupported KVM API version (expected 12)"
+            vm = fcntl.ioctl(descriptor, 0xAE01, 0)  # KVM_CREATE_VM, no guest started
+            os.close(vm)
+        finally:
+            os.close(descriptor)
+    except (ImportError, OSError) as error:
+        return False, f"KVM API or VM creation unavailable ({type(error).__name__}, errno={getattr(error, 'errno', None)})"
     return True, None
 
 
@@ -141,7 +156,7 @@ def probe_capabilities(
             except OSError:
                 mem_mib = 0
         disk_mib = total_disk_mib or 0
-    except Exception as exc:  # noqa: BLE001 — probe failure is a fact
+    except Exception as exc:
         raise HostProbeError(f"host probe failed: {type(exc).__name__}: {exc}") from exc
 
     return WorkerCapabilities(
@@ -184,6 +199,10 @@ def check_eligibility(
         blockers.append(
             f"platform {caps.platform} is not a supported secure execution host"
         )
+    if caps.machine != "x86_64":
+        blockers.append("production M1 host requires x86_64 (KVM test-host requirements)")
+    if caps.platform == "Linux" and any(marker in caps.kernel_release.casefold() for marker in ("microsoft", "wsl")):
+        blockers.append("nested WSL is diagnostic-only and cannot qualify a production host (KVM test-host requirements)")
     if not caps.kvm_available:
         blockers.append(
             f"KVM unavailable ({caps.kvm_unavailable_reason}); "

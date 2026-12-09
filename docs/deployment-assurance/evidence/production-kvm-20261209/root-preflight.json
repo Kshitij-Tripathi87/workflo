@@ -1,0 +1,64 @@
+{
+  "exit_code": 2,
+  "identity": "root",
+  "report": {
+    "admission_implementation_sha256": "0e5cb28e0765ec34e087279f1eac3dfb0c8bce581a0695f4fad4b77471ef7985",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "euid": 0,
+    "capabilities": {
+      "platform": "Linux",
+      "machine": "x86_64",
+      "kernel_release": "6.18.58.1-microsoft-standard-WSL2",
+      "kvm_available": true,
+      "kvm_unavailable_reason": null,
+      "firecracker_path": null,
+      "firecracker_version": null,
+      "jailer_path": null,
+      "jailer_version": null,
+      "guest_images": {},
+      "available_vcpus": 12,
+      "available_memory_mib": 7554,
+      "available_disk_mib": 0,
+      "healthy": true,
+      "notes": []
+    },
+    "binary_pins": {
+      "firecracker": {
+        "verified": false,
+        "reason": "independently approved binary digest not supplied"
+      },
+      "jailer": {
+        "verified": false,
+        "reason": "independently approved binary digest not supplied"
+      }
+    },
+    "control_presence_only": {
+      "cgroups_v2": true,
+      "vhost_vsock": true,
+      "nft": true,
+      "ip": true
+    },
+    "blockers": [
+      "nested WSL is excluded by the production KVM host acceptance policy",
+      "probe must also run as the dedicated non-root runner identity",
+      "firecracker binary provenance not verified",
+      "jailer binary provenance not verified"
+    ],
+    "preflight": "BLOCKED",
+    "gate_b": "NOT_RUN",
+    "production_qualified": false,
+    "not_established": [
+      "approved dedicated host",
+      "signed guest artifact provenance",
+      "authenticated real guest boot",
+      "cgroup enforcement",
+      "network namespace and default-deny egress enforcement",
+      "cross-VM isolation",
+      "adversarial matrix",
+      "independent teardown",
+      "human security review"
+    ],
+    "cloud_resources_created": 0,
+    "signing_credentials_accessed": false
+  }
+}

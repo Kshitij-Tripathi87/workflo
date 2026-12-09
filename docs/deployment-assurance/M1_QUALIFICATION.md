@@ -1,5 +1,11 @@
 # M1 qualification evidence
 
+The owner's [authoritative production qualification boundary](PRODUCTION_QUALIFICATION.md)
+keeps the passed local workflow and resilience evidence accepted and tracks four
+separate open production gates. Real KVM preflight has started; production Gate B
+is NOT RUN because no qualifying dedicated host is available. No skipped test is
+credited as production proof.
+
 **Local resilience closure, 9 December 2026:** three repeated deployments,
 crashes before and after mutation, observer recovery before/after cutoff, and
 an actual failed Kubernetes rollout now have eight passing scenario checks.
