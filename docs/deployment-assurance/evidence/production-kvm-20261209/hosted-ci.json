@@ -1,0 +1,31 @@
+{
+  "gate_b": "NOT_RUN",
+  "production_qualified": false,
+  "results": [
+    {
+      "conclusion": "success",
+      "headSha": "66f89116899759d24fa146d68dfade80215de3c1",
+      "name": "Worker Engine CI",
+      "url": "https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48242988253",
+      "selected_log_lines": [
+        "test\tTest worker-engine\t2026-12-09T06:21:09.3534401Z ======================== 204 passed, 1 warning in 9.54s ========================",
+        "test\tTest gateway smoke\t2026-12-09T06:21:09.6200223Z 2 passed, 1 warning in 0.02s",
+        "test\tTest worker host (microVM slice)\t2026-12-09T06:21:14.1544046Z 165 passed, 6 skipped in 4.14s"
+      ]
+    },
+    {
+      "conclusion": "success",
+      "headSha": "66f89116899759d24fa146d68dfade80215de3c1",
+      "name": "Control Plane CI",
+      "url": "https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48242988160",
+      "selected_log_lines": [
+        "test\tCheck deployment assurance contracts and lint\t2026-12-09T06:21:28.0924539Z ok: 34 schemas up to date",
+        "test\tCheck deployment assurance contracts and lint\t2026-12-09T06:21:29.0839757Z ============================== 19 passed in 0.16s ==============================",
+        "test\tRun tests\t2026-12-09T06:21:37.8373915Z tests/test_deployment_assurance_postgres.py::test_concurrent_admission_replay_and_project_isolation PASSED [  9%]",
+        "test\tRun tests\t2026-12-09T06:22:14.9276755Z tests/test_m1_verified_evidence_postgres.py::test_worker_bundle_and_independent_receipt_publication PASSED [ 52%]",
+        "test\tRun tests\t2026-12-09T06:22:17.4174274Z tests/test_postgres_rls_integration.py::test_real_postgres_forced_rls_and_api_key_auth PASSED [ 54%]",
+        "test\tRun tests\t2026-12-09T06:22:42.6668861Z ================== 202 passed, 2 warnings in 71.24s (0:01:11) =================="
+      ]
+    }
+  ]
+}

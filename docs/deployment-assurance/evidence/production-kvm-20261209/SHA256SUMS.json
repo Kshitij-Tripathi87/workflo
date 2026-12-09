@@ -1,4 +1,5 @@
 {
+  "hosted-ci.json": "127ea47e4cac505d889d1ca7d48a4c7f5376bc49167cb4c36f70ced717394859",
   "linux-admission-regression.xml": "278f4d60c159378675e6c3b6aada39fd1271c1553cd15327e7bc02013275665c",
   "m1-worker-preflight.json": "89ff4669230195b8aa3d00b017a1734e93737f21ced5c540a4d4eb86cac860bf",
   "root-preflight.json": "2310e0dd264b077f326c796038e6b322ac79fc6b9f07f4a0b04cb82472a0e958",

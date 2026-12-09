@@ -68,6 +68,12 @@ paths and Unix sockets. It is retained separately as an unsupported-platform att
 [Windows report](evidence/production-kvm-20261209/windows-attempt.xml).
 Production checks were not relaxed for Windows. Ruff and `git diff --check` passed.
 
+Hosted regression confirmation on `66f89116899759d24fa146d68dfade80215de3c1`
+also passed: [Worker Engine CI](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48242988253)
+and [Control Plane CI](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48242988160).
+[Selected actual logs](evidence/production-kvm-20261209/hosted-ci.json) retain
+test counts and skipped cases. These hosted regressions do not close Gate B.
+
 ## Gate B implementation and access still required
 
 A host alone will not close this gate. The current Gate B seed test is not the full
@@ -92,6 +98,11 @@ connection reference only; leave private SSH keys in the credential store. A loc
 native Linux installation on existing hardware can be considered, but this task
 does not authorize repartitioning disks, rebooting the workstation or changing its
 boot configuration. No paid cloud host will be provisioned.
+
+A read-only local feasibility check found no installed Hyper-V PowerShell module,
+`New-VM`/`Get-VM` commands, QEMU system binary or VirtualBox CLI. The Windows
+machine reports a hypervisor and approximately 16 GB physical RAM. No local VM
+was created and no virtualization feature, boot setting or disk layout was changed.
 
 Receipt/assignment/image trust roles must remain separately approved. No customer
 receipt key was substituted, exported, regenerated or accessed by this work. Vault
