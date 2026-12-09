@@ -46,6 +46,16 @@ def image_config_digest(raw: bytes, expected_digest: str) -> str:
     return manifest["config"]["digest"]
 
 
+def engine_image_identity(inspected: dict, image: str, manifest_digest: str, config_digest: str) -> str:
+    """Accept Docker's classic config ID or its containerd manifest ID."""
+    canonical = image.removeprefix("docker.io/")
+    references = {value.removeprefix("docker.io/") for value in inspected.get("RepoDigests", [])}
+    engine_id = inspected["Id"]
+    if canonical not in references or engine_id not in {manifest_digest, config_digest}:
+        raise ValueError("image engine resolved a different manifest or config")
+    return engine_id
+
+
 def run_suite(image: str, digest: str, suite_path: Path, suite_digest: str) -> bytes:
     suite = read_regular(suite_path, 1024 * 1024)
     if sha256_digest(suite) != suite_digest:
@@ -55,15 +65,14 @@ def run_suite(image: str, digest: str, suite_path: Path, suite_digest: str) -> b
     )
     docker("pull", image, timeout=120)
     inspected = json.loads(docker("image", "inspect", "--format", "{{json .}}", image))
-    if image not in inspected["RepoDigests"] or inspected["Id"] != config_digest:
-        raise ValueError("image engine resolved a different manifest or config")
+    engine_id = engine_image_identity(inspected, image, digest, config_digest)
     if inspected["Config"].get("Volumes"):
         raise ValueError("QA images may not request anonymous writable volumes")
     container = docker(
         "create", "--pull", "never", "--network", "none", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges", "--memory", "512m", "--cpus", "1",
         "--pids-limit", "128", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m",
-        "--log-driver", "none", config_digest,
+        "--log-driver", "none", engine_id,
     ).decode("ascii").strip()
     try:
         docker("start", container)
@@ -74,7 +83,7 @@ def run_suite(image: str, digest: str, suite_path: Path, suite_digest: str) -> b
             result = subprocess.run([str(executable), container], cwd=tmp, check=True, timeout=60,
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         state = json.loads(docker("container", "inspect", "--format", "{{json .}}", container))
-        if state["Image"] != config_digest or not state["State"]["Running"] or state["RestartCount"] != 0:
+        if state["Image"] != engine_id or not state["State"]["Running"] or state["RestartCount"] != 0:
             raise ValueError("independent QA did not finish against the pinned running image")
         if not 0 < len(result.stdout) <= 1024 * 1024:
             raise ValueError("QA suite must return a bounded nonempty report")

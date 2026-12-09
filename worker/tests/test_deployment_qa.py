@@ -2,7 +2,22 @@ import json
 
 import pytest
 from workflo_schema.contracts.canonical import sha256_digest
-from workflo_worker_host.deployment_qa import image_config_digest
+from workflo_worker_host.deployment_qa import engine_image_identity, image_config_digest
+
+
+@pytest.mark.parametrize("engine_id", ["sha256:" + "1" * 64, "sha256:" + "2" * 64])
+def test_classic_and_containerd_engine_ids_preserve_exact_manifest(engine_id):
+    manifest, config = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+    image = "docker.io/nginxinc/nginx-unprivileged@" + manifest
+    inspected = {"Id": engine_id, "RepoDigests": [image.removeprefix("docker.io/")]}
+    assert engine_image_identity(inspected, image, manifest, config) == engine_id
+    for changed in (
+        {"Id": "sha256:" + "f" * 64, "RepoDigests": inspected["RepoDigests"]},
+        {"Id": engine_id, "RepoDigests": ["evil.test/nginxinc/nginx-unprivileged@" + manifest]},
+        {"Id": engine_id, "RepoDigests": ["nginxinc/nginx-unprivileged@sha256:" + "e" * 64]},
+    ):
+        with pytest.raises(ValueError):
+            engine_image_identity(changed, image, manifest, config)
 
 
 def test_manifest_bytes_identify_the_tested_config():
