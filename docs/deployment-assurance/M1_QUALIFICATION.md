@@ -1,5 +1,12 @@
 # M1 qualification evidence
 
+**Local resilience closure, 9 December 2026:** three repeated deployments,
+crashes before and after mutation, observer recovery before/after cutoff, and
+an actual failed Kubernetes rollout now have eight passing scenario checks.
+Five customer-owned Vault receipts verify offline; negative scenarios issue none.
+See [the preserved attempts, evidence and remaining production limits](M1_LOCAL_RESILIENCE.md).
+The earlier 45 artifact hashes remain unchanged.
+
 **Current, 9 December 2026:** the owner-approved repaired candidate
 `905b9b4a208ba747fbdab4560ef9f5f832ace8c1` completed the real local Kubernetes,
 QA, customer Vault signing, offline verification and live dashboard workflow.

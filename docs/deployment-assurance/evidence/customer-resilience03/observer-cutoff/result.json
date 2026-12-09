@@ -1,0 +1,19 @@
+{
+  "scenario": "observer-cutoff",
+  "mode": "permanent",
+  "action_id": "act_86d8dd4cd3b4440d9cf8686447eb333e",
+  "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+  "status": "PASS",
+  "decision": {
+    "result": "indeterminate",
+    "reason": "observation_missing",
+    "qa": "verified"
+  },
+  "execution_status": "applied",
+  "receipt": {
+    "issued": false,
+    "evidence_http": 409,
+    "receipt_http": 404
+  },
+  "patch_requests_observed": null
+}

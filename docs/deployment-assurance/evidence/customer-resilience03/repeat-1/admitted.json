@@ -1,0 +1,40 @@
+{
+  "action_id": "act_244cc8ed4e8d4a0aac479a9534120939",
+  "project_id": "e4801c3d-18cf-4887-97e1-d6c4df664974",
+  "phase": "queued",
+  "request": {
+    "schema_version": "1",
+    "audience": "workflo-deployment-assurance",
+    "method": "POST",
+    "path": "/v2/assurance/actions",
+    "project_id": "e4801c3d-18cf-4887-97e1-d6c4df664974",
+    "agent_id": "repeat-1-agent",
+    "key_version": 1,
+    "contract_id": "repeat-1",
+    "contract_version": 1,
+    "contract_digest": "sha256:49c8702cb4a55501a12a0d5ce9631df4bc8509ba416e1ee5c5e6c5990bf24e63",
+    "target": {
+      "cluster": "kind-workflo-m1-local",
+      "namespace": "workflo-m1-resilience",
+      "deployment": "workflo-m1-target",
+      "container": "application",
+      "uid": "3e0c1f0e-f827-40cc-b859-e24d219536ed"
+    },
+    "operation": "update_image_digest",
+    "image_digest": "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "issued_at": "2026-12-09T05:24:58.697Z",
+    "expires_at": "2026-12-09T05:27:58.697Z",
+    "nonce": "PU3qSApkx6ACfF-1Pvh0_9_wUcVf2qK7bUV4wDt2M2c",
+    "idempotency_key": "slC8FzrFaQKWqofhYeksvjxp4jRxLUO39HU40o1_aQ0"
+  },
+  "request_digest": "sha256:2cc8368e327c7256f4a4d0ab7f7ec70319b9cb7d6b0a94fdacbf1bd19b7fed18",
+  "admitted_at": "2026-12-09T05:24:58.723150+00:00",
+  "cutoff": "2026-12-09T05:27:58.723150+00:00",
+  "execution": null,
+  "observation": null,
+  "decision": null,
+  "receipt": {
+    "status": "unavailable"
+  },
+  "image_qa": null
+}

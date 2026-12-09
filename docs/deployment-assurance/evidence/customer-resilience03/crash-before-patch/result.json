@@ -1,0 +1,19 @@
+{
+  "scenario": "crash-before-patch",
+  "mode": "before",
+  "action_id": "act_edc9730daa7841039a997a872ee3793b",
+  "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+  "status": "PASS",
+  "decision": {
+    "result": "indeterminate",
+    "reason": "observation_missing",
+    "qa": "verified"
+  },
+  "execution_status": "unknown",
+  "receipt": {
+    "issued": false,
+    "evidence_http": 409,
+    "receipt_http": 404
+  },
+  "patch_requests_observed": 0
+}

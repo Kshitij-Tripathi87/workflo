@@ -1,0 +1,9 @@
+{
+  "public_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1",
+  "accessor": "3Z7zgzcHFzvBqDiGes6mx4W9",
+  "policies": [
+    "m1-sign-only"
+  ],
+  "lease_seconds": 3600,
+  "existing_key_reused": true
+}

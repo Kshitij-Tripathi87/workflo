@@ -1,0 +1,27 @@
+{
+  "namespace_absent": true,
+  "signer_token_revoked": true,
+  "revocation_verified": true,
+  "vault_sealed": true,
+  "containers": {
+    "workflo-m1-local-control-plane": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "d9d6588c2679ef040b721fc00099d0ce99d9c19e292f7a392ad9f2eb721dfba4"
+    },
+    "workflo-customer-vault": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "5f0c53de78acd487bb37744316a617a4052561141e90dc5e7f897aeb09b4e8b4"
+    },
+    "workflo-postgres-resilience02": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "8997eeff77788a45b977ffb4d3d45929b58af56bbcba3971861df81391020769"
+    }
+  },
+  "qa_delegation_removed": true,
+  "cluster_rebuilt": false,
+  "prior_evidence_modified": false,
+  "cloud_resources_created": 0
+}

@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "failed-rollout-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "74d843908ba4e9b8b3d69fa8d7e5aef68a0aa59b00b2c92ef4cb4cc7048f8fd6",
+    "created_at": "2026-12-09T05:30:45.271Z",
+    "expires_at": "2026-12-09T06:30:46.271Z",
+    "contract_ids": [
+      "failed-rollout"
+    ]
+  },
+  "observer": {
+    "identity_id": "failed-rollout-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "f0d66955ab3195adb9ec380d3fccebfa776bc2fbc6156443cbdb55a96481f2e3",
+    "created_at": "2026-12-09T05:30:45.325Z",
+    "expires_at": "2026-12-09T06:30:46.325Z",
+    "contract_ids": [
+      "failed-rollout"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "failed-rollout-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "30089efd0f044afc86f12cd0643753ae8af172afea52f23ce06ebbe54fe8db4d",
+    "created_at": "2026-12-09T05:30:45.370Z",
+    "expires_at": "2026-12-09T06:30:46.370Z",
+    "contract_ids": [
+      "failed-rollout"
+    ]
+  }
+}

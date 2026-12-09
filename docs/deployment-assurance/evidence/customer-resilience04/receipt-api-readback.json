@@ -1,0 +1,13 @@
+{
+  "intercepted": false,
+  "source_campaign_completed": true,
+  "checks": [
+    {
+      "scenario": "failed-rollout",
+      "action_id": "act_3458d0df9c9242299da613ed468b21c0",
+      "receipt_http": 404,
+      "persisted_decision_unchanged": true,
+      "receipt_response_sha256": "2c052935008c4046c009ab25fd24f37d7c2f5948f438afba4746f870046eb0e8"
+    }
+  ]
+}

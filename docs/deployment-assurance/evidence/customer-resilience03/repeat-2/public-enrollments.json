@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "repeat-2-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "a7d971c552c79d478fb3a6250019b94f41d0df7af3c2ddff5514532fdda040cd",
+    "created_at": "2026-12-09T05:25:19.135Z",
+    "expires_at": "2026-12-09T06:25:20.135Z",
+    "contract_ids": [
+      "repeat-2"
+    ]
+  },
+  "observer": {
+    "identity_id": "repeat-2-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "e033d3dbdda9f3d6903b9f41e53bf3ba9bde8b843c867082875cef1a1988b16c",
+    "created_at": "2026-12-09T05:25:19.190Z",
+    "expires_at": "2026-12-09T06:25:20.190Z",
+    "contract_ids": [
+      "repeat-2"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "repeat-2-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "058ff77736a92470d9f5d97a4f196dcc1a01c91b65b0f24131897f13e390efec",
+    "created_at": "2026-12-09T05:25:19.237Z",
+    "expires_at": "2026-12-09T06:25:20.237Z",
+    "contract_ids": [
+      "repeat-2"
+    ]
+  }
+}

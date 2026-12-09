@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "observer-recovery-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "037f7b4f642134a3625afdae652f9ab485a6b6826829888a842edf538e49f171",
+    "created_at": "2026-12-09T05:28:32.947Z",
+    "expires_at": "2026-12-09T06:28:33.947Z",
+    "contract_ids": [
+      "observer-recovery"
+    ]
+  },
+  "observer": {
+    "identity_id": "observer-recovery-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "bb5084d2e5e9520b8ab8180ad54f81c863dc4908c5ec981bc258b8f0efbe0ee5",
+    "created_at": "2026-12-09T05:28:33.005Z",
+    "expires_at": "2026-12-09T06:28:34.005Z",
+    "contract_ids": [
+      "observer-recovery"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "observer-recovery-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "3ad2ccd2e904252980753003eb7c4bd5d21f3fbc4dd665788e993ccd06eff4a0",
+    "created_at": "2026-12-09T05:28:33.049Z",
+    "expires_at": "2026-12-09T06:28:34.049Z",
+    "contract_ids": [
+      "observer-recovery"
+    ]
+  }
+}

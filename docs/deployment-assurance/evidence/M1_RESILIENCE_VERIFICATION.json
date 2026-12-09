@@ -1,0 +1,9 @@
+{
+  "scenarios": 8,
+  "verified_customer_receipts": 5,
+  "artifact_hashes": 160,
+  "preserved_baseline_hashes": 45,
+  "cloud_resources_created": 0,
+  "original_partial_attempt_preserved": true,
+  "production_code_changed": false
+}

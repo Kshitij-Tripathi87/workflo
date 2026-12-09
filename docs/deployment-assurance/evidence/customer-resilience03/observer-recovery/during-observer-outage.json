@@ -1,0 +1,104 @@
+{
+  "action_id": "act_50c92ad0f7224c4c9193c38609bdaad9",
+  "project_id": "e4801c3d-18cf-4887-97e1-d6c4df664974",
+  "phase": "awaiting_observation",
+  "request": {
+    "schema_version": "1",
+    "audience": "workflo-deployment-assurance",
+    "method": "POST",
+    "path": "/v2/assurance/actions",
+    "project_id": "e4801c3d-18cf-4887-97e1-d6c4df664974",
+    "agent_id": "observer-recovery-agent",
+    "key_version": 1,
+    "contract_id": "observer-recovery",
+    "contract_version": 1,
+    "contract_digest": "sha256:388935a27fa90397cbdd646956769420f520fe7769f66e87b4e7d122ec6e8094",
+    "target": {
+      "cluster": "kind-workflo-m1-local",
+      "namespace": "workflo-m1-resilience",
+      "deployment": "workflo-m1-target",
+      "container": "application",
+      "uid": "3e0c1f0e-f827-40cc-b859-e24d219536ed"
+    },
+    "operation": "update_image_digest",
+    "image_digest": "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "issued_at": "2026-12-09T05:28:38.142Z",
+    "expires_at": "2026-12-09T05:31:38.142Z",
+    "nonce": "4Mx0ttWASFHYtH8Xf493cVb2wkS12KglAwM7TwW_4Es",
+    "idempotency_key": "qm_-AnrAdMnsHsiohXbOlq5S0kimkf33rlRKmlto5Qs"
+  },
+  "request_digest": "sha256:29021fa6fdda4e0ebbd59b4b6e90ecee738a4fc267ec7d8536dd13e282a47982",
+  "admitted_at": "2026-12-09T05:28:38.158487+00:00",
+  "cutoff": "2026-12-09T05:31:38.158487+00:00",
+  "execution": {
+    "adapter": "kubernetes-image-v1",
+    "status": "applied",
+    "resource_version": "6580",
+    "started_at": "2026-12-09T05:28:39.122Z",
+    "completed_at": "2026-12-09T05:28:39.256Z",
+    "requested_image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "worker_id": "resilience-worker-1"
+  },
+  "observation": null,
+  "decision": {
+    "result": "pending",
+    "reason": "waiting_for_observation",
+    "qa": "verified"
+  },
+  "receipt": {
+    "status": "unavailable"
+  },
+  "image_qa": {
+    "producer_id": "observer-recovery-qa",
+    "image_digest": "sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+    "suite_digest": "sha256:0a0e7c17139d95b64ed603e5aa5ffb4e6f93909a28c305c36dc8e546b59c9088",
+    "report_digest": "sha256:dd1b58dc4761132618c24ff95f3472e3724457a2d238c4b575aa8193a3544132"
+  },
+  "observer": {
+    "state": "reachable",
+    "last_seen_at": "2026-12-09T05:28:37.523615+00:00"
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "kind": "admitted",
+      "at": "2026-12-09T05:28:38.171088+00:00",
+      "data": {
+        "agent_id": "observer-recovery-agent",
+        "contract_digest": "sha256:388935a27fa90397cbdd646956769420f520fe7769f66e87b4e7d122ec6e8094",
+        "request_id": "4e850725-9f62-4014-9014-5396c056c144"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "claimed",
+      "at": "2026-12-09T05:28:39.189544+00:00",
+      "data": {
+        "generation": 1,
+        "worker_id": "resilience-worker-1"
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "execution_recorded",
+      "at": "2026-12-09T05:28:39.265084+00:00",
+      "data": {
+        "adapter": "kubernetes-image-v1",
+        "status": "applied",
+        "resource_version": "6580",
+        "started_at": "2026-12-09T05:28:39.122Z",
+        "completed_at": "2026-12-09T05:28:39.256Z",
+        "requested_image": "docker.io/nginxinc/nginx-unprivileged@sha256:209331cfcaec00da781f5b8a38e0d1c0abd00cb2b51e6ad385a30abbbdb04e15",
+        "worker_id": "resilience-worker-1"
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "image_qa_verified",
+      "at": "2026-12-09T05:28:45.314795+00:00",
+      "data": {
+        "evidence_digest": "sha256:93c8fe10f4b082618395c3891d4a164ad6858a71d3854aa5cc2cb1e0336ec91c"
+      }
+    }
+  ]
+}

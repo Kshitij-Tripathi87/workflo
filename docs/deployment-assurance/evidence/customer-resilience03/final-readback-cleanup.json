@@ -1,0 +1,21 @@
+{
+  "containers": {
+    "workflo-postgres-resilience03": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "514a562fa2a6e17a272fa3ba6df30475d5c5b800fa5a5b8cba0ec69df952a98d"
+    },
+    "workflo-m1-local-control-plane": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "d9d6588c2679ef040b721fc00099d0ce99d9c19e292f7a392ad9f2eb721dfba4"
+    },
+    "workflo-customer-vault": {
+      "running": false,
+      "restart_policy": "no",
+      "id": "5f0c53de78acd487bb37744316a617a4052561141e90dc5e7f897aeb09b4e8b4"
+    }
+  },
+  "api_process_stopped": true,
+  "no_new_signatures_requested": true
+}

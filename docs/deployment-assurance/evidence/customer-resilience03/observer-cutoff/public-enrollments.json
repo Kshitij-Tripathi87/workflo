@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "observer-cutoff-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "aed66341e99ba25c05b2fd0c272cf27f3cd8897278a737601e0b1b511f59ee96",
+    "created_at": "2026-12-09T05:28:56.087Z",
+    "expires_at": "2026-12-09T06:28:57.087Z",
+    "contract_ids": [
+      "observer-cutoff"
+    ]
+  },
+  "observer": {
+    "identity_id": "observer-cutoff-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "26717aa0d2dab2e3a46da943257e9647624c33047a278e0168b919a14dbe2d1d",
+    "created_at": "2026-12-09T05:28:56.153Z",
+    "expires_at": "2026-12-09T06:28:57.153Z",
+    "contract_ids": [
+      "observer-cutoff"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "observer-cutoff-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "a2b950f30acbdfb10d3169b85e29bba5eba5814910d11017a8056e7ec32fcca4",
+    "created_at": "2026-12-09T05:28:56.209Z",
+    "expires_at": "2026-12-09T06:28:57.209Z",
+    "contract_ids": [
+      "observer-cutoff"
+    ]
+  }
+}

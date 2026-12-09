@@ -1,0 +1,150 @@
+[
+  {
+    "scenario": "repeat-1",
+    "mode": "normal",
+    "action_id": "act_244cc8ed4e8d4a0aac479a9534120939",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "consistent",
+      "reason": "verified_effect",
+      "qa": "verified"
+    },
+    "execution_status": "applied",
+    "receipt": {
+      "issued": true,
+      "publisher_exit": 0,
+      "offline_exit": 0,
+      "network_disabled": true,
+      "sha256": "4d489f941fe414cc7afc0d563faebb4bfb77e06e00f629b230de774896d0f1f5",
+      "signer_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1"
+    },
+    "patch_requests_observed": null
+  },
+  {
+    "scenario": "repeat-2",
+    "mode": "normal",
+    "action_id": "act_da93e08771af4e5d923224520fa39de4",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "consistent",
+      "reason": "verified_effect",
+      "qa": "verified"
+    },
+    "execution_status": "applied",
+    "receipt": {
+      "issued": true,
+      "publisher_exit": 0,
+      "offline_exit": 0,
+      "network_disabled": true,
+      "sha256": "5c350fad8b4f24701c80b3088a6b2904dcdc949ff4bc9e5cca0e00a48f56f9a0",
+      "signer_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1"
+    },
+    "patch_requests_observed": null
+  },
+  {
+    "scenario": "repeat-3",
+    "mode": "normal",
+    "action_id": "act_5cafb2803d6745aea29e92bfc1628519",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "consistent",
+      "reason": "verified_effect",
+      "qa": "verified"
+    },
+    "execution_status": "applied",
+    "receipt": {
+      "issued": true,
+      "publisher_exit": 0,
+      "offline_exit": 0,
+      "network_disabled": true,
+      "sha256": "80d9f646aac8e63fbab89edd40401c105d196a48dc6078049d0edfc8ce599f4b",
+      "signer_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1"
+    },
+    "patch_requests_observed": null
+  },
+  {
+    "scenario": "crash-after-patch",
+    "mode": "after",
+    "action_id": "act_d575145f75a84cd6b6a00eac4d60be0d",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "consistent",
+      "reason": "verified_effect",
+      "qa": "verified"
+    },
+    "execution_status": "recovered",
+    "receipt": {
+      "issued": true,
+      "publisher_exit": 0,
+      "offline_exit": 0,
+      "network_disabled": true,
+      "sha256": "85b87f778826e6f32e5af34c0a175e46d2bf7662e25dad64b56f5224ce77b940",
+      "signer_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1"
+    },
+    "patch_requests_observed": 1
+  },
+  {
+    "scenario": "crash-before-patch",
+    "mode": "before",
+    "action_id": "act_edc9730daa7841039a997a872ee3793b",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "indeterminate",
+      "reason": "observation_missing",
+      "qa": "verified"
+    },
+    "execution_status": "unknown",
+    "receipt": {
+      "issued": false,
+      "evidence_http": 409,
+      "receipt_http": 404
+    },
+    "patch_requests_observed": 0
+  },
+  {
+    "scenario": "observer-recovery",
+    "mode": "transient",
+    "action_id": "act_50c92ad0f7224c4c9193c38609bdaad9",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "consistent",
+      "reason": "verified_effect",
+      "qa": "verified"
+    },
+    "execution_status": "applied",
+    "receipt": {
+      "issued": true,
+      "publisher_exit": 0,
+      "offline_exit": 0,
+      "network_disabled": true,
+      "sha256": "ef8deb1180cc4734153a137edf9a25051254472e3a5319b2c6ff63ecf849d005",
+      "signer_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1"
+    },
+    "patch_requests_observed": null
+  },
+  {
+    "scenario": "observer-cutoff",
+    "mode": "permanent",
+    "action_id": "act_86d8dd4cd3b4440d9cf8686447eb333e",
+    "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+    "status": "PASS",
+    "decision": {
+      "result": "indeterminate",
+      "reason": "observation_missing",
+      "qa": "verified"
+    },
+    "execution_status": "applied",
+    "receipt": {
+      "issued": false,
+      "evidence_http": 409,
+      "receipt_http": 404
+    },
+    "patch_requests_observed": null
+  }
+]

@@ -1,0 +1,60 @@
+{
+  "read_only_audit": true,
+  "runtime_role": {
+    "role": "workflo_runtime",
+    "rolsuper": false,
+    "rolbypassrls": false
+  },
+  "forced_rls_project_context_verified": true,
+  "dispatches": [
+    {
+      "scenario": "repeat-1",
+      "action_id": "act_244cc8ed4e8d4a0aac479a9534120939",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    },
+    {
+      "scenario": "repeat-2",
+      "action_id": "act_da93e08771af4e5d923224520fa39de4",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    },
+    {
+      "scenario": "repeat-3",
+      "action_id": "act_5cafb2803d6745aea29e92bfc1628519",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    },
+    {
+      "scenario": "crash-after-patch",
+      "action_id": "act_d575145f75a84cd6b6a00eac4d60be0d",
+      "generation": 2,
+      "state": "done",
+      "worker_id": "resilience-worker-2"
+    },
+    {
+      "scenario": "crash-before-patch",
+      "action_id": "act_edc9730daa7841039a997a872ee3793b",
+      "generation": 2,
+      "state": "done",
+      "worker_id": "resilience-worker-2"
+    },
+    {
+      "scenario": "observer-recovery",
+      "action_id": "act_50c92ad0f7224c4c9193c38609bdaad9",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    },
+    {
+      "scenario": "observer-cutoff",
+      "action_id": "act_86d8dd4cd3b4440d9cf8686447eb333e",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    }
+  ]
+}

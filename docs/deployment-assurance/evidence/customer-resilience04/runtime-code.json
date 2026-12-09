@@ -1,0 +1,27 @@
+[
+  {
+    "module": "workflo_worker_host.deployment_adapter",
+    "sha256": "b219430b2a19fd323f279529926d532e42ff1634edb361bac07cd24b243a4a50",
+    "matches_frozen_source": true
+  },
+  {
+    "module": "workflo_worker_host.deployment_observer",
+    "sha256": "b97d03c6b8718f07c41d65bb3b3db56fa9595d3a52ea46e32906b463891c8f46",
+    "matches_frozen_source": true
+  },
+  {
+    "module": "workflo_worker_host.deployment_qa",
+    "sha256": "cb0197a5fdb898715d250078ae2e72d11cf8552c626bd9e7f5dcbdc9c5c423a2",
+    "matches_frozen_source": true
+  },
+  {
+    "module": "sandbox_isolation.deployment_receipt",
+    "sha256": "d6fad4cac38d96a6853abe089b956d568e4ad2c9368872f5a2b2f4441588596e",
+    "matches_frozen_source": true
+  },
+  {
+    "module": "workflo_schema.contracts.assurance",
+    "sha256": "d17796c54acae7553bffece936d383c14362a4c47739d1eeb391212fda44171b",
+    "matches_frozen_source": true
+  }
+]

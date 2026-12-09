@@ -1,0 +1,40 @@
+{
+  "scope": "only disposable target",
+  "patch": [
+    {
+      "op": "test",
+      "path": "/metadata/uid",
+      "value": "a6ded232-c70f-4d2e-8197-9d16156aae6c"
+    },
+    {
+      "op": "test",
+      "path": "/metadata/resourceVersion",
+      "value": "7257"
+    },
+    {
+      "op": "test",
+      "path": "/spec/template/spec/containers/0/name",
+      "value": "application"
+    },
+    {
+      "op": "add",
+      "path": "/spec/progressDeadlineSeconds",
+      "value": 15
+    },
+    {
+      "op": "replace",
+      "path": "/spec/template/spec/containers/0/readinessProbe",
+      "value": {
+        "httpGet": {
+          "port": 8080,
+          "path": "/workflo-m1-missing"
+        },
+        "periodSeconds": 1,
+        "timeoutSeconds": 1,
+        "failureThreshold": 1
+      }
+    }
+  ],
+  "concurrent_update_retries": [],
+  "purpose": "approved image still passes image QA; actual rollout must not qualify as ready"
+}

@@ -1,5 +1,11 @@
 # Disposable deployment demonstration
 
+The local resilience follow-up is complete: see
+[M1_LOCAL_RESILIENCE.md](M1_LOCAL_RESILIENCE.md) for repeated deployments,
+actual worker crashes, observer cutoff/recovery and failed-rollout evidence.
+The previously unexecuted local campaign described below is historical status;
+production isolation and custody gates remain separate.
+
 The approved local repaired-candidate execution is recorded in
 [M1_REPAIRED_REHEARSAL.md](M1_REPAIRED_REHEARSAL.md). Its first complete
 deployment passed, including actual dashboard readback and receipt outage.

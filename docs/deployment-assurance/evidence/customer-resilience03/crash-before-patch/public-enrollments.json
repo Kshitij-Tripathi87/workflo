@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "crash-before-patch-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "510c1b2059a00fb58df084aef7343a070e21598d64f11288534c1ecd335d3a3d",
+    "created_at": "2026-12-09T05:26:51.596Z",
+    "expires_at": "2026-12-09T06:26:52.596Z",
+    "contract_ids": [
+      "crash-before-patch"
+    ]
+  },
+  "observer": {
+    "identity_id": "crash-before-patch-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "15c5a20b44a121216c58b34d6255473e6d2dab31e170fe071508e58e13b357b1",
+    "created_at": "2026-12-09T05:26:51.686Z",
+    "expires_at": "2026-12-09T06:26:52.686Z",
+    "contract_ids": [
+      "crash-before-patch"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "crash-before-patch-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "5f996d093c833a27e74400241b28d86dead839d8ef33597c19d5afa6bee5ba43",
+    "created_at": "2026-12-09T05:26:51.770Z",
+    "expires_at": "2026-12-09T06:26:52.770Z",
+    "contract_ids": [
+      "crash-before-patch"
+    ]
+  }
+}

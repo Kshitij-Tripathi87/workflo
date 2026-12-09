@@ -1,0 +1,27 @@
+{
+  "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+  "completed": true,
+  "scenarios": [
+    {
+      "scenario": "failed-rollout",
+      "mode": "failed",
+      "action_id": "act_3458d0df9c9242299da613ed468b21c0",
+      "candidate": "905b9b4a208ba747fbdab4560ef9f5f832ace8c1",
+      "status": "PASS",
+      "decision": {
+        "result": "indeterminate",
+        "reason": "rollout_unconfirmed",
+        "qa": "verified"
+      },
+      "execution_status": "applied",
+      "receipt": {
+        "issued": false,
+        "evidence_http": 409,
+        "receipt_http": 404
+      },
+      "patch_requests_observed": null
+    }
+  ],
+  "customer_key_fingerprint": "c8b866fb30a032ae1a6164d26d2becd629fd35217a6102c695d304e383e2fcc1",
+  "cloud_resources_created": 0
+}

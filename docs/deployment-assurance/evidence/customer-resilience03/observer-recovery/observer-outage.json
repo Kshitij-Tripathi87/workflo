@@ -1,0 +1,5 @@
+{
+  "signal": "SIGKILL",
+  "exit": -9,
+  "before_admission": true
+}

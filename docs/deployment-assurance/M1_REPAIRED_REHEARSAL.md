@@ -1,5 +1,11 @@
 # Approved repaired-candidate rehearsal
 
+**Follow-up:** the previously outstanding local resilience campaign is now
+recorded in [M1_LOCAL_RESILIENCE.md](M1_LOCAL_RESILIENCE.md), with eight passing
+checks and five customer receipts. The original run and all 45 artifact hashes
+below remain unchanged. The resilience items described as unperformed below
+refer to this earlier single-run baseline.
+
 9 December 2026. Candidate `905b9b4a208ba747fbdab4560ef9f5f832ace8c1`
 completed the actual local deployment-to-receipt workflow. Status:
 **LOCAL_INTEGRATION_TESTED / OFFLINE_VERIFIED**. No cloud resources were

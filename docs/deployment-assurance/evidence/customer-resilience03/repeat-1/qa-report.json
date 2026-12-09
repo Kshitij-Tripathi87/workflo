@@ -1,0 +1,1 @@
+{"checks": ["root page contains the nginx welcome text", "missing route is rejected"], "result": "pass", "root_body_sha256": "fb47468a2cd3953c7131431991afcc6a2703f14640520102eea0a685a7e8d6de", "suite": "workflo-m1-nginx-http-v1"}

@@ -1,0 +1,18 @@
+{
+  "read_only_audit": true,
+  "runtime_role": {
+    "role": "workflo_runtime",
+    "rolsuper": false,
+    "rolbypassrls": false
+  },
+  "forced_rls_project_context_verified": true,
+  "dispatches": [
+    {
+      "scenario": "failed-rollout",
+      "action_id": "act_3458d0df9c9242299da613ed468b21c0",
+      "generation": 1,
+      "state": "done",
+      "worker_id": "resilience-worker-1"
+    }
+  ]
+}

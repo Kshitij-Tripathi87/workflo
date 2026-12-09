@@ -1,0 +1,38 @@
+{
+  "agent": {
+    "identity_id": "repeat-1-agent",
+    "role": "agent",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "158d7730f621c58200ec54362349369570c73e914d1ad82d810d7dc206b94679",
+    "created_at": "2026-12-09T05:24:57.485Z",
+    "expires_at": "2026-12-09T06:24:58.485Z",
+    "contract_ids": [
+      "repeat-1"
+    ]
+  },
+  "observer": {
+    "identity_id": "repeat-1-observer",
+    "role": "observer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "c503026a497e9470c882f468a56d22a525ce940abfa600b4b5f9f679dfe4f68f",
+    "created_at": "2026-12-09T05:24:57.550Z",
+    "expires_at": "2026-12-09T06:24:58.550Z",
+    "contract_ids": [
+      "repeat-1"
+    ]
+  },
+  "qa_producer": {
+    "identity_id": "repeat-1-qa",
+    "role": "qa_producer",
+    "runtime": "customer-local-resilience",
+    "key_version": 1,
+    "public_key_hex": "73381b0d3971f64e3203eefb0781c167357e1673037eab4b9c5e097beff780a8",
+    "created_at": "2026-12-09T05:24:57.600Z",
+    "expires_at": "2026-12-09T06:24:58.600Z",
+    "contract_ids": [
+      "repeat-1"
+    ]
+  }
+}

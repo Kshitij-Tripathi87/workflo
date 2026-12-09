@@ -1,0 +1,9 @@
+{
+  "signal": "SIGKILL",
+  "process_exit": -9,
+  "boundary": "before",
+  "phase_at_crash": "executing",
+  "execution_at_crash": null,
+  "live_image_at_crash": "docker.io/nginxinc/nginx-unprivileged@sha256:28d91bdce70ad09025ea901458fdd149259d8e05982ade79d4ef2c0d9470eb48",
+  "live_action_marker": null
+}
