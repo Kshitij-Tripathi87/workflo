@@ -1,0 +1,46 @@
+[
+  {
+    "path": "admitted.json",
+    "sha256": "4ca8c635edc83ffdb84e0379d33266aa0205567e5e912b55b01de43dd50d8868"
+  },
+  {
+    "path": "after.json",
+    "sha256": "ca7f87b735b461f56d8798f04f901be4184b5d102a6f93177da6a87876da4c66"
+  },
+  {
+    "path": "before.json",
+    "sha256": "c591176a00f69478fca59b814862082fbd00f01739e75d76da5e058ed1994e48"
+  },
+  {
+    "path": "challenge.json",
+    "sha256": "57e71a2aacbf99528bd43324e5f3eb704b3127d90a45eb9102b3a6d262acf4e0"
+  },
+  {
+    "path": "contract.json",
+    "sha256": "e710c2471098616866dd70200b44c144b493c10577156f99b0a157997611367a"
+  },
+  {
+    "path": "intent.json",
+    "sha256": "b775e808635ab882c9e6566c438cd61be5209242d5628079778a13901481fb4b"
+  },
+  {
+    "path": "observed.json",
+    "sha256": "6055b649ccb7ab026f3d19f10a0f4da6edcff31cd1890b3f636bc471fba66c5e"
+  },
+  {
+    "path": "policy-checks.json",
+    "sha256": "7521f3c3f8c5fc4db963dbf7546909d44ee187e5a70ae8522a503949a76a5b99"
+  },
+  {
+    "path": "public-enrollments.json",
+    "sha256": "9f86c4d766a78e6b07586a5bb9c8aba626d263607c26aeca8a221148d749c8af"
+  },
+  {
+    "path": "run-summary.json",
+    "sha256": "ae25e69711f78d298bfd0d479ac1505bbecbb0de0a73f4de4a906f8d2f0e61fa"
+  },
+  {
+    "path": "signer-profile.json",
+    "sha256": "2e83a6a52d488b9c8b9a800670b53a1db893c658214a8b8c3752a0a2538510e3"
+  }
+]

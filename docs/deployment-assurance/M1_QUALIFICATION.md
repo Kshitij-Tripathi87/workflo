@@ -1,5 +1,12 @@
 # M1 qualification evidence
 
+The [customer sandbox live run](M1_CUSTOMER_SANDBOX.md) exercised actual
+Kubernetes mutation and independent observation with customer-local Vault.
+The frozen application failed closed during image QA on Docker 29. No
+deployment receipt was issued. The original managed-backend blocker was
+superseded only for the owner-approved local Vault simulation; production
+custody qualification remains open.
+
 ## Hosted CI and live rehearsal
 
 The tested working tree was frozen on `qual/m1-deployment-assurance` at
