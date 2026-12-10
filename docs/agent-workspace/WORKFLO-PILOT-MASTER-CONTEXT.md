@@ -55,7 +55,7 @@ The single implementation agent is authorized to:
 - Create/edit/delete ordinary task-owned source, test and documentation files when necessary; add focused regression and adversarial tests.
 - Install standard development dependencies, run local commands and tests, run existing CI checks, diagnose failures and make bounded fixes.
 - Continue from one phase to the next automatically when its objective is met. Do not stop after producing another plan or ask “shall I proceed?”.
-- Perform all verification work previously assigned to specialist agents. No second model or mandatory external review agent is required.
+- Perform routine engineering verification and all automated/adversarial testing previously assigned to specialist agents. This does not waive the owner-selected review model: Codex CLI is the sole production writer; ChatGPT (GPT-6) is review-only and must independently review Tier-3 security changes, with the human/security review required by the execution runbook. No second production writer or specialist-agent roster is introduced.
 - Create and use a task branch, make commits on that branch, push the branch, and create/update a PR as the normal delivery path. Keep work off main until it is ready for integration.
 
 **No approval gates between normal engineering stages.** The agent must not ask for permission to inspect, implement, run tests, fix a reproducible defect, update the plan, choose a conservative technical option, or proceed to the next in-scope task. Report progress and decisions; do the work.
@@ -96,13 +96,13 @@ The former specialist responsibilities are consolidated as follows:
 
 | Former responsibility | Now performed by the single pilot agent |
 |---|---|
-| GPT-6 Luna / architecture integration | Inspect architecture, make coherent design choices, resolve conflicts, maintain decision log and integrate the system |
+| Architecture / integration | Inspect architecture, make coherent design choices, resolve conflicts, maintain decision log and integrate the system |
 | DeepSeek / CLI-runner lifecycle and real KVM verification | Implement and test CLI, runner, claim/lease, lifecycle, Firecracker integration and real-host tests |
 | GLM / API contracts, connectors and distribution | Implement API compatibility, golden contracts, source connector, CLI output/errors and packaging tests |
 | MiniMax / security, privacy and adversarial QA | Implement controls, threat-led tests, privacy/secret checks, adversarial fixtures and regression tests |
 | Gemini / dashboard, browser and accessibility QA | When the core path is proven, implement the bounded dashboard workflow and run browser, accessibility and responsive checks |
 
-There are no separate agent queues or required specialist handoffs. The agent does not wait for another model to approve its work. It verifies through deterministic tests, security checks, independent verifier binaries/processes, real KVM evidence and offline receipt verification.
+There are no separate agent queues or required specialist handoffs. Routine work does not wait for a second AI implementation agent; Tier-3 security changes require independent GPT-6 review and the human/security review required by the execution runbook before closure. It verifies through deterministic tests, security checks, independent verifier binaries/processes, real KVM evidence and offline receipt verification.
 
 ## 1.2 “Build the full thing in one go” — precise interpretation
 

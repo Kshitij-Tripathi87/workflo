@@ -383,15 +383,15 @@ passes. P3 does not include that production repair.
 
 | WP | Work |
 |---|---|
-| P5.1 | Fix OAuth token envelope sealing; unify `/oauth/*` vs `/v1/auth/*` representation with a documented migration |
+| P5.1 | Implement the shared OAuth token service and storage; seal new verifiers, add indexed access/refresh lookup, and cut over by refresh-only revocation of all pre-cutover refresh credentials (reauthentication required). Preserve existing access-token expiry/revocation behavior. Keep `/oauth/*` live as a compatibility surface delegating to the same service as canonical `/v1/auth/*`; do not retire it. See `docs/pilot/contracts/CP001-A-READY-CONTRACT.md` |
 | P5.2 | Go device flow: browser/no-browser, polling interval/expiry, pending/denied/expired |
-| P5.3 | Refresh rotation, replay rejection, concurrent-refresh lock, revoke on logout |
+| P5.3 | Atomic one-time refresh rotation, replay rejection with family-wide revocation, concurrency/failure-atomicity tests, atomic device-code exchange, and cross-prefix logout/revoke consistency. See CP001-A acceptance matrix |
 | P5.4 | Credential store: macOS Keychain, Windows Credential Manager, Secret Service; disclosed atomic 0600 file fallback |
 | P5.5 | Control-plane principal abstraction: user, API key, runner, GitHub installation — not interchangeable |
 | P5.6 | `/v2/me`, `/v2/projects` for the single personal workspace/project |
 | P5.7 | BL-02 transaction-context repair; context cleared on pool return; guessed-ID negative tests. Requires C2 ratification and specific written C3 owner authorization, followed by independent review |
 
-**Exit:** auth negative matrix and Postgres RLS green.
+**Exit:** CP001-A contract acceptance matrix green on real PostgreSQL (including refresh-only legacy cutover revocation, indexed lookup, cross-prefix compatibility, atomic refresh/device exchange, and replay/family revocation); auth negative matrix and Postgres RLS green. Both route families remain supported; `/oauth/*` retirement is explicitly out of scope.
 
 ### P6 — Control plane `/v2` admission (L)
 
