@@ -457,9 +457,23 @@ class Action(Base):
     contract: Mapped["ActionContract | None"] = relationship()
     agent_identity: Mapped["AgentIdentity"] = relationship()
 
-    __table_args__ = (
-        UniqueConstraint("agent_identity_id", "nonce", name="uq_actions_agent_nonce"),
-    )
+    __table_args__ = ()
+
+
+# Replay defense: at most one NON-REJECTED action per (agent, nonce).
+# Rejected attempts are still persisted for audit (including replay
+# rejections against an admitted first action), so the unique index is
+# partial — an unconditional constraint would make the audit row for a
+# replayed nonce uninsertable. Declared outside __table_args__ like the
+# approved-contract index above.
+Index(
+    "uq_actions_agent_nonce_nonrejected",
+    Action.__table__.c.agent_identity_id,
+    Action.__table__.c.nonce,
+    unique=True,
+    sqlite_where=text("status != 'rejected'"),
+    postgresql_where=text("status != 'rejected'"),
+)
 
 
 class Observation(Base):

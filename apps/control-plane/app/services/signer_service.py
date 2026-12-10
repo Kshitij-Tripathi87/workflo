@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from app.db.models import Action, Receipt, SignerKey
+from app.db.models import Action, ActionContract, Receipt, SignerKey
 from app.services.reconciliation_service import list_observations
 from app.services.action_service import canonical_json
 
@@ -115,11 +115,14 @@ async def sign_receipt(
     private_key = _load_private_key(key_row)
 
     observations = await list_observations(db, action_id)
+    contract = (
+        await db.get(ActionContract, action.contract_id) if action.contract_id else None
+    )
     statement = {
         "statement_type": "workflo-receipt/v1",
         "action_id": action_id,
         "contract_digest": (
-            action.contract.contract_digest if action.contract is not None else ""
+            contract.contract_digest if contract is not None else ""
         ),
         "decision": action.execution_result,
         "observation_digests": sorted(o.payload_digest for o in observations),

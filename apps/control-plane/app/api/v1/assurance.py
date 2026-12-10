@@ -223,11 +223,14 @@ async def post_reconcile(
         raise HTTPException(404, "Action not found in project")
     if action.status not in ("admitted", "executing"):
         raise HTTPException(400, f"action status is {action.status}; not reconcilable")
-    if action.contract is None:
+    contract = (
+        await db.get(ActionContract, action.contract_id) if action.contract_id else None
+    )
+    if contract is None:
         raise HTTPException(400, "action has no linked contract")
     observations = await list_observations(db, action_id)
     contract_dict = {
-        "image_digest": (action.contract.target_scope or {}).get("image_digest"),
+        "image_digest": (contract.target_scope or {}).get("image_digest"),
     }
     action_dict = {
         "intended_generation": (action.target_scope or {}).get("generation"),

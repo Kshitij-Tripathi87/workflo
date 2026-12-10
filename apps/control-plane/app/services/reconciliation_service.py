@@ -169,7 +169,7 @@ async def record_decision(
         "reason": result.reason,
         "rule_version": result.rule_version,
         "observation_count": result.observation_count,
-        "decision_time": decision_time.isoformat(),
+        "decision_time": datetime.utcnow().isoformat(),
     }
     if result.verdict == "consistent":
         action.status = "succeeded"
