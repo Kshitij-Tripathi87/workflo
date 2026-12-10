@@ -141,7 +141,104 @@ The following are implementation-entry prerequisites, not reasons to weaken the 
 - Provision a local PostgreSQL test database and distinct owner/runtime roles. The previously reported environment had `WORKFLO_TEST_POSTGRES_URL` unset, `psql` absent, and Docker absent; this must be rechecked in the task worktree.
 - CP001-A remains **NOT_STARTED** until the implementation agent begins after these prerequisites are satisfied. This document update is not evidence that code, migrations, PostgreSQL tests, or security review have passed.
 
-## 7. Handoff and sequencing
+## 7. Executable implementation handoff
+
+This section is normative. A PR that only changes documentation does not satisfy CP001-A. The implementation PR must use the allowlist, migration behavior, CI requirements, and evidence contract below.
+
+### 7.1 Worktree and branch
+
+- Use one clean Codex CLI implementation worktree on a task branch, starting from `2ff95ee7ccaf18700d67bdaa6f59f1ca29f13402` unless the owner-approved implementation branch has a reviewed successor base.
+- Verify the protected baseline snapshot hashes before touching the implementation worktree. Never reuse the dirty checkout or the merge-conflicted integration worktree.
+- Codex CLI is the only production writer. GPT-6 is review-only. Do not create parallel code-writing branches for another model.
+- Keep the implementation on its task branch and PR. Do not merge to `main`, deploy, release, or mutate production systems.
+
+### 7.2 Change allowlist
+
+Expected implementation paths (new paths are explicitly marked):
+
+- `apps/control-plane/app/api/v1/auth.py`
+- `apps/control-plane/app/api/oauth.py`
+- `apps/control-plane/app/services/oauth_token_service.py` (new shared service)
+- `apps/control-plane/app/core/config.py`
+- `apps/control-plane/app/core/startup_guards.py`
+- `apps/control-plane/app/db/models.py`
+- `apps/control-plane/app/db/bootstrap_schema.py`
+- `apps/control-plane/app/db/migration_runner.py` (new, minimal versioned-SQL runner; do not introduce Alembic as part of this task)
+- `apps/control-plane/db/migrations/20261210_001_cp001_a_token_lifecycle.sql` (new, additive migration)
+- `apps/control-plane/Dockerfile` (only if required to package the versioned SQL migration into the control-plane image)
+- `apps/control-plane/tests/test_auth.py`
+- `apps/control-plane/tests/test_envelope.py`
+- `apps/control-plane/tests/test_identity_binding.py`
+- `apps/control-plane/tests/test_oauth_token_service.py` (new)
+- `apps/control-plane/tests/test_postgres_oauth_token_lifecycle.py` (new, real PostgreSQL)
+- `apps/control-plane/tests/test_postgres_rls_integration.py` (only if shared PostgreSQL fixture/role setup must be corrected)
+- `apps/control-plane/tests/conftest.py` (only for scoped fixtures)
+- `.github/workflows/control-plane.yml` (mandatory PostgreSQL service/owner-runtime-role setup and zero-skip assertion)
+- `docs/pilot/evidence/CP001-A/**` (new test/evidence packet)
+- `docs/pilot/DECISIONS-AND-STATUS.md` (status/evidence update)
+
+No changes to `apps/dashboard/`, `apps/workflo-cli-go/`, `frontend/`, `backend/`, `worker/`, `apps/worker-engine/`, unrelated `/v2` work, production credentials, signing keys, customer data, or deployment configuration. Any necessary path outside this allowlist must be justified in the implementation PR before it is changed; do not broaden scope silently.
+
+### 7.3 Required persistent state and migration behavior
+
+The current `oauth_tokens` row contains both access and refresh verifiers and one pair-wide `revoked_at`. The migration and service must implement these distinct semantics:
+
+- Add nullable, indexed HMAC lookup digests for new access and refresh tokens, plus the lookup-key version. Use a unique constraint/index for each digest namespace. Legacy rows retain NULL lookup digests; never fabricate or backfill them.
+- Add a stable `family_id` for new token pairs, retained across every descendant produced by rotation.
+- Add explicit refresh-only state sufficient to distinguish cutover-revoked and consumed credentials (for example `refresh_revoked_at` and `refresh_consumed_at`, or an equivalent constrained status representation).
+- Keep pair-wide `revoked_at` semantics for existing access-token revocation. During the legacy cutover, set refresh-only revocation state; do not set pair-wide `revoked_at` solely to revoke legacy refresh tokens.
+- New refresh rotation remains transactional: atomically consume the old refresh credential, insert exactly one successor with the same family, and preserve the current pair-wide access revocation behavior. A replay of a consumed/revoked new-format refresh credential revokes every row in that family.
+- Device-code exchange claims the code and inserts the token pair in one transaction, using PostgreSQL row locking or a conditional state transition. A concurrent second exchange must not mint a token pair.
+- HMAC lookup uses a dedicated secret independent of `JWT_SECRET`, with an active key version and a bounded overlap set for rotation. Creation uses only the active key; lookup computes only the configured bounded versions. Startup fails closed in production if the key set/version is missing, malformed, duplicated, or unusable.
+- A new-format lookup first selects by indexed digest and then verifies the stored authenticated-at-rest verifier. Existing pre-cutover access tokens may continue the existing user-scoped verification path only until their existing expiry/revocation boundary. No new-token access or refresh operation may perform a table-wide PBKDF2 scan.
+
+**Migration convention correction:** the checked-in control-plane tree has `bootstrap_schema.py` / `create_all` and an RLS SQL file, but no versioned schema-migration runner. `create_all` does not ALTER existing tables. Implement the smallest explicit versioned SQL runner needed for this migration: serialize application with a PostgreSQL advisory lock, record migration version and SHA-256 checksum in a migration ledger, execute the migration transactionally, fail on checksum drift, and make repeat application a no-op. Run it with the schema-owner DSN only; never with the runtime DSN. Keep the SQL additive and forward-safe. The rollback procedure must not drop the new state or reactivate pre-cutover refresh credentials.
+
+Cutover procedure:
+
+1. Quiesce and drain token issuance, refresh, and device-code exchange writes on both prefixes.
+2. Capture and persist one UTC cutover timestamp after writes are drained.
+3. Apply the versioned migration as schema owner. Mark all existing `oauth_tokens` rows at or before that timestamp refresh-revoked, regardless of whether their verifier is bare PBKDF2 or `wfenc1:`.
+4. Verify affected-row count equals the pre-cutover token-row count, verify zero legacy refresh credentials remain usable, and verify access-token rows were not pair-revoked by this update.
+5. Resume traffic only after the verification transaction commits. Record the timestamp, counts, migration version/checksum, and evidence hash; do not log raw tokens or secret material.
+
+### 7.4 Exact verification and CI requirements
+
+Run commands from `apps/control-plane/` after installing the repository's declared local dependencies (including the local schema/utils/executor packages):
+
+```bash
+python -m pytest -q tests/test_auth.py tests/test_envelope.py tests/test_identity_binding.py tests/test_oauth_token_service.py
+WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q tests/test_postgres_oauth_token_lifecycle.py tests/test_postgres_rls_integration.py
+python -m pytest -q
+python -m compileall -q app tests
+```
+
+The PostgreSQL workflow must provision a disposable PostgreSQL service, create separate schema-owner and runtime roles, prove the runtime role is `NOSUPERUSER NOBYPASSRLS` and is not table owner, apply migrations with the owner DSN, and run acceptance tests with the runtime DSN. It must fail—not skip—when PostgreSQL is unavailable or when the PostgreSQL test selection reports any skipped test. No cloud or paid service is needed.
+
+Required assertions include:
+
+- Legacy refresh rejection through both route prefixes for bare PBKDF2 and `wfenc1:` rows, while the matching pre-cutover access tokens retain their existing validity until expiry or prior pair revocation.
+- Both cross-prefix issuance/refresh/revoke directions and route-specific success/error wire formats.
+- Indexed query plans / SQL capture proving new-format access and refresh lookup uses the digest index and does not fall back to table-wide verifier loops.
+- HMAC domain separation, wrong token, unknown digest, wrong key version, missing/invalid production config, key-rotation overlap and retired-key rejection.
+- Concurrent refresh and device-code exchange races, replay-triggered family revocation across multiple generations, and transaction failure injection before/after token consume and at commit.
+- Migration fresh-database install, upgrade with historical bare-hash and `wfenc1:` rows, repeat application, checksum mismatch, interrupted application/recovery, rollback-forward behavior, and runtime-role privilege checks.
+- Secret-canary tests proving no raw token, HMAC lookup secret, KEK, or JWT secret reaches logs, traces, audit events, test output, or evidence.
+
+CI must include the control-plane PostgreSQL workflow on any change under `apps/control-plane/**` and must provision PostgreSQL for this task. A passing monorepo/Cortex backend job, SQLite unit suite, architecture scan, or documentation-only workflow is not a substitute for these tests.
+
+### 7.5 Evidence packet and completion definition
+
+Commit the following under `docs/pilot/evidence/CP001-A/`:
+
+- `REPORT.md`: base/head SHAs, exact changed paths, design decisions, migration id/version/checksum, cutover dry-run counts, reviewer findings, and final status.
+- `commands.log`: exact commands, working directories, environment class, exit codes, and unfiltered pass/fail/skip totals.
+- `results/`: JUnit XML and bounded PostgreSQL role/migration/concurrency diagnostics.
+- `SHA256SUMS`: hashes for every committed evidence artifact.
+
+CP001-A completion requires every checkbox in §§4–5 to be evidenced, full control-plane tests green, real PostgreSQL tests green with zero skips, a clean self-review/secret scan, independent GPT-6 review, and the human/security approval required for this Tier-3 change. A code commit, local SQLite pass, docs PR, or green unrelated CI job is not completion.
+
+## 8. Handoff and sequencing
 
 - **CP001-A:** implement this contract, run the complete acceptance matrix, and obtain independent plus human/security review.
 - **CP001-B:** only after CP001-A acceptance, migrate the Go CLI to `/v1/auth/*` and verify device flow, refresh, logout, and revocation. Keep `/oauth/*` compatibility routes live.
