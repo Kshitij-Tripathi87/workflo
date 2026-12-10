@@ -211,15 +211,16 @@ Run commands from `apps/control-plane/` after installing the repository's declar
 DATABASE_URL="$OWNER_DSN" python -m app.db.bootstrap_schema
 
 # Run PostgreSQL acceptance as the non-owner runtime role; this selection must report zero skips.
-WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q -rs tests/test_postgres_oauth_token_lifecycle.py tests/test_postgres_rls_integration.py
+WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q -rs --junitxml=/tmp/cp001-a-postgres.xml tests/test_postgres_oauth_token_lifecycle.py tests/test_postgres_rls_integration.py
+python -c 'import xml.etree.ElementTree as ET; root=ET.parse("/tmp/cp001-a-postgres.xml").getroot(); skipped=sum(1 for case in root.iter("testcase") if case.find("skipped") is not None); assert skipped == 0, f"PostgreSQL suite had {skipped} skipped tests"'
 
-# Fast regression tests and the complete control-plane suite.
+# Fast regression tests and the complete control-plane suite (keep the runtime DSN set).
 python -m pytest -q tests/test_auth.py tests/test_envelope.py tests/test_identity_binding.py tests/test_oauth_token_service.py
-python -m pytest -q
+WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q
 python -m compileall -q app tests
 ```
 
-The PostgreSQL workflow must provision a disposable PostgreSQL service, create separate schema-owner and runtime roles, prove the runtime role is `NOSUPERUSER NOBYPASSRLS` and is not table owner, run `DATABASE_URL="$OWNER_DSN" python -m app.db.bootstrap_schema` as the owner, and run acceptance tests with `WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN"` as the runtime role. Keep the owner DSN out of test/runtime steps and logs. It must fail—not skip—when PostgreSQL is unavailable or when the PostgreSQL test selection reports any skipped test; make the new PostgreSQL test module fail at collection/setup if its DSN is missing, and assert the expected JUnit skip count is zero. The upgrade fixture must create a genuine pre-migration schema/data set rather than using the new model's `create_all` as a substitute. No cloud or paid service is needed.
+The PostgreSQL workflow must install the control-plane PostgreSQL extra (`pip install -e "./apps/control-plane[dev,postgres]"`), provision a disposable PostgreSQL service, create separate schema-owner and runtime roles, prove the runtime role is `NOSUPERUSER NOBYPASSRLS` and is not table owner, run `DATABASE_URL="$OWNER_DSN" python -m app.db.bootstrap_schema` as the owner, and run acceptance tests with `WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN"` as the runtime role. Keep the owner DSN out of test/runtime steps and logs. It must fail—not skip—when PostgreSQL is unavailable or when the PostgreSQL test selection reports any skipped test; make the new PostgreSQL test module fail at collection/setup if its DSN is missing, and assert the expected JUnit skip count is zero. The upgrade fixture must create a genuine pre-migration schema/data set rather than using the new model's `create_all` as a substitute. No cloud or paid service is needed.
 
 Required assertions include:
 
