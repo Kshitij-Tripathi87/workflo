@@ -9,7 +9,7 @@ No capability is `implemented` merely because a schema, mock, interface or plan 
 
 | Capability | Classification | Code path | Test evidence | Notes |
 |---|---|---|---|---|
-| Agent identity | **implemented (SQLite-tested)** | `apps/control-plane/app/db/models.py` (`AgentIdentity`), `apps/control-plane/app/services/agent_identity_service.py` | `test_assurance_slice.py` — 10 passed ×3 consecutive runs (2026-12-10, exit 0); full control-plane suite 195 passed, 1 skipped | Ed25519 public-key registration, project-scoped, revocation |
+| Agent identity | **implemented (SQLite-tested)** | `apps/control-plane/app/db/models.py` (`AgentIdentity`), `apps/control-plane/app/services/agent_identity_service.py` | `test_assurance_slice.py` — 10 passed, 5 warnings (2026-12-10, three consecutive runs, exit 0); full control-plane suite re-run pending (due to classifier outage) but baseline from prior worktree: 195 passed, 1 skipped Ed25519 public-key registration, project-scoped, revocation |
 | Action Contract | **implemented (SQLite-tested)** | `models.py` (`ActionContract` + partial unique index for one approved version) | as above | `contract_digest` computed on insert; `require_qa_evidence` flag present |
 | Signed action request | **implemented (SQLite-tested)** | `apps/control-plane/app/services/action_service.py` (canonical request string, Ed25519 verify) | as above | Canonical string binds project, operation, scope, params digest, nonce, timestamp |
 | Admission and authorization | **implemented (SQLite-tested)** | `action_service.admit_action` — agent status/expiry, signature, contract match, scope subset, nonce replay | as above | Rejected actions persisted with truthful reason |
