@@ -161,6 +161,7 @@ Expected implementation paths (new paths are explicitly marked):
 - `apps/control-plane/app/services/oauth_token_service.py` (new shared service)
 - `apps/control-plane/app/core/config.py`
 - `apps/control-plane/app/core/startup_guards.py`
+- `apps/control-plane/app/core/security.py` (required to route new access-token validation through indexed HMAC lookup while preserving only the bounded legacy-access bridge)
 - `apps/control-plane/app/db/models.py`
 - `apps/control-plane/app/db/bootstrap_schema.py`
 - `apps/control-plane/app/db/migration_runner.py` (new, minimal versioned-SQL runner; do not introduce Alembic as part of this task)
@@ -169,6 +170,8 @@ Expected implementation paths (new paths are explicitly marked):
 - `apps/control-plane/tests/test_auth.py`
 - `apps/control-plane/tests/test_envelope.py`
 - `apps/control-plane/tests/test_identity_binding.py`
+- `apps/control-plane/tests/test_startup_guards.py` (lookup-key configuration and fail-closed startup cases)
+- `apps/control-plane/tests/test_security.py` (new indexed access lookup and bounded legacy-access compatibility cases)
 - `apps/control-plane/tests/test_oauth_token_service.py` (new)
 - `apps/control-plane/tests/test_postgres_oauth_token_lifecycle.py` (new, real PostgreSQL)
 - `apps/control-plane/tests/test_postgres_rls_integration.py` (only if shared PostgreSQL fixture/role setup must be corrected)
@@ -183,24 +186,24 @@ No changes to `apps/dashboard/`, `apps/workflo-cli-go/`, `frontend/`, `backend/`
 
 The current `oauth_tokens` row contains both access and refresh verifiers and one pair-wide `revoked_at`. The migration and service must implement these distinct semantics:
 
-- Add nullable, indexed HMAC lookup digests for new access and refresh tokens, plus the lookup-key version. Use a unique constraint/index for each digest namespace. Legacy rows retain NULL lookup digests; never fabricate or backfill them.
+- Add an explicit `token_format_version` (legacy rows are version 0; newly issued rows are version 1), nullable indexed HMAC lookup digests for new access and refresh tokens, and the lookup-key version. Enforce that every version-1 row has both digests, a valid key version, and a family ID; use a unique constraint/index for each digest namespace. Legacy rows retain NULL lookup digests; never fabricate or backfill them.
 - Add a stable `family_id` for new token pairs, retained across every descendant produced by rotation.
 - Add explicit refresh-only state sufficient to distinguish cutover-revoked and consumed credentials (for example `refresh_revoked_at` and `refresh_consumed_at`, or an equivalent constrained status representation).
 - Keep pair-wide `revoked_at` semantics for existing access-token revocation. During the legacy cutover, set refresh-only revocation state; do not set pair-wide `revoked_at` solely to revoke legacy refresh tokens.
 - New refresh rotation remains transactional: atomically consume the old refresh credential, insert exactly one successor with the same family, and preserve the current pair-wide access revocation behavior. A replay of a consumed/revoked new-format refresh credential revokes every row in that family.
 - Device-code exchange claims the code and inserts the token pair in one transaction, using PostgreSQL row locking or a conditional state transition. A concurrent second exchange must not mint a token pair.
-- HMAC lookup uses a dedicated secret independent of `JWT_SECRET`, with an active key version and a bounded overlap set for rotation. Creation uses only the active key; lookup computes only the configured bounded versions. Startup fails closed in production if the key set/version is missing, malformed, duplicated, or unusable.
-- A new-format lookup first selects by indexed digest and then verifies the stored authenticated-at-rest verifier. Existing pre-cutover access tokens may continue the existing user-scoped verification path only until their existing expiry/revocation boundary. No new-token access or refresh operation may perform a table-wide PBKDF2 scan.
+- HMAC lookup uses a dedicated secret independent of `JWT_SECRET` and the envelope KEK, with an active key version and a bounded overlap set for rotation. Creation uses only the active key; lookup computes only the configured bounded versions. Retain each previous key until every refresh token created under it has expired plus clock-skew allowance, or revoke all remaining families under that version before removal; raw tokens are not stored, so old digests cannot be recomputed. Startup fails closed in production if the key set/version is missing, malformed, duplicated, or unusable.
+- A new-format lookup first selects by indexed digest and then verifies the stored authenticated-at-rest verifier. Existing pre-cutover access tokens may continue the existing user-scoped verification path only until their existing expiry/revocation boundary; that query must filter to version-0 rows, the verified JWT subject, unrevoked rows, and unexpired access tokens. Record the latest pre-cutover access-token expiry plus the documented clock-skew allowance, then remove the version-0 verifier path after that deadline. No new-token access or refresh operation may perform a PBKDF2 scan.
 
 **Migration convention correction:** the checked-in control-plane tree has `bootstrap_schema.py` / `create_all` and an RLS SQL file, but no versioned schema-migration runner. `create_all` does not ALTER existing tables. Implement the smallest explicit versioned SQL runner needed for this migration: serialize application with a PostgreSQL advisory lock, record migration version and SHA-256 checksum in a migration ledger, execute the migration transactionally, fail on checksum drift, and make repeat application a no-op. Run it with the schema-owner DSN only; never with the runtime DSN. Keep the SQL additive and forward-safe. The rollback procedure must not drop the new state or reactivate pre-cutover refresh credentials.
 
 Cutover procedure:
 
-1. Quiesce and drain token issuance, refresh, and device-code exchange writes on both prefixes.
-2. Capture and persist one UTC cutover timestamp after writes are drained.
-3. Apply the versioned migration as schema owner. Mark all existing `oauth_tokens` rows at or before that timestamp refresh-revoked, regardless of whether their verifier is bare PBKDF2 or `wfenc1:`.
-4. Verify affected-row count equals the pre-cutover token-row count, verify zero legacy refresh credentials remain usable, and verify access-token rows were not pair-revoked by this update.
-5. Resume traffic only after the verification transaction commits. Record the timestamp, counts, migration version/checksum, and evidence hash; do not log raw tokens or secret material.
+1. Put token mutation endpoints on both prefixes into maintenance mode, stop and drain all in-flight issuance/refresh/device-code exchanges, and stop every old control-plane instance. Verify no old revision can receive traffic, autoscale back in, or restart against the upgraded database.
+2. Capture and persist one UTC cutover timestamp after all writes have drained; capture the pre-cutover oauth_tokens row count.
+3. Apply the versioned migration as schema owner. Mark all pre-existing oauth_tokens rows refresh-revoked, regardless of whether their verifier is bare PBKDF2 or `wfenc1:`. Keep pair-wide revoked_at unchanged. Record the cutover marker and migration version/checksum transactionally.
+4. On the first application, verify the number of newly marked rows equals the pre-cutover row count, verify all pre-cutover rows are refresh-revoked, verify zero legacy refresh credentials remain usable, and verify access-token rows were not pair-revoked by this update. On a repeat run, verify the migration ledger no-ops and the revocation invariant still holds; do not require a nonzero update count.
+5. Start only the new application build with validated lookup-key configuration. Smoke-test both route families, legacy-refresh rejection, and legacy-access continuity. Resume token traffic only after every serving instance is the new revision and the verification transaction has committed. Never roll back to or restart the old application revision. Record the timestamp, counts, migration version/checksum, and evidence hash; do not log raw tokens or secret material.
 
 ### 7.4 Exact verification and CI requirements
 
