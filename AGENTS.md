@@ -27,7 +27,7 @@ One capable implementation agent owns the complete pilot outcome. It performs al
 - dashboard/browser/accessibility work after its dependency gates;
 - integration, regression, defect repair, evidence and release-readiness reporting.
 
-There is no mandatory specialist-agent roster, no parallel production writers and no required second-model review. The same agent authors code and tests, then verifies through automated tests, independent verifier processes, host-side teardown evidence and offline receipt verification. Independent verification means an independent verification mechanism/process where required, not a second AI model.
+There is no mandatory specialist-agent roster or parallel production writers. Codex CLI remains the sole production writer. ChatGPT (GPT-6) is review-only and must independently review Tier-3 security changes (including auth, RLS, source custody, sandboxing, egress, credentials and signing); the human/security review required by the execution runbook remains mandatory. The implementer must not self-approve, and the independent reviewer must not make production-code changes. The implementation agent authors code and tests, then verifies through automated tests, independent verifier processes, host-side teardown evidence and offline receipt verification.
 
 ## Standing authorization — proceed without routine approvals
 
