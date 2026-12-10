@@ -30,7 +30,7 @@ These rules supplement the Turborepo-managed block above; do not remove or edit 
 ## Mandatory repository rules
 
 1. Workflo product boundaries in PRODUCT_BOUNDARIES.md and accepted ADRs take precedence over model suggestions.
-2. Claude Sonnet 5.5 is the sole production implementation owner under the current $7.50 budget plan. DeepSeek, GLM, Gemini and MiniMax have test-only write permission in their reserved tests/verification/<agent> paths; they must not patch the production feature they are verifying.
+2. For the 10-13 December 2026 cycle, decision D-AUTH-1 (docs/pilot/DECISIONS-AND-STATUS.md) names Codex/GPT-6 as the sole production implementation writer. DeepSeek V4.1 Flash-1017, Gemini, GLM and MiniMax are review/QA-only for this cycle: their write permission is limited to their reserved tests/verification/<agent> paths, and they must not patch the production feature they are reviewing. Any other writer instruction is superseded for this cycle. No changes are permitted in the original dirty worktree (C:/Users/21330/Documents/workflo) or unrelated worktrees.
 3. One task has one implementation owner and one path allowlist. Use a separate branch/worktree per concurrent task.
 4. Do not move, rename or delete source directories as workspace cleanup. Require a migration manifest, dependency/CI impact analysis and owner approval.
 5. The production execution boundary is Firecracker/KVM per ADR-0022. Docker and bwrap/namespace execution is development/CI only. No fallback.

@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
     String, Integer, Float, Text, DateTime, ForeignKey, JSON, Boolean,
-    UniqueConstraint,
+    UniqueConstraint, Index, text,
 )
+from sqlalchemy.event import listens_for
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
@@ -345,6 +346,182 @@ class RunAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AgentIdentity(Base):
+    """A registered autonomous agent identity within a project.
+
+    The agent signs admission requests with its Ed25519 private key; the
+    control plane holds ONLY the base64 public key (32 raw bytes). A
+    revoked or expired identity cannot admit actions — revocation is
+    checked at admission time, not just at issue time.
+    """
+
+    __tablename__ = "agent_identities"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    key_id: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    public_key_ed25519: Mapped[str] = mapped_column(Text, nullable=False)  # base64, 32 raw bytes
+    scopes: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")  # active | revoked
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class ActionContract(Base):
+    """An approved allowlist of (operation, target scope) pairs for one agent.
+
+    ``contract_digest`` is the SHA-256 of the canonical JSON of the contract
+    fields, computed on insert so later drift is detectable in receipts.
+    Only one approved version per (project_id, name) is enforced by the
+    unique partial index below (SQLite + PostgreSQL compatible expression).
+    """
+
+    __tablename__ = "action_contracts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    agent_identity_id: Mapped[str] = mapped_column(
+        ForeignKey("agent_identities.id", ondelete="CASCADE"), index=True
+    )
+    allowed_operations: Mapped[list] = mapped_column(JSON, default=list)  # e.g. ["deploy","rollback"]
+    target_scope: Mapped[dict] = mapped_column(JSON, default=dict)  # e.g. {"namespace":"demo","cluster":"kind-demo"}
+    require_qa_evidence: Mapped[bool] = mapped_column(Boolean, default=False)
+    contract_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")  # draft | approved
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    agent_identity: Mapped["AgentIdentity"] = relationship()
+
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "name", "version", name="uq_action_contracts_project_name_version"
+        ),
+    )
+
+
+# Only one APPROVED version per (project_id, name): a partial unique index
+# (declared outside __table_args__ so the SQL expression stays portable).
+Index(
+    "uq_action_contracts_one_approved",
+    ActionContract.__table__.c.project_id,
+    ActionContract.__table__.c.name,
+    unique=True,
+    sqlite_where=text("status = 'approved'"),
+    postgresql_where=text("status = 'approved'"),
+)
+
+
+class Action(Base):
+    """One admission-gated operation request from an agent.
+
+    ``nonce`` + the (agent_identity_id, nonce) unique constraint is the
+    replay defense: any second admission with the same nonce under a
+    non-rejected first action is rejected as a replay. Rejected actions
+    ARE persisted with a truthful reason — the audit trail shows denials,
+    but a rejected row does not block a legitimate retry with a fresh
+    nonce.
+    """
+
+    __tablename__ = "actions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    contract_id: Mapped[str | None] = mapped_column(
+        ForeignKey("action_contracts.id", ondelete="SET NULL"), nullable=True
+    )
+    agent_identity_id: Mapped[str] = mapped_column(
+        ForeignKey("agent_identities.id", ondelete="CASCADE"), index=True
+    )
+    operation: Mapped[str] = mapped_column(String(50), nullable=False)
+    target_scope: Mapped[dict] = mapped_column(JSON, default=dict)
+    params_digest: Mapped[str] = mapped_column(String(64), nullable=False)  # sha256 hex
+    nonce: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="admitted")
+    # admitted | executing | succeeded | failed | rejected
+    admission_reason: Mapped[str] = mapped_column(Text, default="")
+    execution_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+    contract: Mapped["ActionContract | None"] = relationship()
+    agent_identity: Mapped["AgentIdentity"] = relationship()
+
+    __table_args__ = (
+        UniqueConstraint("agent_identity_id", "nonce", name="uq_actions_agent_nonce"),
+    )
+
+
+class Observation(Base):
+    """One observer's report about a deployed action's effect.
+
+    ``payload_digest`` is the SHA-256 of the canonical payload JSON so the
+    reconciliation rule and the receipt can reference observations by
+    digest without re-reading full payloads.
+    """
+
+    __tablename__ = "observations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    action_id: Mapped[str] = mapped_column(
+        ForeignKey("actions.id", ondelete="CASCADE"), index=True
+    )
+    observer_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    payload_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Receipt(Base):
+    """A signed, non-repudiable statement about one action's outcome.
+
+    One receipt per action (unique). The signature is Ed25519 over the
+    canonical JSON of ``statement``, made by the project signer key.
+    """
+
+    __tablename__ = "receipts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    action_id: Mapped[str] = mapped_column(
+        ForeignKey("actions.id", ondelete="CASCADE"), unique=True
+    )
+    statement: Mapped[dict] = mapped_column(JSON, default=dict)
+    signature: Mapped[str] = mapped_column(Text, nullable=False)  # hex
+    key_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    algorithm: Mapped[str] = mapped_column(String(50), nullable=False, default="Ed25519")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class SignerKey(Base):
+    """PROJECT SIGNER KEY — DEV/DEMO ONLY.
+
+    WARNING: this table stores an Ed25519 PRIVATE key in base64 and must
+    NEVER exist in a production deployment. Production custody is
+    Vault/HSM per Master Plan §15.1; the dev in-memory/file key path here
+    exists only so the demo slice can sign receipts end to end. The
+    ``WORKFLO_SIGNER_DEV_KEYS=1`` env flag gates every write.
+    """
+
+    __tablename__ = "signer_keys"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), unique=True
+    )
+    private_key_b64: Mapped[str] = mapped_column(Text, nullable=False)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class DispatchOutbox(Base):
