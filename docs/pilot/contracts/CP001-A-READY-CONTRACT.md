@@ -38,7 +38,7 @@ At the controlled CP001-A cutover, every refresh credential issued before the cu
 - New token pairs receive an explicit family identifier. Refresh rotation is one-time and atomic. Reuse of an already-consumed/revoked refresh token revokes the entire family.
 - Device-code exchange is also one-time and atomic; two concurrent exchanges must not mint two token pairs.
 - Do not store raw access or refresh tokens in the database, logs, traces, test output, or evidence.
-- Use the repository's established schema/bootstrap migration convention. Do not introduce Alembic solely for this task without a separate architecture decision.
+- The existing schema bootstrap is not sufficient for an upgrade of an existing database: `Base.metadata.create_all()` creates missing tables but does not add columns to existing ones. Implement the minimal versioned/checksummed PostgreSQL SQL migration runner and migration ledger specified in §7.3, invoked by the schema-owner bootstrap path. Do not introduce Alembic solely for this task.
 
 ## 2. Scope
 
