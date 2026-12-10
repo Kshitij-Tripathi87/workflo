@@ -207,13 +207,19 @@ Cutover procedure:
 Run commands from `apps/control-plane/` after installing the repository's declared local dependencies (including the local schema/utils/executor packages):
 
 ```bash
+# Run from apps/control-plane/. The owner DSN is used only for schema bootstrap/migrations.
+DATABASE_URL="$OWNER_DSN" python -m app.db.bootstrap_schema
+
+# Run PostgreSQL acceptance as the non-owner runtime role; this selection must report zero skips.
+WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q -rs tests/test_postgres_oauth_token_lifecycle.py tests/test_postgres_rls_integration.py
+
+# Fast regression tests and the complete control-plane suite.
 python -m pytest -q tests/test_auth.py tests/test_envelope.py tests/test_identity_binding.py tests/test_oauth_token_service.py
-WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN" python -m pytest -q tests/test_postgres_oauth_token_lifecycle.py tests/test_postgres_rls_integration.py
 python -m pytest -q
 python -m compileall -q app tests
 ```
 
-The PostgreSQL workflow must provision a disposable PostgreSQL service, create separate schema-owner and runtime roles, prove the runtime role is `NOSUPERUSER NOBYPASSRLS` and is not table owner, apply migrations with the owner DSN, and run acceptance tests with the runtime DSN. It must fail—not skip—when PostgreSQL is unavailable or when the PostgreSQL test selection reports any skipped test. No cloud or paid service is needed.
+The PostgreSQL workflow must provision a disposable PostgreSQL service, create separate schema-owner and runtime roles, prove the runtime role is `NOSUPERUSER NOBYPASSRLS` and is not table owner, run `DATABASE_URL="$OWNER_DSN" python -m app.db.bootstrap_schema` as the owner, and run acceptance tests with `WORKFLO_TEST_POSTGRES_URL="$RUNTIME_DSN"` as the runtime role. Keep the owner DSN out of test/runtime steps and logs. It must fail—not skip—when PostgreSQL is unavailable or when the PostgreSQL test selection reports any skipped test; make the new PostgreSQL test module fail at collection/setup if its DSN is missing, and assert the expected JUnit skip count is zero. The upgrade fixture must create a genuine pre-migration schema/data set rather than using the new model's `create_all` as a substitute. No cloud or paid service is needed.
 
 Required assertions include:
 
