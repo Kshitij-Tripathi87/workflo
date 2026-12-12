@@ -425,3 +425,36 @@ async def cancel(
         raise HTTPException(404, "Invitation unavailable")
     await audit(db, "invitation.revoked", invitation)
     await db.commit()
+
+
+@router.get("/{org}/invitations", response_model=list[Pending])
+async def outgoing(org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION):
+    await authorize(db, uid, org, "members.manage")
+    rows = await db.execute(
+        text("""
+        SELECT id, org_id, user_id, role, expires_at FROM workspace_invitations
+        WHERE org_id=wf_org() AND expires_at>now() ORDER BY expires_at,id
+    """)
+    )
+    return rows.mappings().all()
+
+
+@router.get("/{org}/projects/{project}/members", response_model=list[Membership])
+async def grants(
+    org: UUID, project: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION
+):
+    await authorize(db, uid, org, "projects.manage")
+    params = {"pid": str(project)}
+    if not await db.scalar(
+        text("SELECT 1 FROM projects WHERE org_id=wf_org() AND id=:pid"), params
+    ):
+        raise HTTPException(404, "Project unavailable")
+    rows = await db.execute(
+        text("""
+        SELECT m.org_id,m.user_id,m.role FROM project_memberships g
+        JOIN organization_memberships m USING(org_id,user_id)
+        WHERE g.org_id=wf_org() AND g.project_id=:pid ORDER BY m.user_id
+    """),
+        params,
+    )
+    return rows.mappings().all()

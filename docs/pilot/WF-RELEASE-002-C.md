@@ -4,7 +4,7 @@ Branch pilot/release-002-c, based on pilot/release-002-b at 71ae098b5c5c1985d6aa
 
 ## C0 decision record
 
-Preserve the effective authorization of the B endpoints until the owner approves changes. Invitation targets are existing account UUIDs, delivered in-app, expiring after 48 hours. An admin cannot invite or remove an admin. Owner membership is protected.
+Owner ratified the effective B endpoint permissions on 12 December 2026. No broader privileges were approved. Invitation targets are existing account UUIDs, delivered in-app, expiring after 48 hours. An admin cannot invite or remove an admin. Owner membership is protected.
 
 | Role | Project scope | Members, invitations issued, grants, audit | Submit runs | Pin dispatch policy |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ A reserves policies.manage for Lead. The B dispatch policy is a distinct immutab
 
 Use a same-origin Next.js handler with an opaque, short-lived HttpOnly, SameSite=Strict cookie and a server-held access credential. Require Secure in deployment. Do not persist credentials in web storage, page data, query strings or logs. Limit upstream operations explicitly. Reject cross-origin mutations before forwarding. Disable caching, redirects and automatic write retries. Clear state on expiry or logout. Revalidate scope on every request. Never infer organization identity from a project selector. Keep the legacy /voice API-key session separate.
 
-## Proposed additive reads
+## Additive reads
 
 All use the existing workspace bearer scope. Return 401 for invalid identity, 403 for insufficient permission, 404 for unavailable workspace/project, 422 for invalid arguments. Do not expose token fields or arbitrary upstream errors.
 

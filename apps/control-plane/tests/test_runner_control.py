@@ -561,3 +561,98 @@ async def test_locked_head_is_recoverable(workspace):
             "after_rollback": str(recovered.attempt_id),
         },
     )
+
+
+async def test_workspace_reads_and_revocation(workspace):
+    w = workspace
+    root = "/v1/workspaces/" + w.org
+    grants = root + "/projects/" + w.pid + "/members"
+    invitations = root + "/invitations"
+    policy = "/v2/projects/" + w.pid + "/policy"
+
+    async def get(path, who=w.owner, **params):
+        return await w.api.get(path, headers=who, params={**w.query, **params})
+
+    assert (await get(policy, w.dev)).json()["digest"] == w.spec["policy_digest"]
+    for key in ("first", "second"):
+        assert (await w.submit(key)).status_code == 201
+    page = (await get("/v2/runs", limit=1)).json()
+    last = (await get("/v2/runs", limit=1, offset=1)).json()
+    assert page["has_more"] and not last["has_more"]
+    assert page["items"][0]["id"] != last["items"][0]["id"]
+    assert page["items"][0]["commit"] == w.spec["commit"]
+    assert (await get("/v2/runs", limit=51)).status_code == 422
+    user, other, _ = await account(w.api)
+    assert (await get("/v2/runs", other)).status_code == 404
+    assert (await get(grants.replace(w.pid, user["project_id"]))).status_code == 404
+    assert (await get("/v2/runs", project=user["project_id"])).status_code == 404
+    assert (await get(invitations, other)).status_code == 404
+    member = user["user_id"]
+    for role in ("lead", "reviewer", "developer", "admin"):
+        invite = await w.api.post(
+            invitations, headers=w.owner, json={"user_id": member, "role": role}
+        )
+        assert (await get(invitations)).json() == [invite.json()]
+        path = "/v1/workspaces/invitations/" + invite.json()["id"] + "/accept"
+        assert (await w.api.post(path, headers=other)).status_code == 200
+        assert (await get(invitations)).json() == []
+        admin = role == "admin"
+        for path in (invitations, grants):
+            assert (await get(path, other)).status_code == (200 if admin else 403)
+        for path in ("/v2/runs", policy):
+            assert (await get(path, other)).status_code == (200 if admin else 404)
+        grant = grants + "/" + member
+        assert (await w.api.put(grant, headers=w.owner)).status_code == 204
+        assert member in {x["user_id"] for x in (await get(grants)).json()}
+        assert len((await get("/v2/runs", other)).json()["items"]) == (
+            3 if admin else 2
+        )
+        pin = (await get(policy, other)).json()["policy"]
+        response = await w.api.put(policy, params=w.query, headers=other, json=pin)
+        assert response.status_code == (200 if admin else 403)
+        assert (await w.submit(role, headers=other)).status_code == (
+            201 if role == "developer" else 403
+        )
+        assert (await w.api.delete(grant, headers=w.owner)).status_code == 204
+        assert (await get(policy, other)).status_code == (200 if admin else 404)
+        assert (
+            await w.api.delete(root + "/members/" + member, headers=w.owner)
+        ).status_code == 204
+        assert (await get("/v2/runs", other)).status_code == 404
+
+
+async def test_inactive_invitations_are_hidden(workspace):
+    from app.api.v1.workspaces import context
+
+    w = workspace
+    path = "/v1/workspaces/" + w.org + "/invitations"
+    owner = (await w.api.get("/v1/workspaces", headers=w.owner)).json()[0]["user_id"]
+    user, other, _ = await account(w.api)
+    body = {"role": "developer", "user_id": user["user_id"]}
+    assert (
+        await w.api.post(path, headers=w.owner, json={**body, "user_id": "not-a-uuid"})
+    ).status_code == 422
+    expired = uuid4()
+    async with database.async_session_factory() as db:
+        await context(db, owner, w.org)
+        await db.execute(
+            text("""
+          INSERT INTO workspace_invitations(id,org_id,user_id,role,issuer,expires_at)
+          VALUES(:id,wf_org(),:target,'developer',wf_actor(),now()-interval '1 second')
+        """),
+            {"id": expired, "target": user["user_id"]},
+        )
+        await db.commit()
+    assert (await w.api.get(path, headers=w.owner)).json() == []
+    assert (await w.api.get("/v1/workspaces/invitations", headers=other)).json() == []
+    assert (
+        await w.api.post(f"/v1/workspaces/invitations/{expired}/accept", headers=other)
+    ).status_code == 404
+    new = await w.api.post(path, headers=w.owner, json=body)
+    assert new.status_code == 201
+    i = new.json()["id"]
+    assert (await w.api.delete(path + "/" + i, headers=w.owner)).status_code == 204
+    assert (await w.api.get(path, headers=w.owner)).json() == []
+    assert (
+        await w.api.post(f"/v1/workspaces/invitations/{i}/accept", headers=other)
+    ).status_code == 404

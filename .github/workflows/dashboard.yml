@@ -25,5 +25,7 @@ jobs:
           cache-dependency-path: apps/dashboard/package-lock.json
       - name: Install dependencies
         run: cd apps/dashboard && npm install
+      - name: Lint and type check
+        run: cd apps/dashboard && npm run lint && npx --no-install tsc --noEmit --incremental false
       - name: Build
         run: cd apps/dashboard && npm run build
