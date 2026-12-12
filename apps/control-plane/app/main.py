@@ -40,6 +40,11 @@ async def lifespan(app: FastAPI):
     # separate non-owner, non-superuser role before accepting any traffic.
     if is_production(settings):
         await verify_production_database()
+        from app.db.database import async_session_factory
+        from app.services.oauth_token_service import verify_key_overlap
+
+        async with async_session_factory() as session:
+            await verify_key_overlap(session)
     else:
         await init_db()
     if settings.redis_url:

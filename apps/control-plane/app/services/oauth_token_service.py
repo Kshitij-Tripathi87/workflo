@@ -147,3 +147,19 @@ async def identity_context(db, uid="", email=""):
         """),
             {"uid": uid, "email": email},
         )
+
+
+async def verify_key_overlap(db):
+    """Retain lookup keys for replay detection even on consumed credentials."""
+    active = set(keys())
+    referenced = set(
+        await db.scalars(
+            text("""
+        SELECT DISTINCT lookup_version FROM oauth_tokens
+        WHERE token_format_version=1 AND greatest(access_token_expires_at,
+            refresh_token_expires_at) >= (now() AT TIME ZONE 'UTC') - interval '5 minutes'
+    """)
+        )
+    )
+    if referenced - active:
+        raise RuntimeError("Missing lookup key version for unexpired token history")

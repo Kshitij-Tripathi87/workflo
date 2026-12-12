@@ -75,9 +75,7 @@ async def context(db, actor, org=""):
     )
 
 
-async def actor(
-    authorization: str | None = Header(None), db: AsyncSession = SESSION
-):
+async def actor(authorization: str | None = Header(None), db: AsyncSession = SESSION):
     if db.get_bind().dialect.name != "postgresql" or not settings.rls_enabled:
         raise HTTPException(503, "Shared workspaces require PostgreSQL and RLS")
     token, user = await verify_bearer_token(authorization, db)
@@ -210,9 +208,7 @@ async def accept(
 
 
 @router.get("/{org}/members", response_model=list[Membership])
-async def roster(
-    org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION
-):
+async def roster(org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION):
     await authorize(db, uid, org, "members.manage")
     return (
         (
@@ -310,9 +306,7 @@ async def remove(
 
 
 @router.get("/{org}/projects", response_model=list[ProjectView])
-async def projects(
-    org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION
-):
+async def projects(org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION):
     role = await authorize(db, uid, org, "projects.read")
     return (
         (
@@ -376,9 +370,7 @@ async def grant(
 
 
 @router.get("/{org}/audit")
-async def activity(
-    org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION
-):
+async def activity(org: UUID, uid: str = Depends(actor), db: AsyncSession = SESSION):
     await authorize(db, uid, org, "audit.read")
     return (
         (

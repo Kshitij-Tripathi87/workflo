@@ -225,3 +225,62 @@ async def test_cancel_invitation(api):
     assert (
         await api.post("/v1/workspaces" + invitation + "/accept", headers=other)
     ).status_code == 404
+
+
+async def test_overlap(api, monkeypatch):
+    import secrets
+
+    from app.services.oauth_token_service import verify_key_overlap
+
+    _, headers, pair = await account(api)
+    old = settings.token_lookup_keys
+    new = "2:" + secrets.token_hex(32)
+    monkeypatch.setattr(settings, "token_lookup_keys", new + "," + old)
+    assert (await api.get("/v1/workspaces", headers=headers)).status_code == 200
+    result = await api.post(
+        "/v1/auth/token/refresh",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": pair["refresh_token"],
+            "client_id": "workflo_cli",
+        },
+    )
+    assert result.status_code == 200
+    async with database.async_session_factory() as db:
+        await verify_key_overlap(db)
+        monkeypatch.setattr(settings, "token_lookup_keys", new)
+        with pytest.raises(RuntimeError, match="Missing lookup key"):
+            await verify_key_overlap(db)
+
+
+async def test_cross_tenant_writes(api):
+    from sqlalchemy.exc import DBAPIError
+
+    a, owner, _ = await account(api)
+    b, _, _ = await account(api)
+    path = f"/v1/workspaces/{a['org_id']}/projects/{b['project_id']}/members/{a['user_id']}"
+    assert (await api.put(path, headers=owner)).status_code == 409
+    async with database.async_session_factory() as db:
+        await context(db, a["user_id"], a["org_id"])
+        assert (
+            await db.execute(
+                text("DELETE FROM organization_memberships WHERE org_id=:org"),
+                {"org": b["org_id"]},
+            )
+        ).rowcount == 0
+        for sql, code in [
+            (
+                "INSERT INTO project_memberships VALUES(wf_org(), :pid, wf_actor())",
+                "23503",
+            ),
+            (
+                "INSERT INTO workspace_audit(org_id,actor,action,target) VALUES(:org,wf_actor(),'test','test')",
+                "42501",
+            ),
+        ]:
+            with pytest.raises(DBAPIError) as err:
+                async with db.begin_nested():
+                    await db.execute(
+                        text(sql), {"org": b["org_id"], "pid": b["project_id"]}
+                    )
+            assert err.value.orig.sqlstate == code
