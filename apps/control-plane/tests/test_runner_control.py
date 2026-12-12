@@ -45,25 +45,7 @@ class Workspace:
         self.org = user["org_id"]
         self.pid = user["project_id"]
         self.query = {"org": self.org, "project": self.pid}
-        root = "/v1/workspaces/" + self.org
-        invite = await api.post(
-            root + "/invitations",
-            headers=self.owner,
-            json={"role": "developer", "user_id": dev["user_id"]},
-        )
-        invite.raise_for_status()
-        (
-            await api.post(
-                "/v1/workspaces/invitations/" + invite.json()["id"] + "/accept",
-                headers=self.dev,
-            )
-        ).raise_for_status()
-        (
-            await api.put(
-                root + "/projects/" + self.pid + "/members/" + dev["user_id"],
-                headers=self.owner,
-            )
-        ).raise_for_status()
+        await self.grant(dev, self.dev)
         self.pool = str(uuid4())
         policy = dict(
             WIRE,
@@ -91,6 +73,28 @@ class Workspace:
             policy_digest=res.json()["digest"],
         )
         return self
+
+    async def grant(self, dev, headers):
+        api = self.api
+        root = "/v1/workspaces/" + self.org
+        invite = await api.post(
+            root + "/invitations",
+            headers=self.owner,
+            json={"role": "developer", "user_id": dev["user_id"]},
+        )
+        invite.raise_for_status()
+        (
+            await api.post(
+                "/v1/workspaces/invitations/" + invite.json()["id"] + "/accept",
+                headers=headers,
+            )
+        ).raise_for_status()
+        (
+            await api.put(
+                root + "/projects/" + self.pid + "/members/" + dev["user_id"],
+                headers=self.owner,
+            )
+        ).raise_for_status()
 
     async def submit(self, key="first", spec=None, headers=None):
         return await self.api.post(
@@ -137,6 +141,18 @@ async def workspace(postgres_api):  # noqa: F811
 
 async def test_fifty(workspace):
     w = workspace
+    developers = [w.dev]
+    # Model distinct client addresses for login. Keep the per-IP limiter active.
+    app = create_app()
+    for i in range(11):
+        transport = httpx.ASGITransport(app=app, client=(f"192.0.2.{i + 1}", 12345))
+        async with httpx.AsyncClient(
+            transport=transport, base_url=w.api.base_url
+        ) as client:
+            user, headers, _ = await account(client)
+        await w.grant(user, headers)
+        developers.append(headers)
+    assert len({h["Authorization"] for h in developers}) == 12
     barrier = asyncio.Barrier(50)
     # A real loopback HTTP burst, no retries. Lifespan off so the v1 local
     # dispatcher cannot start. Claims are pull requests using separate DB sessions.
@@ -171,7 +187,7 @@ async def test_fifty(workspace):
                         "/v2/runs",
                         params={"org": w.org},
                         headers={
-                            **w.dev,
+                            **developers[i % len(developers)],
                             "Idempotency-Key": f"burst-{i}",
                             "X-Request-ID": str(uuid4()),
                         },
@@ -224,6 +240,7 @@ async def test_fifty(workspace):
             json.dumps(
                 {
                     "submitted": 50,
+                    "developers_round_robin": len(developers),
                     "client_retries": 0,
                     "p50_ms": times[24],
                     "p95_ms": times[47],
@@ -515,3 +532,32 @@ async def test_atomicity_and_scope(workspace, monkeypatch):
         assert not await db.scalar(
             text("SELECT count(*) FROM dispatch_outbox WHERE run_id=:r"), {"r": run}
         )
+
+
+async def test_locked_head_is_recoverable(workspace):
+    w = workspace
+    first, second = (await w.runner())[0], (await w.runner())[0]
+    submitted = {(await w.submit(k)).json()["attempt_id"] for k in ("one", "two")}
+    async with database.async_session_factory() as db:
+        await bind(db, w.pid)
+        locked = await db.scalar(
+            text(
+                "SELECT attempt_id FROM dispatch_outbox WHERE project_id=wf_dispatch_project() "
+                "AND state='ready' ORDER BY created_at,id LIMIT 1 FOR UPDATE"
+            )
+        )
+        assert locked in submitted
+        other = await asyncio.wait_for(first.claim(), timeout=5)
+        assert str(other.attempt_id) in submitted - {locked}
+        assert await asyncio.wait_for(second.claim(), timeout=5) is None
+        await db.rollback()
+    recovered = await second.claim()
+    assert str(recovered.attempt_id) == locked
+    trace(
+        "skip_locked",
+        {
+            "held": locked,
+            "claimed": str(other.attempt_id),
+            "after_rollback": str(recovered.attempt_id),
+        },
+    )
