@@ -50,7 +50,7 @@ Install, build, all three API trials, Chromium rehearsal and Ruff exited 0. No t
 
 ## Follow-up browser and recovery checks
 
-Tested the installed Linux preview at c982329eb14d3b4d65a42bb98e1876cf411f2265. The separate GPT browser could not connect to the workspace loopback address. The following checks used Chromium in the same Linux environment as the application. No Windows or production acceptance is implied.
+The follow-up started from c982329eb14d3b4d65a42bb98e1876cf411f2265. The expanded 12-test suite and launcher rehearsal were committed at 18d7f5075c3fa03eb477646dcd3d2eb172c2a32a. See the WF-RELEASE-001 acceptance packet for the pinned reruns. The separate GPT browser could not connect to the workspace loopback address. The following checks used Chromium in the same Linux environment as the application. No Windows or production acceptance is implied.
 
 | Check | Observed result |
 |---|---|

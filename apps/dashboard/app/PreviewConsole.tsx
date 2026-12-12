@@ -29,7 +29,7 @@ import "./preview.css";
 const pages = [
   "Overview",
   "Projects",
-  "Verification",
+  "Manifest verification",
   "Runs & Executions",
   "Evidence & Receipts",
   "Runners & Environments",
@@ -73,13 +73,26 @@ function Home() {
       })
   );
   const [ready, setReady] = useState(false);
+  const started = useRef(false);
   useEffect(() => {
-    const token = new URLSearchParams(location.hash.slice(1)).get("session");
-    if (token) {
-      sessionStorage.setItem("wf-session", token);
-      history.replaceState(null, "", "/");
+    if (started.current) return;
+    started.current = true;
+    const ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
+    history.replaceState(null, "", "/");
+    async function connect() {
+      if (ticket) {
+        sessionStorage.removeItem("wf-session");
+        const response = await fetch("/v2/preview/session", {
+          method: "POST", headers: { Authorization: "Bearer " + ticket },
+          body: "{}", signal: AbortSignal.timeout(10000)
+        });
+        if (response.ok) {
+          const result = await response.json();
+          sessionStorage.setItem("wf-session", result.session);
+        }
+      }
     }
-    queueMicrotask(() => setReady(true));
+    void connect().catch(() => sessionStorage.removeItem("wf-session")).finally(() => setReady(true));
   }, []);
   return (
     <QueryClientProvider client={client}>
@@ -178,13 +191,13 @@ function Console() {
         <div className="wf-row wf-head">
           <span>Project / Commit</span>
           <span>Execution</span>
-          <span>QA</span>
+          <span>Manifest</span>
           <span>Submitted</span>
         </div>
         {items.map(row)}
       </>
     ) : (
-      <p>No runs to show here.</p>
+      <p>No matching runs. Choose manifest verification to check a saved policy.</p>
     );
   const picker = (
     <label>
@@ -261,12 +274,11 @@ function Console() {
             <div>
               <h1>{page === 0 ? "Welcome to Workflo" : pages[page]}</h1>
               <p>
-                Local development · Committed files only · Strict execution
-                unavailable
+                Manifest verification · Committed JSON and TOML only · Local development
               </p>
             </div>
             {page === 0 &&
-              action(!p ? 1 : 2, !p ? "Create project" : "Start verification")}
+              action(!p ? 1 : 2, !p ? "Create project" : "Verify manifests")}
           </div>
           {(error || state.error || detail.error) && (
             <div role="alert">
@@ -304,7 +316,7 @@ function Console() {
                     View all runs <ArrowRight size={16} />
                   </button>
                 </Card>
-                <Card title="Verification outcomes">
+                <Card title="Manifest outcomes">
                   <p>Latest {runs.length} runs</p>
                   {["Passed", "Failed", "Inconclusive"].map(q => (
                     <div className="wf-flex" key={q}>
@@ -435,7 +447,7 @@ function Console() {
                     </button>
                     {!p.archived && (
                       <button onClick={() => open(p, 2)}>
-                        Configure verification <ArrowRight size={16} />
+                        Configure manifest checks <ArrowRight size={16} />
                       </button>
                     )}
                   </div>
@@ -451,7 +463,7 @@ function Console() {
               action(1, "Create project")
             ) : (
               <>
-                <Card title="Verification policy">
+                <Card title="Manifest verification policy">
                   {picker}
                   {p.archived ? (
                     <p>Restore this project to verify changes.</p>
@@ -509,7 +521,7 @@ function Console() {
                   <Card title={"Run saved policy v" + p.policy.version}>
                     <code>{p.policy.id}</code>
                     <p>
-                      {source?.name} · {p.policy.paths.join(", ")} ·{" "}
+                      {source?.name ?? "Checkout unavailable"} · {p.policy.paths.join(", ")} ·{" "}
                       {p.policy.limit_kib} KiB
                     </p>
                     <form
@@ -548,11 +560,12 @@ function Console() {
                           only
                         </label>
                       )}
+                      {!source?.head && <p role="alert">Checkout unavailable. Restore the configured Git checkout and refresh.</p>}
                       <button
                         className="wf-primary"
                         disabled={busy || !source?.head}
                       >
-                        Start verification
+                        Verify manifests
                       </button>
                     </form>
                   </Card>
@@ -571,11 +584,11 @@ function Console() {
                     onChange={e => search(e.target.value)}
                   />
                   <select
-                    aria-label="Filter QA"
+                    aria-label="Filter manifest results"
                     value={filter}
                     onChange={e => limit(e.target.value)}
                   >
-                    <option value="">All QA outcomes</option>
+                    <option value="">All manifest results</option>
                     {["Passed", "Failed", "Inconclusive"].map(v => (
                       <option key={v}>{v}</option>
                     ))}
@@ -670,10 +683,14 @@ function Results({ detail, back }: { detail: Detail; back: () => void }) {
       <button onClick={back}>← Back to list</button>
       <Card title={r.name}>
         <code>{r.id}</code>
+        {r.state === "Interrupted" && <p role="alert">Workflo stopped before verification finished. Submit a new run to retry.</p>}
+        {r.state === "Failed" && <p role="alert">{r.error ?? "Verification failed. Check the checkout and retry."}</p>}
+        {active(r) && <p role="status">Waiting for manifest results…</p>}
+        {r.state === "Completed" && !valid && <p role="alert">Receipt missing or invalid. Do not rely on these results.</p>}
         <div className="wf-flex">
           {[
             ["Execution", r.state],
-            ["QA", r.qa],
+            ["Manifest checks", r.qa],
             ["Trust", r.trust],
           ].map(([label, v]) => (
             <div key={label}>
@@ -722,7 +739,7 @@ function Results({ detail, back }: { detail: Detail; back: () => void }) {
             <b>{a.path}</b> · {a.bytes ?? "—"} bytes · <Tag value={a.result} />
             <code>{a.sha256}</code>
           </div>
-        )) ?? <p>No manifest available.</p>}
+        )) ?? <p>{active(r) ? "Evidence pending." : "No manifest available."}</p>}
       </Card>
       <Card title="Development receipt">
         {receipt ? (
@@ -743,7 +760,7 @@ function Results({ detail, back }: { detail: Detail; back: () => void }) {
             </a>
           </>
         ) : (
-          <p>No receipt issued.</p>
+          <p>{active(r) ? "Receipt pending." : "No receipt issued."}</p>
         )}
         <p>
           Local observations only. No VM teardown, independent signer or

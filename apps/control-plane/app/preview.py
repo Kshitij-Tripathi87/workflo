@@ -1,6 +1,8 @@
 """Single-process, loopback-only development control plane."""
 
 import json
+import os
+import time
 import platform
 import secrets
 import sqlite3
@@ -38,13 +40,40 @@ def create_preview(
         raise ValueError("Session token required")
     repos = dict(repository(path) for path in roots)
     signing = directory / "preview.key"
+    if signing.is_symlink() or (directory / "preview.sqlite3").is_symlink():
+        raise ValueError("Use regular local state files")
     if not signing.exists():
-        with signing.open("xb") as stream:
+        if (directory / "preview.sqlite3").exists():
+            raise ValueError(
+                "Missing preview.key. Restore the matching key before restart."
+            )
+        with os.fdopen(
+            os.open(signing, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb"
+        ) as stream:
             stream.write(Ed25519PrivateKey.generate().private_bytes_raw())
         signing.chmod(0o600)
     key = Ed25519PrivateKey.from_private_bytes(signing.read_bytes())
     signer = key.public_key().public_bytes_raw().hex()
     gate = Lock()
+    ticket_lock = Lock()
+    tickets = {}
+
+    def issue_ticket():
+        ticket = secrets.token_urlsafe(32)
+        with ticket_lock:
+            tickets.clear()
+            tickets[ticket] = time.monotonic() + 60
+        return ticket
+
+    app.state.issue_ticket = issue_ticket
+
+    @app.post("/v2/preview/session")
+    def exchange(request: Request):
+        ticket = request.headers.get("authorization", "").removeprefix("Bearer ")
+        with ticket_lock:
+            expiry = tickets.pop(ticket, 0)
+        require(expiry > time.monotonic(), 401, "Reopen Workflo from the launcher")
+        return {"session": token}
 
     @contextmanager
     def store():
@@ -107,7 +136,7 @@ def create_preview(
             result = JSONResponse({"detail": "Origin denied"}, 403)
         elif (
             path.startswith(("/v2/", "/openapi"))
-            and path != "/v2/preview/health"
+            and path not in ("/v2/preview/health", "/v2/preview/session")
             and not secrets.compare_digest(
                 request.headers.get("authorization", "").encode(),
                 ("Bearer " + token).encode(),
@@ -121,7 +150,15 @@ def create_preview(
         ):
             result = JSONResponse({"detail": "Payload too large"}, 413)
         else:
-            result = await call_next(request)
+            try:
+                result = await call_next(request)
+            except sqlite3.Error:
+                result = JSONResponse(
+                    {
+                        "detail": "Local storage unavailable. Check disk space and restart Workflo."
+                    },
+                    503,
+                )
             if result.status_code == 422:
                 result = JSONResponse(
                     {"detail": "Invalid request. Check paths, limits and full commit."},
@@ -240,6 +277,10 @@ def create_preview(
                     "signature": key.sign(encode(job)).hex(),
                 }
             except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+                job.pop("receipt", None)
+                job["error"] = (
+                    "Manifest verification could not finish. Check the configured checkout and retry."
+                )
                 event(job, "Failed")
                 job["qa"] = "Inconclusive"
             with store() as db:
@@ -316,6 +357,8 @@ def create_preview(
         valid = False
         if receipt:
             try:
+                if not isinstance(receipt, dict):
+                    raise ValueError("Invalid receipt")
                 key.public_key().verify(
                     bytes.fromhex(receipt["signature"]), encode(job)
                 )

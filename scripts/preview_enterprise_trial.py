@@ -203,7 +203,9 @@ def owners(folder, repo, users):
             )
             thread.start()
             instances.append((server, thread, sock))
-            clients.append(Client(port, token))
+            client = Client(port, token)
+            client.issue_ticket = app.state.issue_ticket
+            clients.append(client)
         for _ in range(100):
             if all(s.started for s, _, _ in instances):
                 break
@@ -327,7 +329,8 @@ def burst(folder, repo, sha):
             if marker.exists():
                 break
             time.sleep(0.05)
-        c = Client(PORT, marker.read_text().split("#session=")[1])
+        launch_client = Client(PORT, marker.read_text().split("#ticket=")[1])
+        c = Client(PORT, launch_client.call("session", {"exchange": True})["session"])
         marker.unlink()
         pid = c.call(
             "projects",

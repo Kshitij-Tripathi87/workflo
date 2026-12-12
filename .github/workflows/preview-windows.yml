@@ -4,6 +4,7 @@ on:
     paths:
       - 'preview.ps1'
       - 'scripts/preview*'
+      - 'scripts/package_preview.py'
       - 'apps/dashboard/**'
       - 'apps/control-plane/app/preview*'
       - 'apps/control-plane/tests/test_preview.py'
@@ -37,8 +38,13 @@ jobs:
           python -m pip install -r scripts/preview-requirements.txt playwright pytest httpx
       - name: Clean PowerShell setup, Edge workflow, restart and stop
         run: |
-          python scripts/preview_launcher_browser.py --chromium "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          python scripts/package_preview.py "$env:RUNNER_TEMP\pilot.zip"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive "$env:RUNNER_TEMP\pilot.zip" "$env:RUNNER_TEMP\pilot"
+          Set-Location "$env:RUNNER_TEMP\pilot\Workflo"
+          python -u scripts/preview_launcher_browser.py --chromium "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
       - name: Verify preview API and recovery
         run: |
+          Set-Location "$env:RUNNER_TEMP\pilot\Workflo"
           $env:PYTHONPATH = 'apps/control-plane;packages/workflo-schema/src'
           python -m pytest --noconftest -q apps/control-plane/tests/test_preview.py

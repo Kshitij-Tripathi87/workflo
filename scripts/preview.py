@@ -22,6 +22,7 @@ sys.path[:0] = [
 ]
 from app.preview import create_preview
 from app.preview_checks import encode
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 import uvicorn
 
@@ -63,8 +64,15 @@ def serve(folder, config):
                     if action == "stop":
                         server.should_exit = True
                         return
-                    marker.unlink()
-                    webbrowser.open(URL + "#session=" + session)
+                    try:
+                        if not webbrowser.open(
+                            URL + "#ticket=" + app.state.issue_ticket()
+                        ):
+                            (folder / "open-failed").touch()
+                    except (OSError, webbrowser.Error):
+                        (folder / "open-failed").touch()
+                    finally:
+                        marker.unlink(missing_ok=True)
 
     threading.Thread(target=monitor, daemon=True).start()
     try:
@@ -72,6 +80,36 @@ def serve(folder, config):
     finally:
         sock.close()
         (folder / "stop").unlink(missing_ok=True)
+
+
+def unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Ambiguous JSON")
+    return result
+
+
+def verify_export(path, public_key):
+    with Path(path).open("rb") as stream:
+        raw = stream.read(1_048_577)
+    if len(raw) > 1_048_576:
+        raise ValueError("Oversized receipt")
+    data = json.loads(raw.decode("utf8"), object_pairs_hook=unique_object)
+    receipt = data["receipt"]
+    if (
+        set(data) != {"payload", "receipt", "valid"}
+        or data["valid"] is not True
+        or set(receipt) != {"version", "signer", "signature"}
+        or receipt["version"] != "preview-1"
+        or receipt["signer"] != public_key
+    ):
+        raise ValueError("Invalid export")
+    signature = bytes.fromhex(receipt["signature"])
+    if signature.hex() != receipt["signature"]:
+        raise ValueError("Invalid signature encoding")
+    Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key)).verify(
+        signature, encode(data["payload"])
+    )
 
 
 def main():
@@ -86,13 +124,21 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if args.action == "verify":
-        data = json.loads(Path(args.file).read_text(encoding="utf8"))
-        receipt = data["receipt"]
-        if receipt["version"] != "preview-1" or receipt["signer"] != args.public_key:
-            raise SystemExit("Unexpected signer or version")
-        Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public_key)).verify(
-            bytes.fromhex(receipt["signature"]), encode(data["payload"])
-        )
+        if not args.file or not args.public_key:
+            parser.error("verify requires --file and --public-key")
+        try:
+            verify_export(args.file, args.public_key)
+        except (
+            InvalidSignature,
+            ValueError,
+            OSError,
+            KeyError,
+            TypeError,
+            RecursionError,
+        ):
+            raise SystemExit(
+                "Verification failed. Check the original export and trusted public key."
+            ) from None
         print(
             "Development signature valid for the supplied key. No production assurance."
         )
@@ -167,7 +213,18 @@ def main():
     elif args.repo or args.model:
         raise SystemExit("Use restart to change checkouts or planner.")
     if not args.no_browser:
-        (folder / "open").touch()
+        marker = folder / "open"
+        failure = folder / "open-failed"
+        failure.unlink(missing_ok=True)
+        marker.touch()
+        for _ in range(100):
+            time.sleep(0.1)
+            if not marker.exists():
+                break
+        if marker.exists() or failure.exists():
+            raise SystemExit(
+                "Browser launch failed. Check your default browser and run start again."
+            )
     print("Workflo preview ready", URL, folder)
 
 

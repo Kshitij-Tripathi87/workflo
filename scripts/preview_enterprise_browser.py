@@ -27,7 +27,7 @@ def main():
                 context = browser.new_context(viewport={"width": 1440, "height": 960})
                 page = context.new_page()
                 page.set_default_timeout(7000)
-                page.goto(f"http://127.0.0.1:{c.port}/#session=" + c.token)
+                page.goto(f"http://127.0.0.1:{c.port}/#ticket=" + c.issue_ticket())
 
                 def click(label, page=page):
                     page.get_by_role("button", name=label, exact=True).first.click()
@@ -35,12 +35,12 @@ def main():
                 click("Create project")
                 page.get_by_placeholder("Project name").fill(u["project"])
                 click("Create project")
-                click("Configure verification")
+                click("Configure manifest checks")
                 page.locator("textarea").fill("\n".join(u["paths"]))
                 page.locator("select").last.select_option("64")
                 click("Save policy revision")
                 page.locator("input[name=commit]").fill(bad)
-                click("Start verification")
+                click("Verify manifests")
                 page.get_by_text("Local signature valid", exact=True).wait_for()
                 expected = "Passed" if u["case"] == "clean" else "Failed"
                 page.get_by_text(expected, exact=True).first.wait_for()
@@ -74,12 +74,12 @@ def main():
                 )
                 lead.completed(key)
             p = browser.new_page(viewport={"width": 1440, "height": 960})
-            p.goto(f"http://127.0.0.1:{lead.port}/#session=" + lead.token)
+            p.goto(f"http://127.0.0.1:{lead.port}/#ticket=" + lead.issue_ticket())
             p.get_by_text("Latest 12 runs", exact=True).wait_for(timeout=6000)
             p.screenshot(path=args.output / "lead.png", full_page=True)
             print(p.locator("main").inner_text()[:800])
             p.get_by_role("button", name="Runs & Executions", exact=True).click()
-            p.get_by_label("Filter QA").select_option("Failed")
+            p.get_by_label("Filter manifest results").select_option("Failed")
             assert p.locator("button.wf-row").count() == 5
             print("lead filtered exactly 5 failures")
         browser.close()

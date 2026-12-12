@@ -229,3 +229,64 @@ def test_uncommitted_worktree_edits_are_excluded(fixture, tmp_path):
     result = c.get("runs/" + body["key"]).json()
     assert result["valid"] and result["payload"]["qa"] == "Passed"
     assert result["payload"]["artifacts"][0]["bytes"] == 2
+
+
+def test_one_time_browser_ticket(fixture, monkeypatch):
+    from app import preview
+
+    c, _, _ = fixture
+    ticket = c.app.state.issue_ticket()
+    headers = {"Authorization": "Bearer " + ticket}
+    assert c.get("state", headers=headers).status_code == 401
+    assert (
+        c.post(
+            "session", json={}, headers={**headers, "Origin": "https://example.org"}
+        ).status_code
+        == 403
+    )
+    assert c.post("session", json={}, headers=headers).json() == {"session": "secret"}
+    assert c.post("session", json={}, headers=headers).status_code == 401
+    assert c.post("session", json={}).status_code == 401
+    ticket = c.app.state.issue_ticket()
+    later = preview.time.monotonic() + 61
+    monkeypatch.setattr(preview.time, "monotonic", lambda: later)
+    assert (
+        c.post(
+            "session", json={}, headers={"Authorization": "Bearer " + ticket}
+        ).status_code
+        == 401
+    )
+
+
+def test_missing_signer_requires_recovery(fixture, tmp_path):
+    _, connect, _ = fixture
+    key = tmp_path / "preview.key"
+    key.rename(tmp_path / "backup.key")
+    with pytest.raises(ValueError, match="Missing preview.key"):
+        connect()
+    assert not key.exists()
+
+
+def test_removed_checkout_cannot_use_parent(fixture, tmp_path):
+    c, _, body = fixture
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "source" / ".git").rename(tmp_path / "old-metadata")
+    assert c.get("state").json()["repositories"][0]["head"] is None
+    assert c.post("runs", json=body).status_code == 400
+
+
+def test_source_failure_records_inconclusive_result(fixture, monkeypatch):
+    from app import preview
+
+    c, _, body = fixture
+
+    def fail(*args):
+        raise OSError("private checkout detail")
+
+    monkeypatch.setattr(preview, "check", fail)
+    assert c.post("runs", json=body).status_code == 202
+    detail = c.get("runs/" + body["key"]).json()
+    assert detail["payload"]["state"] == "Failed"
+    assert detail["payload"]["qa"] == "Inconclusive"
+    assert "private checkout detail" not in str(detail)
+    assert detail["payload"]["error"] and detail["receipt"] is None

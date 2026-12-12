@@ -16,6 +16,10 @@ from workflo_schema.contracts.canonical import (
 
 
 def git(root, *args):
+    # Explicit Git metadata prevents discovery of a parent checkout on removal.
+    metadata = root / ".git"
+    if root.resolve() != root or metadata.is_symlink() or not metadata.exists():
+        raise OSError("Checkout unavailable")
     env = {
         k: v
         for k, v in os.environ.items()
@@ -30,7 +34,16 @@ def git(root, *args):
         GIT_ALLOW_PROTOCOL="",
     )
     return subprocess.run(
-        ["git", "--no-pager", "-C", str(root), "-c", "core.fsmonitor=false", *args],
+        [
+            "git",
+            "--no-pager",
+            "-C",
+            str(root),
+            "--git-dir=.git",
+            "-c",
+            "core.fsmonitor=false",
+            *args,
+        ],
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,

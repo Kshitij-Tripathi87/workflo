@@ -23,6 +23,7 @@ export type Run = {
   snapshot: Policy;
   state: string;
   qa: string;
+  error?: string;
   trust: string;
   runtime: string;
   events: { stage: string; at: string }[];

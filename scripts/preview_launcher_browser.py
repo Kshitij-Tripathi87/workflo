@@ -92,10 +92,16 @@ def main():
 
         try:
             assert not (folder / "WorkfloPreview").exists()
-            page.goto(launch("start"))
+            handoff = launch("start")
+            page.goto(handoff)
             assert healthy()
             print("Clean launch and loopback health passed")
             click("Create project")
+            replay = browser.new_page()
+            replay.goto(handoff)
+            replay.locator("main [role=alert]").wait_for(timeout=10000)
+            replay.close()
+            print("Single-use launch ticket replay rejected")
             page.get_by_placeholder("Project name").fill("Warehouse")
             click("Create project")
             page.get_by_label("Display name").fill("Warehouse QA")
@@ -106,19 +112,19 @@ def main():
             click("Archive")
             wait("Restore")
             click("Restore")
-            click("Configure verification")
+            click("Configure manifest checks")
             page.locator("textarea").fill("wrong.yaml")
             click("Save policy revision")
             page.locator("main [role=alert]").wait_for()
             page.locator("textarea").fill("operator-05/items.json")
             click("Save policy revision")
             page.locator("input[name=commit]").fill(bad)
-            click("Start verification")
+            click("Verify manifests")
             wait("Local signature valid")
             wait("Failed")
-            click("Verification")
+            click("Manifest verification")
             page.locator("input[name=commit]").fill(good)
-            click("Start verification")
+            click("Verify manifests")
             wait("Local signature valid")
             wait("Passed")
             print("Rename, archive, restore, invalid input, fail to pass succeeded")
@@ -152,6 +158,10 @@ def main():
 
             assert verify(signer) == 0
             assert verify("0" * 64) != 0
+            original = receipt.read_text()
+            receipt.write_text('{"valid":false,' + original[1:])
+            assert verify(signer) != 0
+            receipt.write_text(original)
             data = json.loads(receipt.read_text())
             data["payload"]["qa"] = "Failed"
             receipt.write_text(json.dumps(data))
