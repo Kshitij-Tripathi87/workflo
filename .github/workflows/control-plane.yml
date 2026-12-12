@@ -50,6 +50,8 @@ jobs:
           pip install -e ./packages/sandbox-isolation
           pip install -e ./apps/sandbox-executor
           pip install -e "./apps/control-plane[dev,postgres]"
+      - name: Check generated dispatch contracts
+        run: python packages/workflo-schema/scripts/export_dispatch.py --check
       - name: Test shared workspace on disposable PostgreSQL
         working-directory: apps/control-plane
         env:
