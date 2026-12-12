@@ -1,5 +1,7 @@
 # Workflo
 
+[Download the Windows and macOS manifest preview](docs/pilot/DOWNLOADS.md) · GitHub sign-in required · available until 26 December 2026
+
 Workflo is a verification gate for software changes, including changes made by
 AI agents. The [Trust MVP](docs/reconciliation/PHASE_0_WORKFLO_TRUST.md) targets
 one workflow: run declared checks for an exact revision on a customer-controlled
