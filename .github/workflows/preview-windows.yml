@@ -1,0 +1,44 @@
+name: Windows manifest pilot
+on:
+  pull_request:
+    paths:
+      - 'preview.ps1'
+      - 'scripts/preview*'
+      - 'apps/dashboard/**'
+      - 'apps/control-plane/app/preview*'
+      - 'apps/control-plane/tests/test_preview.py'
+      - 'packages/workflo-schema/**'
+      - '.github/workflows/preview-windows.yml'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Prepare test driver
+        run: |
+          git rev-parse HEAD
+          python --version
+          node --version
+          python -m pip install -r scripts/preview-requirements.txt playwright pytest httpx
+      - name: Clean PowerShell setup, Edge workflow, restart and stop
+        run: |
+          python scripts/preview_launcher_browser.py --chromium "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+      - name: Verify preview API and recovery
+        run: |
+          $env:PYTHONPATH = 'apps/control-plane;packages/workflo-schema/src'
+          python -m pytest --noconftest -q apps/control-plane/tests/test_preview.py

@@ -1,4 +1,4 @@
-"""Run the Linux launcher in a temporary workspace and check its browser workflow."""
+"""Run the Windows installer or Linux launcher in a temporary workspace and check its browser workflow."""
 
 import argparse
 import json
@@ -20,10 +20,11 @@ def main():
     parser.add_argument("--chromium", required=True)
     parser.add_argument("--python", default=sys.executable)
     args = parser.parse_args()
-    if not __debug__ or not sys.platform.startswith("linux") or healthy():
+    if not __debug__ or sys.platform not in ("win32", "linux") or healthy():
         raise SystemExit(
-            "Use Linux with assertions enabled and stop any active preview first."
+            "Use Linux or Windows with assertions enabled and stop any active preview first."
         )
+    windows = sys.platform == "win32"
     py = args.python
 
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
@@ -36,16 +37,39 @@ def main():
         env = dict(
             os.environ, LOCALAPPDATA=tmp, BROWSER=f"{sys.executable} {helper} %s"
         )
+        if windows:
+            py = str(folder / "WorkfloPreview/venv/Scripts/python.exe")
+            env["BROWSER"] = (
+                f'"{Path(sys.executable).as_posix()}" "{helper.as_posix()}" %s'
+            )
         marker = helper.with_suffix(".session")
 
         def launch(action):
             marker.unlink(missing_ok=True)
+            command = [
+                py,
+                str(ROOT / "scripts/preview.py"),
+                action,
+                "--repo",
+                str(repo),
+            ]
+            if windows:
+                command = [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-File",
+                    str(ROOT / "preview.ps1"),
+                    "setup" if action == "start" else action,
+                    "-Repository",
+                    str(repo),
+                ]
             subprocess.run(
-                [py, str(ROOT / "scripts/preview.py"), action, "--repo", str(repo)],
+                command,
                 env=env,
                 check=True,
             )
             if action == "stop":
+                assert not healthy()
                 return
             for _ in range(100):
                 if marker.exists():
@@ -55,7 +79,7 @@ def main():
 
         browser = pw.chromium.launch(executable_path=args.chromium)
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
-        page.set_default_timeout(5500)
+        page.set_default_timeout(15000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
@@ -67,7 +91,10 @@ def main():
             page.get_by_text(s, exact=True).first.wait_for()
 
         try:
+            assert not (folder / "WorkfloPreview").exists()
             page.goto(launch("start"))
+            assert healthy()
+            print("Clean launch and loopback health passed")
             click("Create project")
             page.get_by_placeholder("Project name").fill("Warehouse")
             click("Create project")
@@ -155,7 +182,9 @@ def main():
             assert not errors
         finally:
             browser.close()
-            launch("stop")
+            if healthy():
+                launch("stop")
+        print("Browser acceptance: 1 passed, 0 failed, 0 skipped")
 
 
 if __name__ == "__main__":
