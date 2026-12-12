@@ -1,0 +1,42 @@
+12 December 2026 | Linux x86_64 LOCAL_INTEGRATION | cwd wf002b repository root
+Transcript for disposable loopback cluster only. Never target shared databases.
+The CI alternative is .github/workflows/control-plane.yml with PostgreSQL 16.
+Local prerequisites include a fresh pgserver data directory /tmp/wfpgB (UTF8)
+and two LOGIN NOSUPERUSER NOBYPASSRLS roles wf_owner and workflo_runtime.
+The test cluster is isolated and accepts local trust authentication only.
+
+# 39b4c2f408016fda2e355d282293724767e6c6f4 checks, exit 0 each
+ruff check apps/control-plane/app/api/dispatch.py packages/workflo-schema/src/workflo_schema/contracts/dispatch.py apps/control-plane/tests/test_runner_control.py worker/src/workflo_worker_host/control.py packages/workflo-schema/scripts/export_dispatch.py
+PYTHONPATH=packages/workflo-schema/src python packages/workflo-schema/scripts/export_dispatch.py --check
+../workflo/apps/dashboard/node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2020 apps/dashboard/lib/dispatch.generated.ts
+git diff --check 5c1481e304073ddcb5356ad1e2f3b1f9c3507239 39b4c2f408016fda2e355d282293724767e6c6f4
+
+# Shell prologue per independent invocation
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55432 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+pg_ctl -D /tmp/wfpgB -l /tmp/wfpgB/log -o "-k '' -h 127.0.0.1 -p 55432" start
+trap 'pg_ctl -D /tmp/wfpgB stop' EXIT
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55432/wfb WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55432/wfb
+dropdb --if-exists wfb
+createdb -O wf_owner wfb
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfb -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+
+# Focused test, exit 0, 7 passed / 0 failed / 0 skipped
+python -m pytest -q --tb=short tests/test_runner_control.py >/tmp/focusB 2>&1
+
+# Separate run starting from the same prologue with a fresh wfb, exit 0
+export WORKFLO_LEDGER=/tmp/b50.json WORKFLO_TRACE=/tmp/btrace.jsonl
+: > "$WORKFLO_TRACE"
+export WORKFLO_TEST_OWNER_DSN=$WORKFLO_TEST_OWNER_DSN
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+python -m pytest -q -rs --tb=short --junitxml=/tmp/b-all.xml >/tmp/b-all 2>&1
+python -c 'import xml.etree.ElementTree as e; assert not e.parse("/tmp/b-all.xml").findall(".//skipped")'
+psql -d wfb -At -v ON_ERROR_STOP=1 -c "SELECT version,checksum FROM workflo_migrations ORDER BY 1; SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname IN ('wf_owner','workflo_runtime') ORDER BY 1; SELECT tablename,policyname,cmd FROM pg_policies WHERE schemaname='public' ORDER BY 1,2" >/tmp/binventory
+
+# Earlier /v1 diagnostic on A and ed301edaa67fa7bb5fd1fe12100796d0be9561ed
+# Use the same prologue and copy the B0 probe into the A scratch checkout.
+python ../../docs/pilot/evidence/WF-RELEASE-002-B0/probe.py >/tmp/b-probe.json 2>/tmp/b-err
+# The probe records HTTP errors as data. See B0/{baseline,ordered}.json.
