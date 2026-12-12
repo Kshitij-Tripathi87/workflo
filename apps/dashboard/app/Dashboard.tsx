@@ -111,7 +111,9 @@ async function call<T>(
   });
   if (signal?.aborted) throw new Error("Cancelled");
   if (res.status === 401 && path !== "login")
-    window.dispatchEvent(new Event("wf-end"));
+    window.dispatchEvent(
+      new CustomEvent("wf-end", { detail: Boolean(sessionContext) })
+    );
   if (!res.ok)
     throw new Error(
       path === "login" && [400, 401].includes(res.status)
@@ -256,13 +258,17 @@ function Login({ notice, done }: { notice: string; done: () => void }) {
 export default function Dashboard() {
   const [notice, end] = useState<string | null>(null),
     [revision, refresh] = useState(0);
-  const router = useRouter();
   useEffect(() => {
     const peer = new BroadcastChannel("workflo-account");
     peer.onmessage = () => window.location.reload();
     let timer: number;
-    function expire() {
-      end("Your session ended. Sign in to continue.");
+    function expire(event?: Event) {
+      sessionContext = "";
+      end(
+        event instanceof CustomEvent && !event.detail
+          ? ""
+          : "Your session ended. Sign in to continue."
+      );
     }
     function schedule(e: Event) {
       clearTimeout(timer);
@@ -291,8 +297,7 @@ export default function Dashboard() {
       await call("logout");
       sessionContext = "";
       notifyTabs();
-      router.replace("/");
-      end("");
+      window.location.replace("/");
     } catch {
       end(
         "Local view closed. Server sign-out could not be confirmed. Close this browser session."

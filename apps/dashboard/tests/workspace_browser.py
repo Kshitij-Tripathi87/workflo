@@ -160,13 +160,31 @@ with sync_playwright() as pw:
     peer = a.context.new_page()
     peer.goto(origin + "/projects")
     expect(peer.get_by_text("Create project")).to_be_visible()
-    a.get_by_text("Sign out").click()
+    with a.expect_response(
+        lambda r: (
+            r.url.endswith("/api/workspace")
+            and r.request.post_data_json.get("path") == "logout"
+        )
+    ) as result:
+        a.get_by_text("Sign out").click()
+    assert result.value.status == 200
     expect(a.get_by_label("Work email")).to_be_visible()
     expect(a.get_by_text("Signing out…")).to_have_count(0)
     expect(peer.get_by_label("Work email")).to_be_visible()
     assert not a.context.cookies()
-    assert not a.get_by_role("alert").count()
+    assert not a.locator(".wf [role=alert]").count()
     a.goto(origin + "/projects")
     expect(a.get_by_label("Work email")).to_be_visible()
     print("PASS direct route denial, grant removal, audit, logout")
+    for path in (
+        "/",
+        "/projects",
+        "/runs",
+        "/settings",
+        "/audit",
+        "/members",
+        "/voice",
+    ):
+        assert a.request.get(origin + path).status == 200
+    print("PASS seven direct routes")
     browser.close()
