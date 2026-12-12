@@ -27,6 +27,10 @@ async def test_legacy_upgrade_and_recovery(tmp_path):
         await db.execute("""
             CREATE TABLE organizations(id varchar(36) PRIMARY KEY);
             CREATE TABLE projects(id varchar(36) PRIMARY KEY, org_id varchar(36));
+            CREATE TABLE test_runs(id varchar(36) PRIMARY KEY,project_id varchar(36),spec_json json);
+            CREATE TABLE run_attempts(id varchar(36) PRIMARY KEY,project_id varchar(36),run_id varchar(36));
+            CREATE TABLE dispatch_outbox(id varchar(36),project_id varchar(36),run_id varchar(36),
+                attempt_id varchar(36),created_at timestamp,state text,event_type text);
             CREATE TABLE users(id varchar(36) PRIMARY KEY,org_id varchar(36),email text,password_hash varchar(128));
             CREATE TABLE oauth_tokens(access_token_hash varchar(255),refresh_token_hash varchar(255),
                 organization_id text, revoked_at timestamp, access_token_expires_at timestamp);
@@ -55,7 +59,7 @@ async def test_legacy_upgrade_and_recovery(tmp_path):
         assert await db.fetchval("SELECT to_regclass('partial_state')") is None
         bad.unlink()
         await migrate(db, directory)
-        assert await db.fetchval("SELECT count(*) FROM workflo_migrations") == 2
+        assert await db.fetchval("SELECT count(*) FROM workflo_migrations") == 3
     finally:
         await db.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
         await db.close()
