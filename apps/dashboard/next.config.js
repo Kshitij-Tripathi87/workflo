@@ -3,11 +3,14 @@ const nextConfig = {
   async rewrites() {
     return [
       {
-        source: '/v1/:path*',
-        destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/v1/:path*`,
+        source: "/v1/:path*",
+        destination: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/v1/:path*`,
       },
     ];
   },
 };
 
-module.exports = nextConfig;
+module.exports =
+  process.env.WORKFLO_PREVIEW === "1"
+    ? { output: "export", trailingSlash: true }
+    : nextConfig;
