@@ -15,7 +15,8 @@ import webbrowser
 from logging.handlers import RotatingFileHandler
 import logging
 
-ROOT = Path(__file__).resolve().parents[1]
+FROZEN = getattr(sys, "frozen", False)
+ROOT = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parents[1]
 sys.path[:0] = [
     str(ROOT / "apps/control-plane"),
     str(ROOT / "packages/workflo-schema/src"),
@@ -192,7 +193,7 @@ def main():
         config.write_text(json.dumps(dict(roots=roots, model=args.model or None)))
         (folder / "stop").unlink(missing_ok=True)
         child = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "serve"],
+            [sys.executable, "serve"] if FROZEN else [sys.executable, str(Path(__file__).resolve()), "serve"],
             cwd=ROOT,
             creationflags=0x08000000 if os.name == "nt" else 0,
             start_new_session=os.name != "nt",

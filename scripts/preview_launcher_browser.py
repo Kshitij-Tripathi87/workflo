@@ -19,8 +19,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chromium", required=True)
     parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--desktop")
     args = parser.parse_args()
-    if not __debug__ or sys.platform not in ("win32", "linux") or healthy():
+    if not __debug__ or sys.platform not in ("win32", "linux", "darwin") or healthy():
         raise SystemExit(
             "Use Linux or Windows with assertions enabled and stop any active preview first."
         )
@@ -63,6 +64,8 @@ def main():
                     "-Repository",
                     str(repo),
                 ]
+            if args.desktop:
+                command = [args.desktop, action, "--repo", str(repo)]
             subprocess.run(
                 command,
                 env=env,
@@ -144,8 +147,7 @@ def main():
             def verify(key):
                 return subprocess.run(
                     [
-                        py,
-                        str(ROOT / "scripts/preview.py"),
+                        *([args.desktop] if args.desktop else [py, str(ROOT / "scripts/preview.py")]),
                         "verify",
                         "--file",
                         str(receipt),
