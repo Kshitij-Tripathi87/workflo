@@ -86,9 +86,11 @@ const message: Record<number, string> = {
   503: "Workspace service is unavailable. Check server configuration.",
 };
 let sessionContext = "";
-function notifyTabs() {
+const uncertain =
+  "Local view closed. Server sign-out could not be confirmed. Close this browser session.";
+function notifyTabs(event = "changed") {
   const channel = new BroadcastChannel("workflo-account");
-  channel.postMessage("changed");
+  channel.postMessage(event);
   channel.close();
 }
 async function call<T>(
@@ -260,7 +262,14 @@ export default function Dashboard() {
     [revision, refresh] = useState(0);
   useEffect(() => {
     const peer = new BroadcastChannel("workflo-account");
-    peer.onmessage = () => window.location.reload();
+    peer.onmessage = ({ data }) => {
+      if (data === "unconfirmed") {
+        sessionContext = "";
+        end(uncertain);
+        return;
+      }
+      window.location.reload();
+    };
     let timer: number;
     function expire(event?: Event) {
       sessionContext = "";
@@ -299,9 +308,9 @@ export default function Dashboard() {
       notifyTabs();
       window.location.replace("/");
     } catch {
-      end(
-        "Local view closed. Server sign-out could not be confirmed. Close this browser session."
-      );
+      sessionContext = "";
+      notifyTabs("unconfirmed");
+      end(uncertain);
     }
   }
   return (

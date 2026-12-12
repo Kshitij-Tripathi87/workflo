@@ -187,4 +187,17 @@ with sync_playwright() as pw:
     ):
         assert a.request.get(origin + path).status == 200
     print("PASS seven direct routes")
+    offline = login(owner, "/settings")
+    other = offline.context.new_page()
+    other.goto(origin + "/settings")
+    for tab in (offline, other):
+        expect(tab.get_by_text(first["user_id"], exact=True)).to_be_visible()
+    offline.context.set_offline(True)
+    offline.get_by_text("Sign out").click()
+    for tab in (offline, other):
+        expect(
+            tab.get_by_text("Server sign-out could not be confirmed", exact=False)
+        ).to_be_visible()
+        expect(tab.get_by_text(first["user_id"], exact=True)).to_have_count(0)
+    print("PASS offline logout hides both views without claiming revocation")
     browser.close()
