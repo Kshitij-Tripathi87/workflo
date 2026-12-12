@@ -79,6 +79,12 @@ class DispatchService:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
+    async def stage(self, run, attempt, outbox):
+        """Flush the three related records without committing the caller's unit of work."""
+        for row in (run, attempt, outbox):
+            self.db.add(row)
+            await self.db.flush()
+
     async def create_run_durable(
         self,
         project_id: str,
@@ -120,9 +126,11 @@ class DispatchService:
             state=PENDING,
             max_attempts=settings.dispatch_max_attempts,
         )
-        self.db.add_all([run, attempt, outbox])
-        await self.db.commit()
+        # Foreign keys without ORM relationships need explicit dependency order.
+        # Refresh before commit releases the transaction-local RLS binding.
+        await self.stage(run, attempt, outbox)
         await self.db.refresh(run)
+        await self.db.commit()
         return run, attempt, outbox
 
 
