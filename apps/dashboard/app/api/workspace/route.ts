@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-// One Next.js process per pilot instance. Restarting it invalidates browser sessions.
-type Session = { context: string; token: string; expires: number };
-const sessions = new Map<string, Session>();
+import {
+  readSession,
+  removeSession,
+  saveSession,
+  loginHeaders,
+} from "@/lib/serverSessions";
 const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const org = "/v1/workspaces/" + id;
 const project = org + "/projects/" + id;
@@ -87,9 +90,7 @@ export async function POST(req: NextRequest) {
       path: "/",
     };
     const sid = req.cookies.get(name)?.value ?? "";
-    for (const [k, s] of Array.from(sessions))
-      if (s.expires <= Date.now()) sessions.delete(k);
-    const session = sessions.get(sid);
+
     const api = endpoint(upstream);
     const send = (route: string, options: RequestInit) => {
       return fetch(new URL(route, api), {
@@ -100,11 +101,35 @@ export async function POST(req: NextRequest) {
       });
     };
     const clear = (status: number) => {
-      sessions.delete(sid);
       const response = reply(status);
       response.cookies.set(name, "", { ...cookie, maxAge: 0 });
       return response;
     };
+    const revoke = async (token: string) => {
+      const res = await send("/v1/auth/token/revoke", {
+        method: "POST",
+        body: new URLSearchParams({
+          token,
+          client_id: "workflo_cli",
+          token_type_hint: "access_token",
+        }),
+      });
+      return res.ok && (await res.json()).revoked === true;
+    };
+    let session;
+    try {
+      session = await readSession(sid);
+    } catch {
+      if (path === "logout") {
+        try {
+          await removeSession(sid);
+        } catch {
+          /* Report uncertain revocation below. */
+        }
+        return clear(502);
+      }
+      return reply(503);
+    }
     if (path === "login" && session) return reply(409);
     // Bind even delayed requests to the browser account that rendered the UI.
     const context = req.headers.get("x-workflo-context");
@@ -115,18 +140,16 @@ export async function POST(req: NextRequest) {
     )
       return reply(context ? 401 : 403);
     if (path === "logout") {
-      sessions.delete(sid);
       if (!session) return clear(200);
+      let removed = false;
       try {
-        const revoked = await send("/v1/auth/token/revoke", {
-          method: "POST",
-          body: new URLSearchParams({
-            token: session.token,
-            client_id: "workflo_cli",
-            token_type_hint: "access_token",
-          }),
-        });
-        return clear(revoked.ok && (await revoked.json()).revoked ? 200 : 502);
+        await removeSession(sid);
+        removed = true;
+      } catch {
+        /* Still revoke upstream. */
+      }
+      try {
+        return clear((await revoke(session.token)) && removed ? 200 : 502);
       } catch {
         return clear(502);
       }
@@ -134,8 +157,9 @@ export async function POST(req: NextRequest) {
     if (path === "login") {
       if (typeof body?.email !== "string" || typeof body?.password !== "string")
         return reply(400);
-      if (sessions.size >= 500) return reply(503);
+
       const res = await send("/v1/auth/login", {
+        headers: loginHeaders(body.email, body.password),
         method: "POST",
         body: new URLSearchParams({
           email: body.email,
@@ -152,11 +176,17 @@ export async function POST(req: NextRequest) {
         return reply(502);
       const handle = randomBytes(32).toString("hex");
       const age = Math.min(pair.expires_in, 900);
-      sessions.set(handle, {
-        context: randomBytes(16).toString("hex"),
-        token: pair.access_token,
-        expires: Date.now() + age * 1000,
-      });
+      let saved = false;
+      try {
+        saved = await saveSession(handle, {
+          context: randomBytes(16).toString("hex"),
+          token: pair.access_token,
+          expires: Date.now() + age * 1000,
+        });
+      } finally {
+        if (!saved) await revoke(pair.access_token);
+      }
+      if (!saved) return reply(503);
       const response = reply(200, { expiresIn: age });
       response.cookies.set(name, handle, { ...cookie, maxAge: age });
       return response;
@@ -182,12 +212,13 @@ export async function POST(req: NextRequest) {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
     if (res.status === 401) {
-      sessions.delete(sid);
+      await removeSession(sid);
       return reply(401);
     }
     if (!res.ok) return reply(res.status);
     const data = res.status === 204 ? null : await res.json();
-    if (!sessions.has(sid) || session.expires <= Date.now()) return reply(401);
+    if (!(await readSession(sid)) || session.expires <= Date.now())
+      return reply(401);
     const response = reply(200, data);
     response.headers.set("X-Workflo-Context", session.context);
     response.headers.set("X-Session-Until", String(session.expires));

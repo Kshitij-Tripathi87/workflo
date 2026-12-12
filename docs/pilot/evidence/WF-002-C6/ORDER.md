@@ -1,0 +1,8 @@
+# WF-002-C6 | Login attribution and session capacity
+
+Start at d9fa8e60a07e231c2873ef62ffea38db5329fd05, draft #128. Preserve A/B/C permissions, OAuth forms and the existing five attempts per IP per 300 seconds. No merge, deployment, release, customer data, production credentials or KVM work.
+
+1. At the direct dashboard listener discard untrusted forwarding metadata. Use only the connection address. Authenticate a short-lived assertion bound to the exact login fields. Require both a known dashboard peer and a valid assertion on that path. Reject malformed, ambiguous, expired or substituted attribution. Retain direct clients and normalize IPv4-mapped addresses.
+2. Bound shared server sessions to 500 and 15 minutes. Use separate PostgreSQL storage, hashed handles and authenticated encryption. Fail closed on configuration or store errors. Prove restart continuity and cross-replica invalidation. Keep development mode isolated.
+3. Exercise twelve concurrent synthetic identities from distinct loopback IPs, one common IP with hostile headers and the sixth request blocked, hostile origins, session revocation, stale contexts and cross-tab logout. Run control-plane regression, type checks, lint and an optimized build.
+4. Stop rollout on any identity confusion, extra allowance, false logout, plaintext credentials, isolation failure or unresolved high finding. A shared NAT still shares an IP. Require independent human review, real TLS and ingress verification, monitored recovery tests and a separately authorized release decision. Execution assurance additionally requires an approved KVM host, physical teardown evidence and independent receipt verification.

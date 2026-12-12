@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     s3_bucket: str = "tenant-shield-artifacts"
     s3_access_key: str = ""
     s3_secret_key: str = ""
+    login_proxy_peers: str = ""
+    login_proxy_key_hex: str = ""
     token_lookup_keys: str = ""
     jwt_secret: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
