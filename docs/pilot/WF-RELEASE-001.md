@@ -2,7 +2,40 @@
 
 12 December 2026 · Draft PR [#125](https://github.com/Kshitij-Tripathi87/workflo/pull/125) · HOLD for owner acceptance. No merge, release or deployment.
 
-## Frozen scope
+## Native installers · 12 December 2026
+
+This section supersedes the source ZIP installation instructions for desktop users. The earlier source build remains archived below. Pinned parent aba3836c1ffcb39a064c4d3269f24f15dbccb349. Both native installers and all native results use **dfdd12c5a1f0ca11ccd1d3c0e439eb2ca817de90**. [Build and acceptance jobs](https://github.com/Kshitij-Tripathi87/workflo/actions/runs/48949312539) · [Pinned commands](https://github.com/Kshitij-Tripathi87/workflo/blob/dfdd12c5a1f0ca11ccd1d3c0e439eb2ca817de90/.github/workflows/desktop.yml).
+
+| File | SHA-256 |
+|---|---|
+| Workflo-Setup-x64.exe | `0d6e0d87c5bed50f16989c08d37885565704cdf9727ed51f5169589b8b9a1803` |
+| Workflo-arm64.dmg | `77628f5a4637d6ecf140457e69f661328afd2e526802b0c12734ef63b6230f25` |
+
+The downloaded files matched the native job hashes. Each includes Python and the built dashboard. Install Git first. Use only trusted synthetic checkouts. Close an existing preview service before switching packages. Back up stopped state before an upgrade.
+
+- Windows x64. Run the per-user EXE, then open Workflo Pilot from Start. Use Windows Settings to uninstall.
+- Apple silicon. Open the DMG, drag Workflo into Applications, eject the disk and open the app. Intel Macs are untested. Remove the stopped app from Applications to uninstall.
+- Select a trusted Git checkout root. Workflo opens its loopback dashboard in the browser. Follow the [manifest rehearsal](WINDOWS-PREVIEW.md#rehearse). Reopen the app to choose Open or Stop (Yes or No on Windows). Stop and relaunch to select another checkout. Closing the browser alone leaves the service running.
+- Uninstall preserves local records and the development key in %LOCALAPPDATA%\\WorkfloPreview on Windows or ~/.local/share/WorkfloPreview on macOS. Keep backups private.
+
+No Windows publisher certificate or Apple Developer ID and notarization. Desktop policies may block opening these downloads. Do not bypass platform protections. Interactive folder selection, default browser associations, downloaded-file quarantine and owner sign-off remain NOT_RUN. No public release. PyInstaller reported Windows warnings for tzdata and api-ms-win-core-path-l1-1-0.dll. The installed flow passed on the tested image.
+
+### Native package ledger
+
+Python 3.12.10, Node 22, PyInstaller 6.16.0. CI installed the Windows EXE silently and verified removal. macOS mounted and verified the DMG, copied the app and detached the image before testing. Both ran the installed executable with command arguments and a captured browser handoff. The API suite ran from the matching source checkout. See the linked workflow for paths and setup. Counts are pass/fail/skip.
+
+| Environment | Command | Exit | P/F/S |
+|---|---|---:|---|
+| Windows Server 2022 x64, Edge | `python -u scripts/preview_launcher_browser.py --desktop "$app\Workflo.exe" --chromium "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"` | 0 | 1/0/0 |
+| macOS 15.8.3 arm64, Chrome | `python -u scripts/preview_launcher_browser.py --desktop "$RUNNER_TEMP/Workflo.app/Contents/MacOS/Workflo" --chromium "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` | 0 | 1/0/0 |
+| Windows and macOS separately, PYTHONPATH includes apps/control-plane and packages/workflo-schema/src | `python -m pytest --noconftest -q apps/control-plane/tests/test_preview.py` | 0 each | 16/0/0 each |
+| Linux x86_64 Python 3.12.16 | `PYTHONPATH=apps/control-plane:packages/workflo-schema/src python -m pytest --noconftest -q apps/control-plane/tests/test_preview.py` | 0 | 16/0/0 |
+| Linux x86_64 Chromium 158 | `python scripts/preview_launcher_browser.py --chromium /tmp/chromium` | 0 | 1/0/0 |
+| Linux x86_64 Python 3.12.16, candidate plus test-only harness in this documentation commit | `python scripts/test_desktop.py` | 0 | 5/0/0 |
+
+The last row tests controller choices with simulated dialogs. It provides no interactive desktop acceptance.
+
+## Historical source ZIP scope
 
 - Branch `pilot/windows-verification-preview`, base main `7fab4af59ede328a20a60960d9d367694ac196af`
 - Initial head `18d7f5075c3fa03eb477646dcd3d2eb172c2a32a`
