@@ -144,3 +144,88 @@ def test_planner_cannot_add_tools(monkeypatch):
     Local.reply = '{"first":"toml"}'
     assert preview_checks.plan(paths, "local", True)[0] == paths[::-1]
     assert preview_checks.plan(paths, "local", False)[1]["calls"] == 0
+
+
+def test_archive_restore_preserves_receipts(fixture):
+    c, connect, body = fixture
+    assert c.post("runs", json=body).status_code == 202
+    original = c.get("runs/" + body["key"]).json()
+    project = c.get("state").json()["projects"][0]
+    path = "projects/" + project["id"]
+    update = {"name": "Renamed", "repository": project["repository"], "archived": True}
+    assert c.put(path, json=update).status_code == 200
+    c = connect()
+    next_run = {**body, "key": str(uuid4())}
+    assert c.post("runs", json=next_run).status_code == 409
+    policy = {"project": project["id"], "paths": ["package.json"]}
+    assert c.post("policies", json=policy).status_code == 409
+    assert c.put(path, json={**update, "archived": False}).status_code == 200
+    assert c.post("runs", json=next_run).status_code == 202
+    assert c.get("runs/" + next_run["key"]).json()["payload"]["name"] == "Renamed"
+    assert c.get("runs/" + body["key"]).json() == original
+
+
+def test_interrupted_job_recovers_without_false_success(fixture, monkeypatch):
+    from app import preview
+
+    c, connect, body = fixture
+
+    def simulated_interruption(*_):
+        raise RuntimeError("simulated interruption after running was recorded")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(preview, "check", simulated_interruption)
+        with pytest.raises(RuntimeError, match="simulated interruption"):
+            c.post("runs", json=body)
+    path = "runs/" + body["key"]
+    assert c.get(path).json()["payload"]["state"] == "Running"
+    c = connect()
+    result = c.get(path).json()
+    assert result["payload"]["state"] == "Interrupted"
+    assert result["payload"]["qa"] == "Inconclusive"
+    assert not result["valid"] and result["receipt"] is None
+    assert c.post("runs", json=body).json()["state"] == "Interrupted"
+    retry = {**body, "key": str(uuid4())}
+    assert c.post("runs", json=retry).status_code == 202
+    assert c.get("runs/" + retry["key"]).json()["valid"]
+
+
+def test_pages_preserve_unique_history(fixture):
+    c, connect, body = fixture
+    keys = [str(uuid4()) for _ in range(27)]
+    for key in keys:
+        assert c.post("runs", json={**body, "key": key}).status_code == 202
+    c = connect()
+    a = c.get("state").json()
+    b = c.get("state?offset=25").json()
+    assert a["more"] and not b["more"]
+    assert len(a["runs"]) == 25 and len(b["runs"]) == 2
+    assert [r["id"] for r in a["runs"] + b["runs"]] == keys[::-1]
+    assert a["counts"] == b["counts"] == {"Completed": 27}
+    assert c.get("state?offset=-1").status_code == 400
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ["package.json", "package.json"],
+        [],
+        ["unsupported.yaml"],
+        [f"file{i}.json" for i in range(9)],
+    ],
+)
+def test_bad_policy_does_not_replace_saved_policy(fixture, paths):
+    c, _, body = fixture
+    response = c.post("policies", json={"project": body["project"], "paths": paths})
+    assert response.status_code == 422
+    assert response.headers["x-request-id"]
+    assert c.get("state").json()["projects"][0]["policy"]["id"] == body["policy"]
+
+
+def test_uncommitted_worktree_edits_are_excluded(fixture, tmp_path):
+    c, _, body = fixture
+    (tmp_path / "source" / "package.json").write_text("invalid")
+    assert c.post("runs", json=body).status_code == 202
+    result = c.get("runs/" + body["key"]).json()
+    assert result["valid"] and result["payload"]["qa"] == "Passed"
+    assert result["payload"]["artifacts"][0]["bytes"] == 2

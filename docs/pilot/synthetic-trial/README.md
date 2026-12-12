@@ -47,3 +47,26 @@ ruff check scripts/preview_enterprise*.py
 ```
 
 Install, build, all three API trials, Chromium rehearsal and Ruff exited 0. No trial assertions were skipped. Seeds reproduce the scenario mix. Timestamps, IDs and concurrency results vary.
+
+## Follow-up browser and recovery checks
+
+Tested the installed Linux preview at c982329eb14d3b4d65a42bb98e1876cf411f2265. The separate GPT browser could not connect to the workspace loopback address. The following checks used Chromium in the same Linux environment as the application. No Windows or production acceptance is implied.
+
+| Check | Observed result |
+|---|---|
+| Preview API suite | 12 passed, 0 failed, 0 skipped, 3 warnings. Includes 27-run pagination, archive and restore, malformed policies, exclusion of uncommitted edits and simulated task interruption. |
+| Browser owner rehearsal | 12 isolated browser contexts gave the expected 7 QA passes and 5 QA failures. A separate lead saw no team records. Recreated lead-owned data returned 5 failed rows. |
+| Additional synthetic trial, seed 71891 | 12 owners completed both revisions and 24 local signatures verified. Standard launcher accepted 2 of 12 simultaneous submissions immediately. All 10 busy requests needed explicit retries. |
+| Launcher and dashboard | Created, renamed, archived and restored a project. Rejected YAML. Confirmed malformed JSON failed QA and a repaired commit passed. Restart rejected the old session and preserved both results. |
+| Receipt export | Separate CLI process accepted the valid download and rejected a wrong public key and altered QA. The key came from the temporary test installation. |
+| Responsive navigation | Eight sections at widths 320, 390, 768, 1024, 1440 and 1920 px. No document overflow, application error banner or uncaught browser error during navigation. |
+| Dashboard lint and TypeScript | Both exited 0. |
+
+Repeat the launcher rehearsal from the repository root after building the preview. Use a Python environment with preview dependencies and Playwright. The helper intercepts the default browser launch in a temporary directory. It starts and stops a real preview service.
+
+```bash
+python scripts/preview_launcher_browser.py --chromium /path/to/chromium
+PYTHONPATH=apps/control-plane:packages/workflo-schema/src python -m pytest --noconftest -q apps/control-plane/tests/test_preview.py
+```
+
+The API suite requires pytest and httpx. It runs separately from the V1 database fixtures. Interrupted work is simulated by raising an exception after the running state is stored. This does not measure recovery from power loss.
