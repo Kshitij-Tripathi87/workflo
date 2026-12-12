@@ -1,0 +1,14 @@
+PASS loopback TLS hostname validation and secure host-only session
+PASS 12/12 concurrent distinct socket IPs, independent accounts verified across replicas
+PASS one IP across two replicas, five allowed and one 429 despite changing headers
+PASS restart continuity, revocation and old-cookie rejection across replicas
+PASS bounded session store rejects overflow at 500 slots
+PASS damaged record, store failure, logout uncertainty and no catch-all forwarding
+PASS protected entry, opaque cookie, storage, origin and path checks
+PASS inbox, membership switch, project grant
+PASS real policy, admission, timeline, history, mobile width
+PASS delayed history discarded after workspace switch
+PASS stale account write rejection and session loss
+PASS direct route denial, grant removal, audit, logout
+PASS seven direct routes
+PASS offline logout hides both views without claiming revocation

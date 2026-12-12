@@ -1,0 +1,73 @@
+Recorded local commands. Start each section from wf007 on 7b680858218b296422a94f16da3c67f1de834448.
+Use isolated disposable directories and loopback-only ports. Never point these
+commands at an existing service or shared data. The browser and pytest sections
+use the same port sequentially. The test harness creates ephemeral keys locally.
+Credentials and database dumps are excluded from the evidence packet.
+
+# Production-mode local rehearsal requires initdb, pg_ctl, pg_dump, pg_restore,
+# psql, createdb, redis-server, openssl, Node and Python with project dependencies.
+# Build the dashboard first in a clean checkout with dependencies installed.
+cd apps/dashboard
+set -eu
+node --test tests/preflight.test.mjs >/tmp/node7 2>&1
+npm run lint >/tmp/lint7 2>&1
+node_modules/.bin/tsc --noEmit --incremental false >/tmp/type7 2>&1
+NEXT_TELEMETRY_DISABLED=1 npm run build >/tmp/build7 2>&1
+git restore -- next-env.d.ts tsconfig.json
+
+# Focused and full regression suite. Reuse isolated C6 temporary cluster with
+# wf_owner and workflo_runtime roles (see ../WF-002-C6/commands.log).
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55433/wfc WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55433/wfc
+pg_ctl -D /tmp/wfpgC -l /tmp/wfpgC/log -o "-k '' -h 127.0.0.1 -p 55433" start
+trap 'pg_ctl -D /tmp/wfpgC stop' EXIT
+dropdb --if-exists wfc
+createdb -O wf_owner wfc
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+python -m pytest -q tests/test_startup_guards.py tests/test_rate_limit.py tests/test_login_peer.py --tb=short >/tmp/focus7 2>&1
+python -m pytest -q -rs --tb=short --junitxml=/tmp/c7.xml >/tmp/full7 2>&1
+python -c 'import xml.etree.ElementTree as e;assert not e.parse("/tmp/c7.xml").findall(".//skipped")'
+
+
+# Local production-mode rehearsal creates an independent temporary cluster.
+export PATH="$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$HOME/.local/lib/python3.12/site-packages/redislite/bin:$PATH"
+python -u scripts/qualify_c7.py >/tmp/qual7 2>/tmp/err7
+
+# Earlier browser and outage scenarios, fresh isolated cluster.
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH
+initdb -D /tmp/wfpg7browser -U postgres -A trust --no-locale -E UTF8
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55433/wfc WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55433/wfc
+pg_ctl -D /tmp/wfpg7browser -l /tmp/wfpg7browser/log -o "-k '' -h 127.0.0.1 -p 55433" start
+trap 'pg_ctl -D /tmp/wfpg7browser stop' EXIT
+psql -v ON_ERROR_STOP=1 -c "create role wf_owner LOGIN NOSUPERUSER NOBYPASSRLS; create role workflo_runtime LOGIN NOSUPERUSER NOBYPASSRLS; create role wf_dashboard LOGIN NOSUPERUSER NOBYPASSRLS;"
+createdb -O wf_owner wf_sessions
+psql -v ON_ERROR_STOP=1 -d wf_sessions -U wf_owner -f ../dashboard/session-store.sql
+dropdb --if-exists wfc
+createdb -O wf_owner wfc
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+
+
+export LOGIN_PROXY_KEY_HEX=$(openssl rand -hex 32)
+MASTER_KEK_HEX=$(openssl rand -hex 32) TOKEN_LOOKUP_KEYS=1:$(openssl rand -hex 32) LOGIN_PROXY_PEERS=127.0.0.1 DATABASE_URL=$WORKFLO_TEST_POSTGRES_URL RLS_ENABLED=true python -m uvicorn app.main:app --no-proxy-headers --lifespan off --host 127.0.0.1 --port 8225 --no-access-log >/tmp/capi 2>&1 & cp_pid=$!
+trap 'kill "$cp_pid"; wait || true; pg_ctl -D /tmp/wfpg7browser stop' EXIT
+cd ../dashboard
+export WORKFLO_SESSION_KEY_HEX=$(openssl rand -hex 32) WORKFLO_SESSION_DATABASE=postgresql://wf_dashboard@127.0.0.1:55433/wf_sessions WORKFLO_CONTROL_ORIGIN=http://127.0.0.1:8225
+export CHROMIUM=/tmp/chromium
+for i in {1..60}; do if curl --noproxy '*' -s -o /dev/null http://127.0.0.1:8225/v1/health; then break; fi; sleep 0.25; done
+python -u tests/login_capacity.py >/tmp/browser7 2>&1
+
+
+
+# Source hygiene
+ruff check scripts/qualify_c7.py apps/control-plane/app/{core/rate_limit,core/startup_guards,qualification_probe}.py apps/control-plane/tests/test_startup_guards.py
+git diff --check 1234b6660d86b2c703ff6c190c10058fc0d364fa 7b680858218b296422a94f16da3c67f1de834448

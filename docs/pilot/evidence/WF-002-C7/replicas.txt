@@ -1,0 +1,13 @@
+PASS unexpected dashboard role membership blocks startup
+PASS control readiness {'ready': True}
+PASS 12 distinct TLS logins across two API and two dashboard processes
+PASS shared quota with forged headers [200, 200, 200, 200, 200, 429]
+PASS dashboard readiness distinguishes healthy and rejected configurations
+PASS restore control tables 25 table and sequence digest a30100ce39b21caa4ee54538608071078d1a04ed285fab9085257ae272c90ae6
+PASS restore sessions tables 1 table and sequence digest 59f9520f557a9086cd7bb449cc9c517a7f73a5a6247db4c89674392fdfd03dae
+PASS wrong session database and wrong key block startup
+PASS isolated key recovery and restored identity lookup
+PASS cold key rotation rejects old cookie and accepts fresh login
+PASS Redis outage denies authentication
+PASS control readiness {'ready': False, 'failed': 'quota'}
+PASS Redis outage prevents API startup
