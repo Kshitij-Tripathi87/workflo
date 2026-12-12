@@ -23,6 +23,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -38,7 +48,25 @@ jobs:
           pip install -e ./packages/workflo-utils
           pip install -e ./packages/sandbox-isolation
           pip install -e ./apps/sandbox-executor
-          pip install -e "./apps/control-plane[dev]"
-      - name: Run tests
+          pip install -e "./apps/control-plane[dev,postgres]"
+      - name: Test shared workspace on disposable PostgreSQL
+        working-directory: apps/control-plane
+        env:
+          PGHOST: 127.0.0.1
+          PGPASSWORD: isolated-ci-only
+          WORKFLO_TEST_OWNER_DSN: postgresql+asyncpg://wf_owner:isolated-ci-only@127.0.0.1/workflo_test
+          WORKFLO_TEST_POSTGRES_URL: postgresql+asyncpg://workflo_runtime:isolated-ci-only@127.0.0.1/workflo_test
         run: |
-          cd apps/control-plane && pytest -v
+          psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE wf_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'isolated-ci-only';
+          CREATE ROLE workflo_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'isolated-ci-only';
+          CREATE DATABASE workflo_test OWNER wf_owner;
+          SQL
+          DATABASE_URL="$WORKFLO_TEST_OWNER_DSN" python -m app.db.bootstrap_schema
+          DATABASE_URL="$WORKFLO_TEST_OWNER_DSN" python -m app.db.bootstrap_schema
+          psql -U wf_owner -d workflo_test -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime;
+          REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;
+          SQL
+          python -m pytest -q -rs --junitxml=/tmp/control.xml
+          python -c 'import xml.etree.ElementTree as ET; assert not ET.parse("/tmp/control.xml").findall(".//skipped")'

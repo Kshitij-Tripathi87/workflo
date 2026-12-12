@@ -32,6 +32,7 @@ def _production_settings(**overrides) -> Settings:
     """Settings object in a fully *valid* production posture, then overridden."""
     base: dict = {
         "environment": "production",
+        "token_lookup_keys": "1:" + "c5" * 32,
         "jwt_secret": VALID_SECRET,
         "rls_enabled": True,
         "master_kek_hex": VALID_KEK_HEX,

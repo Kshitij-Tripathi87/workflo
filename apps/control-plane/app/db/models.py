@@ -188,7 +188,14 @@ class OAuthToken(Base):
 
     user: Mapped["User"] = relationship(back_populates="oauth_tokens")
 
-    # Index for token lookup by refresh token hash
+    token_format_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    access_digest: Mapped[str | None] = mapped_column(String(64))
+    refresh_digest: Mapped[str | None] = mapped_column(String(64))
+    lookup_version: Mapped[int | None] = mapped_column(Integer)
+    family_id: Mapped[str | None] = mapped_column(String(36))
+    refresh_revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    refresh_consumed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
     __table_args__ = ()
 
 
