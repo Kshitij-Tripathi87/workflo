@@ -15,6 +15,7 @@ OAuth 2.0 Device Authorization Grant (RFC 8628) endpoints:
 - POST /v1/auth/token/revoke       — Revoke token
 """
 
+import asyncio
 from uuid import uuid4
 from datetime import datetime
 from typing import Optional
@@ -677,7 +678,11 @@ async def login(
     """
     # Resolve trusted dashboard attribution before applying the existing quota.
     client_host = login_peer(request, email, password)
-    if not _check_login_rate_limit(client_host):
+    try:
+        allowed = await asyncio.to_thread(_check_login_rate_limit, client_host)
+    except Exception:
+        raise HTTPException(503, "Login quota unavailable") from None
+    if not allowed:
         raise HTTPException(
             status_code=429,
             detail="Too many login attempts. Try again in 5 minutes.",

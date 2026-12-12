@@ -7,7 +7,7 @@ Two backends behind one interface:
                          ``project_id``, caller IP, ...). A cold restart
                          resets limits — acceptable for single-instance
                          deployments; HA deployments must use Redis.
-  RedisRateLimiter     — multi-instance. Fixed window via INCR+EXPIRE,
+  RedisRateLimiter     — multi-instance. Sliding window for login, fixed for other quotas,
                          so limits hold across control-plane replicas
                          (INCR is atomic server-side).
 
@@ -19,9 +19,10 @@ tenant context exists).
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
-from typing import Optional, Protocol
+from typing import Protocol
 
 from app.core.config import settings
 
@@ -62,15 +63,43 @@ class InMemoryRateLimiter:
             self._buckets.clear()
 
 
+# Use server time and a unique member per admission. The sorted set holds at
+# most five live login attempts. Denials never extend the oldest attempt.
+_LOGIN = """
+local t = redis.call('TIME')
+local now = tonumber(t[1])*1000 + math.floor(tonumber(t[2])/1000)
+local window = tonumber(ARGV[2])*1000
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now-window)
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[1]) then
+    local first = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+    return math.max(1, math.ceil((tonumber(first[2])+window-now)/1000))
+end
+redis.call('ZADD', KEYS[1], now, ARGV[3])
+redis.call('PEXPIRE', KEYS[1], window)
+return 0
+"""
+
+
 class RedisRateLimiter:
-    """Fixed-window limiter on shared Redis (multi-instance safe)."""
+    """Atomic login quota shared across API processes."""
 
     def __init__(self, redis_url: str) -> None:
         import redis as redis_lib
+        from redis.backoff import NoBackoff
+        from redis.retry import Retry
 
-        self._client = redis_lib.Redis.from_url(redis_url)
+        tls = {"ssl_check_hostname": True, "ssl_cert_reqs": "required"} if redis_url.startswith("rediss://") else {}
+        self._client = redis_lib.Redis.from_url(
+            redis_url, socket_connect_timeout=2, socket_timeout=2,
+            retry=Retry(NoBackoff(), 0), **tls,
+        )
 
     def hit(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        if key.startswith("auth.login:"):
+            wait = int(self._client.eval(
+                _LOGIN, 1, f"rl:sliding:{key}", limit, window_seconds, secrets.token_hex(16)
+            ))
+            return wait == 0, wait
         rkey = f"rl:{key}"
         # INCR is atomic; the first hit of a window sets its TTL.
         count = int(self._client.incr(rkey))
@@ -82,7 +111,7 @@ class RedisRateLimiter:
         return True, 0
 
 
-_limiter: Optional[RateLimiter] = None
+_limiter: RateLimiter | None = None
 _limiter_lock = threading.Lock()
 
 
@@ -97,6 +126,19 @@ def get_rate_limiter() -> RateLimiter:
                 else:
                     _limiter = InMemoryRateLimiter()
     return _limiter
+
+
+def verify_shared_limiter() -> None:
+    """Exercise the actual quota script, including required Redis ACLs."""
+    try:
+        limiter = get_rate_limiter()
+        if not isinstance(limiter, RedisRateLimiter):
+            raise TypeError
+        key = "auth.login:probe:" + secrets.token_hex(16)
+        if not limiter.hit(key, 1, 5)[0] or limiter.hit(key, 1, 5)[0]:
+            raise RuntimeError
+    except Exception:  # noqa: BLE001 - suppress connection details in startup logs
+        raise RuntimeError("Shared login quota unavailable") from None
 
 
 def reset_rate_limits() -> None:

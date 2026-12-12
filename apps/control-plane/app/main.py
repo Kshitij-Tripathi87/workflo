@@ -40,6 +40,9 @@ async def lifespan(app: FastAPI):
     # the API runtime then verifies actual PostgreSQL RLS state using its
     # separate non-owner, non-superuser role before accepting any traffic.
     if is_production(settings):
+        from app.core.rate_limit import verify_shared_limiter
+
+        await asyncio.to_thread(verify_shared_limiter)
         await verify_production_database()
         from app.db.database import async_session_factory
         from app.services.oauth_token_service import verify_key_overlap

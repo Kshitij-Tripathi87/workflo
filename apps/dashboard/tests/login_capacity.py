@@ -26,7 +26,9 @@ read = {"path": "/v1/workspaces", "method": "GET"}
 def node(origin, verify=True, **extra):
     process = subprocess.Popen(
         ["node", "ingress.mjs"],
-        env=dict(os.environ, WORKFLO_DASHBOARD_ORIGIN=origin, **extra),
+        env=dict(
+            os.environ, WORKFLO_DASHBOARD_ORIGIN=origin, WORKFLO_LOCAL_TEST="1", **extra
+        ),
     )
     try:
         for _ in range(100):
