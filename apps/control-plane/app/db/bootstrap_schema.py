@@ -15,6 +15,7 @@ must then use a distinct non-owner role with neither SUPERUSER nor BYPASSRLS.
 from __future__ import annotations
 
 import asyncio
+from sqlalchemy import text
 from pathlib import Path
 
 from sqlalchemy import text
@@ -28,8 +29,7 @@ async def bootstrap_schema() -> None:
     if engine.dialect.name != "postgresql":
         raise RuntimeError("schema bootstrap is PostgreSQL-only")
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+
 
     # In a source checkout, the SQL is next to the control-plane project.
     # In the container image, the package is installed into site-packages and
@@ -47,6 +47,13 @@ async def bootstrap_schema() -> None:
     # asyncpg supports executing a multi-statement SQL script when no bind
     # parameters are passed. Keep BEGIN/COMMIT from the reviewed SQL file so
     # the RLS policy changes are applied atomically.
+    async with engine.begin() as conn:
+        await conn.execute(text("SELECT pg_advisory_xact_lock(720261210)"))
+        await conn.run_sync(Base.metadata.create_all)
+        raw = await conn.get_raw_connection()
+        from app.db.migration_runner import migrate
+        await migrate(raw.driver_connection, sql_path.parent.parent / "migrations")
+
     async with engine.connect() as conn:
         raw = await conn.get_raw_connection()
         driver = raw.driver_connection

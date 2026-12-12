@@ -38,6 +38,13 @@ async def _own_org(authorization: Optional[str], db: AsyncSession) -> tuple:
     token, user = await verify_bearer_token(authorization, db)
     if not user.org_id:
         raise HTTPException(status_code=404, detail="No organization for this account")
+    if db.get_bind().dialect.name == "postgresql":
+        from app.api.v1.workspaces import context, authorize
+
+        if "workflo:workspace" not in token.scopes:
+            raise HTTPException(403, "Interactive account required")
+        await context(db, user.id)
+        await authorize(db, user.id, user.org_id, "organization.manage")
     org = await db.get(Organization, user.org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")

@@ -21,6 +21,7 @@ from app.api.v1.key_provisioning import router as key_provisioning_router
 from app.api.v1.inference import router as inference_router
 from app.api.v1.voice import router as voice_router
 from app.api.v1.orgs import router as orgs_router
+from app.api.v1.workspaces import router as workspaces_router
 from app.api.oauth import router as oauth_router
 from app.db.database import init_db, get_db, verify_production_database
 from app.db.queue import run_queue
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     app.include_router(keys_router, prefix="/v1", tags=["keys"])
     app.include_router(artifacts_router, prefix="/v1", tags=["artifacts"])
     app.include_router(audit_router, prefix="/v1", tags=["audit"])
+    app.include_router(workspaces_router, prefix="/v1")
     app.include_router(orgs_router, prefix="/v1", tags=["orgs"])
     app.include_router(auth_router, prefix="/v1", tags=["auth"])
     app.include_router(key_provisioning_router, prefix="/v1", tags=["key-provisioning"])
@@ -190,7 +192,7 @@ def create_app() -> FastAPI:
                 message="You must be signed in to authorize a device. Return to the login page and sign in first.",
             ))
 
-        stmt = select(DeviceCode).where(DeviceCode.user_code == user_code)
+        stmt = select(DeviceCode).where(DeviceCode.user_code == user_code).with_for_update()
         result = await db.execute(stmt)
         dc = result.scalar_one_or_none()
 

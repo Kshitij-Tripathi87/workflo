@@ -44,8 +44,9 @@ class ApiKeyService:
             scopes=scopes or ["run_tests", "read_reports"],
         )
         self.db.add(record)
-        await self.db.commit()
+        await self.db.flush()
         await self.db.refresh(record)
+        await self.db.commit()
 
         return raw_key, record
 
