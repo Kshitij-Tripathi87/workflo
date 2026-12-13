@@ -1,0 +1,9 @@
+PASS PostgreSQL and dedicated session schema, migrations 3
+PASS authenticated Redis
+PASS C7 API and dashboard probes
+PASS API health and dashboard HTTPS https://127.0.0.1:3247
+PASS browser sign-in and protected session cookie
+PASS authenticated workspace identity
+PASS project API identity and rendered name
+PASS confirmed logout and reload
+PASS revoked cookie denied workspace access

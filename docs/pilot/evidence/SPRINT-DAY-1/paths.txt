@@ -1,0 +1,5 @@
+docs/pilot/LOCAL-WORKSPACE.md
+scripts/local_smoke.py
+scripts/local_workflo.py
+scripts/requirements-local.txt
+scripts/test_local_workflo.py

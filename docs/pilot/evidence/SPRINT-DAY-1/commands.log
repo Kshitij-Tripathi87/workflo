@@ -1,0 +1,83 @@
+Day 1 local command record. Run from sprint worktree unless noted. This is a ledger, not a script to run against an existing database. Values are generated at runtime. Scratch paths are session-specific.
+
+# From workflo, after recording status and HEAD for all six worktrees
+git fetch origin refs/heads/sprint/five-day-product:refs/remotes/origin/sprint/five-day-product
+git worktree add --track -b sprint/five-day-product ../workflo-five-day-product origin/sprint/five-day-product
+cd ../workflo-five-day-product
+git rev-parse HEAD
+git status -sb
+
+# Initial environment and Compose parser
+python -m venv --system-site-packages .venv
+.venv/bin/pip install --disable-pip-version-check --only-binary=:all: pgserver redislite redis asyncpg sqlalchemy aiosqlite alembic pydantic-settings argon2-cffi pytest-asyncio ruff 'fastapi>=0.115' 'uvicorn[standard]' python-multipart
+python -m pip install --target /tmp/wfcompose --no-deps docker-compose==1.29.2 docker==6.1.3 docopt python-dotenv dockerpty texttable distro websocket-client jsonschema==3.2.0 pyrsistent
+python -m pip install --target /tmp/wfcompose requests six PyYAML attrs packaging
+PYTHONPATH=/tmp/wfcompose python -m compose config -q
+PYTHONPATH=/tmp/wfcompose python -m compose config --services
+
+# Dashboard tests and build used a separate copy of the frozen C7 dependencies
+cd apps/dashboard
+cp -a ../../../wf007/apps/dashboard/node_modules .
+node --test tests/preflight.test.mjs
+npm run lint
+node_modules/.bin/tsc --noEmit --incremental false
+NEXT_TELEMETRY_DISABLED=1 npm run build
+cd ../..
+# Only generated Next edits reversed after inspecting the clean-start diff
+git diff -- apps/dashboard/next-env.d.ts apps/dashboard/tsconfig.json | git apply -R
+
+# Isolated lockfile check
+mkdir -p /tmp/day1npm
+cp apps/dashboard/package*.json /tmp/day1npm/
+(cd /tmp/day1npm && npm ci --dry-run --no-fund --no-audit)
+(cd /tmp/day1npm && npm ci --no-audit --no-fund --fetch-retries 1)
+
+# Local Chromium because installed system wrapper was missing its binary
+mkdir -p /tmp/wf-browser
+(cd /tmp/wf-browser && npm install --no-audit --no-fund @sparticuz/chromium && node --input-type=module -e "import c from '@sparticuz/chromium';console.log(await c.executablePath())")
+
+# Focused suite
+(source .venv/bin/activate; p=$PWD/.venv/lib/python3.12/site-packages; export PATH=$p/pgserver/pginstall/bin:$p/redislite/bin:$PATH PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane; cd apps/control-plane; python -m pytest -q tests/test_startup_guards.py tests/test_rate_limit.py tests/test_login_peer.py --tb=short)
+
+# Full suite via bash /tmp/reg1.sh, separate transient cluster. Do not reuse for the dashboard.
+set -e
+source .venv/bin/activate; p=$PWD/.venv/lib/python3.12/site-packages; export PATH=$p/pgserver/pginstall/bin:$p/redislite/bin:$PATH PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane;
+dbdir=$(mktemp -d)
+export PGHOST=127.0.0.1 PGPORT=56431 PGUSER=postgres PGDATABASE=postgres
+export PGPASSWORD=$(openssl rand -hex 32)
+printf '%s\n' "$PGPASSWORD" >"$dbdir/admin"
+initdb -D "$dbdir/cluster" -U postgres --pwfile="$dbdir/admin" -A scram-sha-256 --no-locale -E UTF8
+pg_ctl -D "$dbdir/cluster" -l "$dbdir/log" -o "-k '' -h 127.0.0.1 -p 56431" start
+trap 'pg_ctl -D "$dbdir/cluster" stop' EXIT
+psql -v ON_ERROR_STOP=1 <<SQL
+CREATE ROLE wf_owner LOGIN PASSWORD '$PGPASSWORD';
+CREATE ROLE workflo_runtime LOGIN PASSWORD '$PGPASSWORD';
+CREATE DATABASE wfc OWNER wf_owner;
+SQL
+export WORKFLO_TEST_OWNER_DSN="postgresql+asyncpg://wf_owner:$PGPASSWORD@127.0.0.1:56431/wfc" WORKFLO_TEST_POSTGRES_URL="postgresql+asyncpg://workflo_runtime:$PGPASSWORD@127.0.0.1:56431/wfc"
+cd apps/control-plane
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+python -m pytest -q -rs --tb=short --junitxml=/tmp/wfday1.xml
+
+# Local launcher regressions and fresh isolated Python install
+.venv/bin/python -m unittest discover -s scripts -p test_local_workflo.py
+.venv/bin/ruff check scripts/{local_smoke,local_workflo,test_local_workflo}.py
+.venv/bin/ruff format --check scripts/{local_smoke,local_workflo,test_local_workflo}.py
+python -m venv /tmp/day1clean
+/tmp/day1clean/bin/pip install --only-binary=:all: -r scripts/requirements-local.txt
+/tmp/day1clean/bin/pip check
+
+# Fresh and restarted services
+set -e
+export HOME=$(mktemp -d)
+CHROMIUM=/tmp/chromium /tmp/day1clean/bin/python -u scripts/local_workflo.py --smoke
+sha256sum "$HOME/.local/state/workflo-five-day/owner.json" "$HOME/.local/state/workflo-five-day/keys.json" >"$HOME/before"
+CHROMIUM=/tmp/chromium /tmp/day1clean/bin/python -u scripts/local_workflo.py --smoke
+sha256sum -c "$HOME/before" --quiet
+echo "PASS unchanged owner and keys after restart"
+/tmp/day1clean/bin/python -m unittest discover -s scripts -p test_local_workflo.py
+
+# Fresh smoke repeated from committed implementation
+export HOME=$(mktemp -d)
+CHROMIUM=/tmp/chromium /tmp/day1clean/bin/python -u scripts/local_workflo.py --smoke
