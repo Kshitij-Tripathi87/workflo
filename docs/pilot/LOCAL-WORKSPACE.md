@@ -57,3 +57,25 @@ All generated development state lives in the private directory `~/.local/state/w
 - If the dashboard build is missing or stale, rebuild before startup. Never replace the ingress launcher with plain next start.
 
 This local flow does not qualify external routing, production recovery, guest execution, teardown or receipt trust.
+
+## Exercise a project and inspect admission
+
+Keep the launcher running. In a second terminal on the same machine, from the repository root, run
+
+```bash
+.venv/bin/python -u scripts/local_journey.py
+```
+
+Use the same HOME as the launcher. If you use an installed Chromium, set CHROMIUM in the second terminal too. This is a development exercise for a disposable local profile. Each invocation creates two synthetic accounts, a project, a permanent test policy with a synthetic image digest and pool UUID, and one queued run. It uses two of the five allowed logins per 300 seconds. It never enrolls a runner. Do not point it at a customer environment.
+
+The Owner invites the existing Developer by UUID and grants project access. Under **Projects**, review the pinned repository, image and pool. The Developer selects the project, opens **Runs** and submits the checkout's full Git SHA. The script checks replay, conflict, role restrictions, export, mobile width and denial after grant removal. Its last line identifies a private folder containing admission.json and inspection.json. The exercise leaves the test accounts separate from the launcher's original owner.
+
+For a manual inspection, open **Runs**, select a run and click **Export admission record**. From the repository root pass the saved JSON to the local agent.
+
+```bash
+.venv/bin/python scripts/local_admission_agent.py /path/to/workflo-run.json
+```
+
+The agent makes one fixed read through the worker ToolGateway and compares canonical policy and request digests against the admission event. It accepts no commands from the file and uses no model or remote service. A nonzero exit means consistency could not be confirmed. Reopen the run from its current history page if it moved during pagination. The export includes at most the latest 100 events. If admission has fallen outside that window the check cannot pass.
+
+This is a local consistency check on unsigned data. It cannot authenticate the source of a record, establish the existence of the commit, verify a claimed run ID or detect a complete rewrite with recomputed digests. An admitted run can remain queued indefinitely without a runner. No application test, guest isolation, teardown or receipt is attested.

@@ -144,3 +144,10 @@ class TestEveryAttemptRecorded:
         # Sequence integrity — a hostile agent can't hide an attempt by
         # renumbering; the host's monotonic seq is the cross-check (F-6).
         assert [r["seq"] for r in records] == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("tool", ["read_file", "list_files"])
+def test_relative_paths_denied_inside_allowed_root(gateway, tmp_path, monkeypatch, tool):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("workflo_worker.agent_tools.ALLOWED_FILE_ROOTS", (str(tmp_path),))
+    assert gateway.call(tool, {"path": "sample.txt"})["denied"] is True

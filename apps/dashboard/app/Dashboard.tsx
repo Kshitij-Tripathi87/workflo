@@ -54,6 +54,7 @@ type Detail = Omit<Run, "commit" | "started_at"> & {
   events: {
     id: number;
     kind: string;
+    digest: string;
     actor: string;
     occurred_at: string;
     attempt_id: string;
@@ -754,7 +755,17 @@ function Projects({
                     {pin.policy.profile} · Queue limit {pin.policy.queue_limit}{" "}
                     · {pin.policy.timeout_seconds}s timeout
                   </p>
-                  <code>{pin.digest}</code>
+                  <details className="wf-proof">
+                    <summary>Inspect pinned policy</summary>
+                    <dl>
+                      <dt>Policy digest</dt><dd><code>{pin.digest}</code></dd>
+                      <dt>Image digest</dt><dd><code>{pin.policy.image}</code></dd>
+                      <dt>Runner pool</dt><dd><code>{pin.policy.pool}</code></dd>
+                    </dl>
+                  </details>
+                  <Link href={`/runs?org=${ctx.me.org_id}&project=${p.id}`}>
+                    {ctx.me.role === "developer" ? "Submit a change" : "View project runs"} <ArrowRight size={14} />
+                  </Link>
                 </>
               ) : admin ? (
                 <>
@@ -781,16 +792,17 @@ function Projects({
                       <input
                         name="repository"
                         placeholder="owner/repository"
+                        pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,38}/[A-Za-z0-9][A-Za-z0-9._\-]{0,99}"
                         required
                       />
                     </label>
                     <label>
                       Image digest
-                      <input name="image" placeholder="sha256:…" required />
+                      <input name="image" pattern="sha256:[a-f0-9]{64}" placeholder="sha256:…" required />
                     </label>
                     <label>
                       Pool UUID
-                      <input name="pool" required />
+                      <input name="pool" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" required />
                     </label>
                     <label>
                       Queue limit
@@ -899,6 +911,12 @@ function Submit({
       <p>
         {pin.policy.repository} · {pin.policy.profile}
       </p>
+      <details className="wf-proof">
+        <summary>Review submission policy</summary>
+        <code>{pin.digest}</code>
+        <p>Timeout {pin.policy.timeout_seconds}s · Queue limit {pin.policy.queue_limit}</p>
+      </details>
+      <p>Use the full Git SHA. Admission records this revision without verifying its contents.</p>
       <Action
         label="Submit run"
         run={async f => {
@@ -930,7 +948,7 @@ function Submit({
           <input
             required
             name="commit"
-            pattern="[a-f0-9]{40}"
+            pattern="(?!0{40})[a-f0-9]{40}"
             placeholder="40 lowercase hexadecimal characters"
           />
         </label>
@@ -938,6 +956,52 @@ function Submit({
     </>
   );
 }
+function RecordExport({ run, project, ctx, query, offset }: {
+  run: Detail; project: SharedProject; ctx: Context; query: string; offset: string;
+}) {
+  return (
+    <Load<{ items: Run[] }> path={`/v2/runs?${query}&limit=20&offset=${offset}`}>
+      {history => {
+        const row = history.items.find(item => item.id === run.id);
+        if (!row || row.attempt_id !== run.attempt_id || row.state !== run.state)
+          return <Empty>History changed. Reopen this run from its current history page to export.</Empty>;
+        return (
+          <Load<Pin | null> path={policyUrl(ctx, project)}>
+            {pin => {
+              if (!pin) return <Empty>Policy unavailable. Export is disabled.</Empty>;
+              const record = {
+                format: "workflo.admission.v1", run_id: run.id,
+                project_id: project.id, commit: row.commit, policy: pin.policy,
+                policy_digest: pin.digest, attempt_id: run.attempt_id,
+                attempt_number: run.attempt_number, state: run.state,
+                events: run.events.map(({ kind, attempt_id, digest, occurred_at }) =>
+                  ({ kind, attempt_id, digest, occurred_at })),
+                receipt: null, trust: "unverified",
+              };
+              return (
+                <div className="wf-source">
+                  <b>{pin.policy.repository}</b>
+                  <code>{row.commit}</code>
+                  <small>Policy digest</small><code>{pin.digest}</code>
+                  <button onClick={() => {
+                    const file = new Blob([JSON.stringify(record, null, 2)], {type: "application/json"});
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(file);
+                    a.download = `workflo-${run.id}.json`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                  }}>Export admission record</button>
+                  <small>Unsigned JSON · Up to 100 latest protocol events · No receipt</small>
+                </div>
+              );
+            }}
+          </Load>
+        );
+      }}
+    </Load>
+  );
+}
+
 function Runs({
   ctx,
   project,
@@ -967,20 +1031,22 @@ function Runs({
               <b>
                 {states[run.state] ?? run.state} · Attempt {run.attempt_number}
               </b>
-              <p>
-                Protocol status only. Application execution and isolation are
-                unverified.
-              </p>
-              <p>
-                Execution: {run.summary_json?.execution ?? "unconfirmed"} · QA:{" "}
-                {run.summary_json?.qa ?? "unknown"} · Trust:{" "}
-                {run.summary_json?.trust ?? "unknown"}
-              </p>
+              <div className="wf-outcomes">
+                <div>Execution<strong>{run.state === "ready" ? "Queued" : run.summary_json?.execution ?? "Unconfirmed"}</strong></div>
+                <div>QA<strong>{run.summary_json?.qa ?? "Not evaluated"}</strong></div>
+                <div>Trust<strong>Unverified</strong></div>
+                <div>Receipt<strong>Unavailable</strong></div>
+              </div>
+              <p>{run.state === "ready" ? "Waiting for a runner to claim this attempt. No test result is available for it." : "Protocol status only. Application execution and isolation are unverified."}</p>
+              <RecordExport run={run} project={project} ctx={ctx} query={query}
+                offset={/^[0-9]{1,9}$/.test(params.get("offset") ?? "") ? params.get("offset")! : "0"} />
+              <h2>Protocol events</h2>
               {run.events.map(e => (
                 <div className="wf-row" key={e.id}>
                   <Clock3 size={16} />
                   <div>
                     <b>{e.kind}</b>
+                    <details className="wf-proof"><summary>Event digest</summary><code>{e.digest}</code></details>
                     <small>
                       Attempt {short(e.attempt_id)} · {e.actor}
                     </small>
@@ -1031,7 +1097,7 @@ function Runs({
                     {rows.map(r => (
                       <tr key={r.id}>
                         <td>
-                          <Link href={link + "&run=" + r.id}>
+                          <Link href={link + "&run=" + r.id + "&offset=" + offset}>
                             {short(r.id)}
                           </Link>
                         </td>

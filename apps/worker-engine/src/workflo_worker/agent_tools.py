@@ -223,6 +223,8 @@ class ToolGateway:
 
     def _list_files(self, args: dict) -> dict:
         root = Path(str(args.get("path", "/workspace/repo")))
+        if not root.is_absolute():
+            raise ToolDenied("list_files", "absolute path required")
         resolved = Path(os.path.realpath(str(root)))
         if not _path_allowed(resolved):
             raise ToolDenied("list_files", f"path outside approved roots: {root}")
@@ -246,6 +248,8 @@ class ToolGateway:
         path_arg = str(args.get("path", ""))
         if not path_arg:
             raise ToolError("read_file", "path required")
+        if not Path(path_arg).is_absolute():
+            raise ToolDenied("read_file", "absolute path required")
         resolved = Path(os.path.realpath(path_arg))
         if not _path_allowed(resolved):
             raise ToolDenied("read_file", f"path outside approved roots: {path_arg}")
