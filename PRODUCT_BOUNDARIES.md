@@ -48,6 +48,27 @@ fleet in Phase 0. The approved production isolation requirement is
 [ADR-0022](docs/adr/ADR-0022-microvm-boundary.md); ownership choices in
 [ADR-0015](docs/adr/ADR-0015-canonical-contracts-home.md) still require ratification.
 
+## Five-day product sprint · 13–17 December 2026
+
+The product lead's Day 2 directive for `sprint/five-day-product` permits
+improvements within the existing shared workspace screens in `apps/dashboard`.
+The freeze on new screens remains in effect. The [Day 1 baseline](docs/pilot/evidence/SPRINT-DAY-1/REPORT.md)
+establishes local authenticated access only.
+
+- Connect the existing Projects and Runs views through repository configuration,
+  immutable policy pinning, exact commit submission, history and run inspection.
+  Improve responsive layout, accessibility, loading, empty and error states.
+- Preserve server authorization. Only Owner and Admin pin dispatch policies.
+  Only Developer submits runs. Keep the desktop preview and its signer separate.
+- Show actual admission and lifecycle data. A queued run without execution
+  evidence has QA not evaluated and trust unverified. Do not infer the cause
+  of a queue delay, fabricate results or treat development execution as strict
+  isolation. Show missing evidence and receipts explicitly.
+
+This scope grants no release, deployment or KVM host access. Self-hosted pilot
+acceptance still requires an actual container startup and authenticated workflow
+test. The other security, recovery and execution gates remain in force.
+
 ## Maintained surfaces
 
 | Path | What it is | Evidence it is live |
