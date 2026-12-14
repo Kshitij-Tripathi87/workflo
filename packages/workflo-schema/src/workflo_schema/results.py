@@ -69,6 +69,14 @@ class RunSummary(BaseModel):
     deselected: int = 0
     positive_controls_passed: int = 0
     duration_seconds: float = 0.0
+    pytest_exit_code: Optional[int] = Field(
+        default=None,
+        description="Exit status returned by pytest; distinct from the worker/container process exit status.",
+    )
+    pytest_timed_out: bool = Field(
+        default=False,
+        description="True when pytest exceeded its own configured execution timeout.",
+    )
     soc2_controls: list[str] = Field(default_factory=list)
     findings: list[dict] = Field(default_factory=list)
     collection_error: Optional[str] = Field(
