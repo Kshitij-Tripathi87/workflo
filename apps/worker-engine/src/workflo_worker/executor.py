@@ -221,7 +221,9 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
     # nothing collected. In both latter cases the repo's tests never really
     # ran — say so instead of reporting a clean 0/0.
     pytest_error: Optional[str] = None
-    if proc is not None and proc.returncode >= 2:
+    if pytest_timed_out:
+        pytest_error = "pytest exceeded its configured execution timeout"
+    elif proc is not None and proc.returncode >= 2:
         pytest_error = f"pytest exited {proc.returncode} (collection/internal error)"
     elif proc is not None and proc.returncode != 0 and summary.total == 0:
         pytest_error = f"pytest exited {proc.returncode} with 0 tests collected"
