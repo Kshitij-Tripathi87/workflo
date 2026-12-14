@@ -1,7 +1,7 @@
 """Tests for result models."""
 import json
 from datetime import datetime
-from workflo_schema import TestResult, RunSummary, Finding
+from workflo_schema import TestResult, TestCaseResult, RunSummary, Finding
 
 
 class TestFindingModel:
@@ -138,3 +138,48 @@ class TestRunSummary:
         assert reloaded.skipped == 1
         assert reloaded.duration_seconds == 42.0
         assert reloaded.pass_rate_pct == 90.0
+
+class TestCaseResultContract:
+    def test_serializes_only_bounded_outcome_fields(self):
+        result = TestCaseResult(
+            nodeid="tests/test_api.py::test_login",
+            status="failed",
+            duration_ms=125,
+        )
+        assert result.model_dump(mode="json") == {
+            "nodeid": "tests/test_api.py::test_login",
+            "status": "failed",
+            "duration_ms": 125,
+        }
+
+    def test_rejects_unknown_status_and_negative_duration(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            TestCaseResult(
+                nodeid="tests/test_api.py::test_login",
+                status="pending",
+                duration_ms=10,
+            )
+        with pytest.raises(ValidationError):
+            TestCaseResult(
+                nodeid="tests/test_api.py::test_login",
+                status="passed",
+                duration_ms=-1,
+            )
+
+    def test_run_summary_rejects_more_than_250_case_details(self):
+        import pytest
+        from pydantic import ValidationError
+
+        cases = [
+            {
+                "nodeid": f"tests/test_many.py::test_{index}",
+                "status": "passed",
+                "duration_ms": 1,
+            }
+            for index in range(251)
+        ]
+        with pytest.raises(ValidationError):
+            RunSummary(test_results=cases)
