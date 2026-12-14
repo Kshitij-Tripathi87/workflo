@@ -742,6 +742,27 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
             await runner.claim()
 
 
+async def test_claim_fails_closed_when_assignment_signer_missing(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    monkeypatch.setattr(settings, "runner_assignment_signing_private_key_hex", "")
+
+    response = await runner.request(
+        "/v2/runner/claims", WIRE, key="missing-assignment-signer"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "ASSIGNMENT_SIGNING_UNAVAILABLE"
+
+    # The failed response must not strand an unsigned lease in the outbox.
+    monkeypatch.setattr(
+        settings,
+        "runner_assignment_signing_private_key_hex",
+        bytes(range(32)).hex(),
+    )
+    assignment = await runner.claim(key="missing-assignment-signer")
+    assert assignment is not None
+
+
 async def test_assignment_signature_rejects_body_tampering(workspace, monkeypatch):
     runner, _ = await workspace.runner()
     await workspace.submit()
