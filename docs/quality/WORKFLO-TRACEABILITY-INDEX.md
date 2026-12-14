@@ -81,7 +81,7 @@ Test IDs are acceptance requirements, not existing test names or completed runs.
 
 ## 5. Test case inventory count
 
-The version 1.0 catalogue defines **259 individually numbered acceptance cases**, across:
+The version 1.0 catalogue defines **259 individually numbered acceptance cases** plus **23 versioned test fixtures**, across:
 - contracts: 10;
 - identity: 9;
 - tenancy: 8;
