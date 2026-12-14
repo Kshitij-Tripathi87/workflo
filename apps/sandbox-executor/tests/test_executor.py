@@ -374,6 +374,48 @@ class TestDockerRunner:
             kill_container("nonexistent-id")  # must not raise
 
 
+class TestDockerCancellation:
+    def test_wait_container_collects_logs_and_removes_on_cancellation(self):
+        import threading
+
+        from workflo_executor.docker_runner import wait_container
+
+        cancel = threading.Event()
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if cmd[1] == "inspect":
+                cancel.set()
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="running 0", stderr=""
+                )
+            if cmd[1] == "logs":
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="partial test output", stderr=""
+                )
+            if cmd[1] == "rm":
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="", stderr=""
+                )
+            raise AssertionError(f"unexpected Docker command: {cmd}")
+
+        with patch("subprocess.run", side_effect=fake_run):
+            result = wait_container(
+                "container-cancel",
+                timeout_seconds=30,
+                cancel_event=cancel,
+            )
+
+        assert result.cancelled is True
+        assert result.timed_out is False
+        assert result.returncode == -1
+        assert result.stdout == "partial test output"
+        assert calls[0][1] == "inspect"
+        assert calls[1][1] == "logs"
+        assert calls[2][1:3] == ["rm", "-f"]
+
+
 class TestContainerConfig:
     """Tests for the declarative container config."""
 
