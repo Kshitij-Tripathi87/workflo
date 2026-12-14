@@ -10,6 +10,7 @@ keys into a guest container.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import subprocess
 import threading
@@ -28,6 +29,9 @@ from workflo_worker_host.control import (
     LeaseSession,
     LeaseUnavailable,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class RunnerPolicyError(RuntimeError):
@@ -363,6 +367,14 @@ class DockerPytestHandler:
             except Exception:
                 pass
         except Exception as exc:
+            logger.exception(
+                "Workflo development pytest handler failed",
+                extra={
+                    "run_id": str(assignment.run_id),
+                    "attempt_id": str(assignment.attempt_id),
+                    "error_type": type(exc).__name__,
+                },
+            )
             cancel_event.set()
             if result is None:
                 # SourceRejected is deliberately local to sandbox-runtime.
