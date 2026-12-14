@@ -1,6 +1,7 @@
 """Derive B wire shapes from Pydantic. Validation remains with the server."""
 
 import argparse
+import difflib
 import json
 from pathlib import Path
 
@@ -85,8 +86,18 @@ if __name__ == "__main__":
     for path, data in render().items():
         output = ROOT / path
         if args.check:
-            if not output.is_file() or output.read_text() != data:
-                raise SystemExit(f"Stale dispatch contract {path}")
+            current = output.read_text() if output.is_file() else ""
+            if current != data:
+                print(f"Stale dispatch contract {path}")
+                diff = difflib.unified_diff(
+                    current.splitlines(),
+                    data.splitlines(),
+                    fromfile=path,
+                    tofile=f"{path} (generated)",
+                    lineterm="",
+                )
+                print("\\n".join(diff))
+                raise SystemExit(1)
         else:
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(data)
