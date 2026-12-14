@@ -406,9 +406,16 @@ async def test_cancel_waits_for_host(workspace):
     async def read():
         return (await w.api.get(base, headers=w.dev, params=w.query)).json()
 
+    detail = await read()
+    assert detail["can_cancel"] and not detail["cancel_pending"]
+    for field in ("repository", "commit", "policy_digest", "profile"):
+        assert detail[field] == w.spec[field]
+    assert detail["image"] == IMAGE
     cancel = await w.api.post(base + "/cancel", params=w.query, headers=w.dev)
     assert cancel.json()["state"] == "CANCEL_REQUESTED"
-    assert (await read())["state"] == "stopping"
+    stopping = await read()
+    assert stopping["state"] == "stopping"
+    assert stopping["cancel_pending"] and not stopping["can_cancel"]
     assert (await r.request(path(a, "heartbeat"), message(a))).json()[
         "cancel_requested"
     ]
@@ -416,7 +423,9 @@ async def test_cancel_waits_for_host(workspace):
         await r.request(path(a, "complete"), message(a, qa="pass"))
     ).status_code == 409
     assert (await ack(h, a)).json()["cancelled"]
-    assert (await read())["status"] == "cancelled"
+    final = await read()
+    assert final["status"] == "cancelled"
+    assert not final["cancel_pending"] and not final["can_cancel"]
     assert await r.claim() is None
 
 
@@ -607,6 +616,11 @@ async def test_workspace_reads_and_revocation(workspace):
         assert len((await get("/v2/runs", other)).json()["items"]) == (
             3 if admin else 2
         )
+        detail_path = "/v2/runs/" + page["items"][0]["id"]
+        assert (await get(detail_path, other)).json()["can_cancel"] is admin
+        if not admin:
+            denied = await w.api.post(detail_path + "/cancel", params=w.query, headers=other)
+            assert denied.status_code == 403
         pin = (await get(policy, other)).json()["policy"]
         response = await w.api.put(policy, params=w.query, headers=other, json=pin)
         assert response.status_code == (200 if admin else 403)

@@ -258,13 +258,23 @@ async def admit(
 async def read(
     run_id: UUID, org: UUID, project: UUID, uid: str = USER, db: AsyncSession = DB
 ):
-    await scope(db, uid, org, project, "projects.read")
+    role = await scope(db, uid, org, project, "projects.read")
     row = await one(
         db,
-        """SELECT r.id,r.status,r.summary_json,a.id AS attempt_id,a.attempt_number,o.state
+        """SELECT r.id,r.status,r.summary_json,a.id AS attempt_id,a.attempt_number,o.state,
+        r.spec_json->'request'->>'commit' AS commit,
+        r.spec_json->'request'->>'policy_digest' AS policy_digest,
+        r.spec_json->'request'->>'repository' AS repository,
+        r.spec_json->'request'->>'profile' AS profile,
+        r.spec_json->'policy'->>'image' AS image,
+        COALESCE(o.stop_reason='cancel' AND o.state='stopping',false) AS cancel_pending,
+        (o.state IN ('ready','leased','lost') AND
+        (:admin OR o.payload->'spec'->>'owner'=:actor)) AS can_cancel
         FROM test_runs r JOIN run_attempts a ON a.run_id=r.id JOIN dispatch_outbox o ON o.attempt_id=a.id
         WHERE r.id=:r AND r.project_id=wf_dispatch_project() ORDER BY a.attempt_number DESC LIMIT 1""",
         r=str(run_id),
+        admin=role in ("owner", "admin"),
+        actor=str(uid),
     )
     require(row, 404, "RUN_UNAVAILABLE")
     history = await db.execute(

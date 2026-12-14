@@ -375,6 +375,7 @@ def cli():
       init          Auto-detect the project and generate .workflo/ config
       doctor        Check that this machine can run Workflo sandboxed executions
       run           Execute sandboxed tests against a repo
+      shared        Submit, inspect or cancel a shared project run
       run-dev       Verify a pinned local pytest check (development only)
       status        Show the live console for the latest (or given) run
       verify        Verify a receipt's Ed25519 signature (Claim #4)
@@ -394,6 +395,9 @@ def cli():
 
 from workflo_cli.dev_commands import run_dev  # noqa: E402
 
+from workflo_cli.shared import shared  # noqa: E402
+
+cli.add_command(shared)
 cli.add_command(run_dev)
 
 # Register auth-related command groups and aliases

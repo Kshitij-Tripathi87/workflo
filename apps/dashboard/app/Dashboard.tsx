@@ -50,7 +50,13 @@ type Run = {
   commit: string;
   started_at: string;
 };
-type Detail = Omit<Run, "commit" | "started_at"> & {
+type Detail = Omit<Run, "started_at"> & {
+  policy_digest: string;
+  repository: string;
+  profile: string;
+  image: string;
+  can_cancel: boolean;
+  cancel_pending: boolean;
   events: {
     id: number;
     kind: string;
@@ -59,7 +65,7 @@ type Detail = Omit<Run, "commit" | "started_at"> & {
     occurred_at: string;
     attempt_id: string;
   }[];
-  summary_json?: { execution?: string; qa?: string; trust?: string };
+  summary_json?: { cancelled?: boolean; execution?: string; qa?: string; trust?: string };
 };
 type MissionTask = {
   task_id: string;
@@ -199,10 +205,12 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 function Load<T>({
+  poll,
   path,
   children,
 }: {
   path: string;
+  poll?: (value: T) => boolean;
   children: (value: T) => ReactNode;
 }) {
   const [result, set] = useState<
@@ -210,15 +218,23 @@ function Load<T>({
   >();
   useEffect(() => {
     const c = new AbortController();
-    call<T>(path, "GET", undefined, undefined, c.signal)
-      .then(data => {
-        if (!c.signal.aborted) set({ path, data });
-      })
-      .catch(error => {
-        if (!c.signal.aborted) set({ path, error: error.message });
-      });
-    return () => c.abort();
-  }, [path]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function read() {
+      try {
+        const data = await call<T>(path, "GET", undefined, undefined, c.signal);
+        if (c.signal.aborted) return;
+        set({ path, data });
+        if (poll?.(data)) timer = setTimeout(read, 5000);
+      } catch (error) {
+        if (!c.signal.aborted) set({ path, error: (error as Error).message });
+      }
+    }
+    void read();
+    return () => {
+      c.abort();
+      clearTimeout(timer);
+    };
+  }, [path, poll]);
   if (!result || result.path !== path) return <p role="status">Loading…</p>;
   return "error" in result ? (
     <Alert>{result.error}</Alert>
@@ -929,6 +945,7 @@ function Projects({
   );
 }
 const states: Record<string, string> = {
+  withdrawn: "Withdrawn before execution",
   ready: "Admitted · queued",
   leased: "Lease issued",
   stopping: "Awaiting teardown",
@@ -1275,6 +1292,10 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
     </section>
   );
 }
+function activeRun(run: Detail) {
+  return ["ready", "leased", "stopping", "lost"].includes(run.state);
+}
+
 function Runs({
   ctx,
   project,
@@ -1284,6 +1305,7 @@ function Runs({
   project: SharedProject;
   overview?: boolean;
 }) {
+  const [revision, refresh] = useState(0);
   const [offset, move] = useState(0),
     [filter, choose] = useState("");
   const query = "org=" + ctx.me.org_id + "&project=" + project.id;
@@ -1295,7 +1317,7 @@ function Runs({
     return (
       <Panel title="Run timeline">
         <Link href={link}>← Run history</Link>
-        <Load<Detail> path={"/v2/runs/" + encodeURIComponent(id) + "?" + query}>
+        <Load<Detail> key={revision} poll={activeRun} path={"/v2/runs/" + encodeURIComponent(id) + "?" + query}>
           {run => (
             <>
               <p>
@@ -1304,8 +1326,22 @@ function Runs({
               <b>
                 {states[run.state] ?? run.state} · Attempt {run.attempt_number}
               </b>
+              <p>{run.repository} · {run.profile}</p>
+              <details className="wf-proof">
+                <summary>Source and policy</summary>
+                <p>Commit <code>{run.commit}</code></p>
+                <p>Policy <code>{run.policy_digest}</code></p>
+                <p>Image <code>{run.image}</code></p>
+              </details>
+              {run.can_cancel && (
+                <Action label="Cancel run" confirm="Cancel this run?" run={async () => {
+                  await call("/v2/runs/" + run.id + "/cancel?" + query, "POST");
+                  refresh(n => n + 1);
+                }} />
+              )}
+              {run.cancel_pending && <p role="status">Cancellation requested. Awaiting host teardown.</p>}
               <div className="wf-outcomes">
-                <div>Execution<strong>{run.state === "ready" ? "Queued" : run.summary_json?.execution ?? "Unconfirmed"}</strong></div>
+                <div>Execution<strong>{run.state === "ready" ? "Queued" : run.state === "withdrawn" ? "Withdrawn" : run.summary_json?.cancelled ? "Cancelled" : run.summary_json?.execution ?? "Unconfirmed"}</strong></div>
                 <div>QA<strong>{run.summary_json?.qa ?? "Not evaluated"}</strong></div>
                 <div>Trust<strong>Unverified</strong></div>
                 <div>Receipt<strong>Unavailable</strong></div>
