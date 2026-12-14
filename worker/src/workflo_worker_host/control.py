@@ -418,6 +418,8 @@ class LeaseSession:
         failed: int = -1,
         skipped: int = -1,
         duration_ms: int = -1,
+        test_results: list[dict] | None = None,
+        test_results_truncated: bool = False,
     ) -> dict:
         """Persist a bounded QA summary and digests with the completion event."""
         return await self._send(
@@ -439,6 +441,8 @@ class LeaseSession:
                 failed=failed,
                 skipped=skipped,
                 duration_ms=duration_ms,
+                test_results=test_results or [],
+                test_results_truncated=test_results_truncated,
             ),
         )
 
