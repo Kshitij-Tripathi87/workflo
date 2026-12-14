@@ -91,6 +91,8 @@ class FakeReport:
         skipped=0,
         timed_out=False,
         collection_error=None,
+        test_results=None,
+        test_results_truncated=False,
     ):
         self.pytest_exit_code = exit_code
         self.pytest_timed_out = timed_out
@@ -99,6 +101,8 @@ class FakeReport:
         self.failed = failed
         self.skipped = skipped
         self.collection_error = collection_error
+        self.test_results = test_results or []
+        self.test_results_truncated = test_results_truncated
         self.duration_seconds = 1.25
 
     def model_dump(self, mode="python"):
@@ -111,6 +115,8 @@ class FakeReport:
             "skipped": self.skipped,
             "collection_error": self.collection_error,
             "duration_seconds": self.duration_seconds,
+            "test_results": self.test_results,
+            "test_results_truncated": self.test_results_truncated,
         }
 
 
@@ -246,7 +252,19 @@ def make_handler(tmp_path, assignment, result, *, source_stager=None):
 def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tmp_path):
     async def scenario():
         assignment, _ = assignment_pair()
-        result = FakeRun(FakeReport())
+        case_result = SimpleNamespace(
+            nodeid="tests/test_example.py::test_happy_path",
+            status="passed",
+            duration_ms=25,
+            model_dump=lambda mode="python": {
+                "nodeid": "tests/test_example.py::test_happy_path",
+                "status": "passed",
+                "duration_ms": 25,
+            },
+        )
+        result = FakeRun(
+            FakeReport(test_results=[case_result], test_results_truncated=True)
+        )
         handler, host, observed, factory_calls, scratch = make_handler(
             tmp_path, assignment, result
         )
@@ -265,6 +283,14 @@ def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tm
         assert lease.completion["passed"] == 2
         assert lease.completion["failed"] == 0
         assert lease.completion["duration_ms"] == 1250
+        assert lease.completion["test_results"] == [
+            {
+                "nodeid": "tests/test_example.py::test_happy_path",
+                "status": "passed",
+                "duration_ms": 25,
+            }
+        ]
+        assert lease.completion["test_results_truncated"] is True
         assert lease.completion["source_digest"] == SOURCE
         assert lease.completion["image_digest"] == IMAGE
         assert len(lease.artifacts) == 3
