@@ -12,12 +12,14 @@ Read them in this order:
 4. [Workflo Test Execution and Evidence Runbook](quality/WORKFLO-TEST-EXECUTION-RUNBOOK.md) — exact repository test commands, suite ordering, environment classes, end-to-end journeys, evidence format and release gate computation.
 5. [Workflo Product-to-Code-to-Test Traceability Index](quality/WORKFLO-TRACEABILITY-INDEX.md) — maps every feature and non-functional requirement to phases, source ownership and test IDs (259 test cases and 23 fixture definitions).
 6. [Workflo Work-Package and Acceptance Templates](engineering/WORKFLO-WORK-PACKAGE-TEMPLATES.md) — reusable implementation contract, PR description, test-case record and task evidence report templates.
+7. [Workflo Production Readiness and Public Beta Exit Plan](release/WORKFLO-PRODUCTION-READINESS-AND-BETA-EXIT-PLAN.md) — mandatory deployment topology, G0–G14 production gates, KVM/security/receipt acceptance, full-stack journeys, operations/recovery, evidence bundle, rollout safeguards and signed Go/No-Go requirements.
 
 ## Important status rules
 
 - These documents define target behaviour and required tests. Creating them does not implement features or execute tests.
 - The current product maturity is stated in the product specification and implementation plan. Do not treat planned UI areas as existing product functionality.
 - A test ID is a required acceptance case, not proof that a test function already exists or passed.
+- Public beta is NO-GO until the Production Readiness and Beta Exit Plan is satisfied, including the real KVM Gate B, independent receipt verification, production operations and explicit owner approvals.
 - Every result must name exact source SHA, environment class, command, exit code, case counts, artifacts and digests.
 - NOT_RUN, SKIPPED and BLOCKED do not satisfy mandatory gates.
 - Firecracker/KVM remains the only strict production execution boundary under ADR-0022. Docker and namespace/bwrap are development/CI only.
