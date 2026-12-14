@@ -35,24 +35,24 @@ type DispatchAssignment struct {
 }
 
 type DispatchCompletion struct {
-	DurationMs          int64                       `json:"duration_ms"`
-	Failed               int64                       `json:"failed"`
-	Generation           int64                       `json:"generation"`
-	ImageDigest          string                      `json:"image_digest"`
-	LeaseID              string                      `json:"lease_id"`
-	Passed               int64                       `json:"passed"`
-	PytestExitCode       int64                       `json:"pytest_exit_code"`
-	PytestTimedOut       bool                        `json:"pytest_timed_out"`
-	Qa                   string                      `json:"qa"`
-	ReceiptDigest        string                      `json:"receipt_digest"`
-	ReportDigest         string                      `json:"report_digest"`
-	SchemaVersion        string                      `json:"schema_version"`
-	Sequence             int64                       `json:"sequence"`
-	Skipped              int64                       `json:"skipped"`
-	SourceDigest         string                      `json:"source_digest"`
-	TestResults          []DispatchTestCaseResult    `json:"test_results"`
-	TestResultsTruncated bool                        `json:"test_results_truncated"`
-	Total                int64                       `json:"total"`
+	DurationMs           int64                    `json:"duration_ms"`
+	Failed               int64                    `json:"failed"`
+	Generation           int64                    `json:"generation"`
+	ImageDigest          string                   `json:"image_digest"`
+	LeaseID              string                   `json:"lease_id"`
+	Passed               int64                    `json:"passed"`
+	PytestExitCode       int64                    `json:"pytest_exit_code"`
+	PytestTimedOut       bool                     `json:"pytest_timed_out"`
+	Qa                   string                   `json:"qa"`
+	ReceiptDigest        string                   `json:"receipt_digest"`
+	ReportDigest         string                   `json:"report_digest"`
+	SchemaVersion        string                   `json:"schema_version"`
+	Sequence             int64                    `json:"sequence"`
+	Skipped              int64                    `json:"skipped"`
+	SourceDigest         string                   `json:"source_digest"`
+	TestResults          []DispatchTestCaseResult `json:"test_results"`
+	TestResultsTruncated bool                     `json:"test_results_truncated"`
+	Total                int64                    `json:"total"`
 }
 type DispatchEnroll struct {
 	SchemaVersion string `json:"schema_version"`
