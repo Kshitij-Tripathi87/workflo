@@ -78,6 +78,12 @@ type Detail = Omit<Run, "started_at"> & {
       failed: number;
       skipped: number;
       duration_ms: number;
+      test_results?: {
+        nodeid: string;
+        status: "passed" | "failed" | "skipped" | "error";
+        duration_ms: number;
+      }[];
+      test_results_truncated?: boolean;
     };
     evidence?: {
       source_digest: string;
@@ -1383,6 +1389,25 @@ function Runs({
                   </p>
                 </details>
               )}
+              {run.summary_json?.pytest?.test_results?.length ? (
+                <details className="wf-proof">
+                  <summary>
+                    Individual test results ({run.summary_json.pytest.test_results.length})
+                  </summary>
+                  {run.summary_json.pytest.test_results.map((item, index) => (
+                    <div className="wf-row" key={item.nodeid + ":" + index}>
+                      <div>
+                        <b>{item.status}</b>
+                        <small><code>{item.nodeid}</code></small>
+                      </div>
+                      <time>{item.duration_ms} ms</time>
+                    </div>
+                  ))}
+                  {run.summary_json.pytest.test_results_truncated && (
+                    <p>Showing the first 250 test results. Aggregate counts include all collected tests.</p>
+                  )}
+                </details>
+              ) : null}
               {run.summary_json?.evidence && (
                 <details className="wf-proof">
                   <summary>Evidence digests · not independently trusted</summary>
