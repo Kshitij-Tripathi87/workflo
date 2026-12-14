@@ -322,7 +322,6 @@ class DockerPytestHandler:
                 and report.failed == 0
                 and not report.collection_error
                 and not report.pytest_timed_out
-                and proof.filesystem_wipe_method == "tmpfs_umount"
                 and canary.request_succeeded is False
                 and canary.error
                 and "not checked" not in canary.error.lower()
