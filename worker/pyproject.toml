@@ -17,6 +17,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
+dev-docker = ["httpx>=0.26"]
+
+[project.scripts]
+workflo-dev-docker-runner = "workflo_worker_host.dev_runner:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
