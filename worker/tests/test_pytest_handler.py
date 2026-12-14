@@ -199,7 +199,7 @@ def assignment_pair():
 
 
 def make_handler(tmp_path, assignment, result, *, source_stager=None):
-    root = tmp_path / "local-checkout"
+    root = tmp_path / f"local-checkout-{assignment.run_id}"
     root.mkdir()
     scratch = tmp_path / "scratch"
     host = FakeHostControl(str(assignment.runner_id), str(assignment.project_id))
@@ -215,7 +215,7 @@ def make_handler(tmp_path, assignment, result, *, source_stager=None):
         _assignment, *, repository, root, scratch, policy_digest, cancel_event
     ):
         assert repository == REPO
-        assert root == tmp_path / "local-checkout"
+        assert root == tmp_path / f"local-checkout-{assignment.run_id}"
         assert policy_digest == assignment.request.policy_digest
         scratch.mkdir(parents=True, exist_ok=True)
         staged = scratch / "staged-source"
