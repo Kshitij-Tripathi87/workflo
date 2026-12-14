@@ -363,23 +363,43 @@ class DockerPytestHandler:
                 await self._acknowledge(assignment)
             except Exception:
                 pass
-        except Exception:
+        except Exception as exc:
             cancel_event.set()
-            if result is not None:
-                proof = result.receipt.teardown_proof
-                if proof.container_removed and proof.filesystem_removed:
-                    # Do not fabricate QA. A bounded operational failure can
-                    # still be closed only after independently verified cleanup.
-                    try:
-                        if not lease.cancelled and not lease.lost:
-                            await lease.fail("worker_unavailable")
-                    except Exception:
-                        pass
+            if result is None:
+                # SourceRejected is deliberately local to sandbox-runtime.
+                # Classify the acquisition failure by its public error text
+                # without importing that optional package on control-only hosts.
+                reason = (
+                    "invalid_source"
+                    if any(
+                        marker in str(exc).lower()
+                        for marker in ("source", "revision", "git", "commit", "submodule", "lfs")
+                    )
+                    else "worker_unavailable"
+                )
+                if lease.cancelled or lease.lost:
                     try:
                         await self._acknowledge(assignment)
                     except Exception:
                         pass
                     return
+                await self._fail_before_execution(assignment, lease, reason)
+                return
+
+            proof = result.receipt.teardown_proof
+            if proof.container_removed and proof.filesystem_removed:
+                # Do not fabricate QA. A bounded operational failure can
+                # still be closed only after independently verified cleanup.
+                try:
+                    if not lease.cancelled and not lease.lost and not lease.completed:
+                        await lease.fail("worker_unavailable")
+                except Exception:
+                    pass
+                try:
+                    await self._acknowledge(assignment)
+                except Exception:
+                    pass
+                return
             raise
         finally:
             watcher_stop.set()
