@@ -333,7 +333,7 @@ async def stale(client, job):
         ("heartbeat", {}),
         ("events", {"kind": "progress", "digest": IMAGE}),
         ("artifacts", {"kind": "artifact", "digest": IMAGE}),
-        ("complete", {"qa": "pass"}),
+        ("complete", {"qa": "inconclusive"}),
         ("fail", {"reason": "network_interrupted"}),
     ):
         result = await client.request(path(job, op), message(job, **extra))
