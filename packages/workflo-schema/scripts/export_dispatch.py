@@ -27,7 +27,18 @@ def render():
         fields = []
         ts.append(f"export interface Dispatch{name} {{")
         for key, prop in schema["properties"].items():
-            if "$ref" in prop:
+            if prop.get("type") == "array":
+                item = prop["items"]
+                if "$ref" in item:
+                    item_gt = item_tt = "Dispatch" + item["$ref"].split("/")[-1]
+                else:
+                    item_gt, item_tt = {
+                        "string": ("string", "string"),
+                        "integer": ("int64", "number"),
+                        "boolean": ("bool", "boolean"),
+                    }[item["type"]]
+                gt, tt = "[]" + item_gt, item_tt + "[]"
+            elif "$ref" in prop:
                 gt = tt = "Dispatch" + prop["$ref"].split("/")[-1]
             else:
                 gt, tt = {
