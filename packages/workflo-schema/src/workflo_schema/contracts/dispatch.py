@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from workflo_schema.contracts.canonical import digest_of
 from workflo_schema.results import TestCaseResult
@@ -106,6 +106,51 @@ class Completion(Lease):
     duration_ms: int = Field(default=-1, strict=True, ge=-1, le=3600000)
     test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
     test_results_truncated: bool = False
+
+    @model_validator(mode="after")
+    def require_evidence_backed_qa_pass(self):
+        """A pass must be supported by a complete, internally consistent pytest result."""
+        if self.qa != "pass":
+            return self
+
+        if self.pytest_exit_code != 0 or self.pytest_timed_out:
+            raise ValueError("QA pass requires pytest exit code 0 and no timeout")
+        if (
+            self.total <= 0
+            or self.passed <= 0
+            or self.failed != 0
+            or self.skipped < 0
+            or self.total != self.passed + self.failed + self.skipped
+        ):
+            raise ValueError("QA pass requires non-empty, internally consistent test counts")
+        if self.duration_ms < 0:
+            raise ValueError("QA pass requires a measured pytest duration")
+        if not all(
+            (self.source_digest, self.image_digest, self.report_digest, self.receipt_digest)
+        ):
+            raise ValueError("QA pass requires source, image, report and receipt digests")
+
+        expected_case_count = min(self.total, 250)
+        if len(self.test_results) != expected_case_count:
+            raise ValueError("QA pass requires the bounded per-test outcomes")
+        if self.test_results_truncated != (self.total > 250):
+            raise ValueError("QA pass test-result truncation marker does not match total count")
+
+        observed = {
+            "passed": sum(item.status == "passed" for item in self.test_results),
+            "failed": sum(item.status in {"failed", "error"} for item in self.test_results),
+            "skipped": sum(item.status == "skipped" for item in self.test_results),
+        }
+        expected = {
+            "passed": self.passed,
+            "failed": self.failed,
+            "skipped": self.skipped,
+        }
+        if self.total <= 250 and observed != expected:
+            raise ValueError("QA pass per-test outcomes do not match aggregate counts")
+        if self.total > 250 and any(observed[key] > expected[key] for key in observed):
+            raise ValueError("QA pass per-test outcomes exceed aggregate counts")
+        return self
 
 
 class Failure(Lease):
