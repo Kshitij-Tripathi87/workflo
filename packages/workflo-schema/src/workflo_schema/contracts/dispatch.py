@@ -123,11 +123,10 @@ def assignment_signature_message(key_id: str, assignment: Assignment) -> bytes:
         raise ValueError("Invalid assignment signing key id")
     digest = digest_of(assignment.model_dump(mode="json"))
     return (
-        b"WORKFLO-CONTROL-V2-ASSIGNMENT\\x00"
+        b"WORKFLO-CONTROL-V2-ASSIGNMENT"
+        + bytes([0])
         + key_id.encode("ascii")
-        + b"\\x00"
-        + digest.encode("ascii")
-    )
+        + bytes([0])
 
 
 class Admitted(BaseModel):
