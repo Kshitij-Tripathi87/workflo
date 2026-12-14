@@ -1,8 +1,9 @@
 """Test result and run summary models — produced by the Worker, stored by the Backend."""
 
 from datetime import datetime
+import re
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Finding(BaseModel):
@@ -64,11 +65,18 @@ class TestResult(BaseModel):
 class TestCaseResult(BaseModel):
     """Bounded, source-free pytest case outcome suitable for shared run summaries."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     nodeid: str = Field(min_length=1, max_length=512)
     status: Literal["passed", "failed", "skipped", "error"]
     duration_ms: int = Field(strict=True, ge=0, le=3_600_000)
+
+    @field_validator("nodeid")
+    @classmethod
+    def reject_unredacted_parameter_values(cls, value: str) -> str:
+        if re.fullmatch(r"[^\\[\\]\\x00-\\x1f\\x7f]+(?:\\[parameters\\])*", value) is None:
+            raise ValueError("pytest parameter values must be redacted before persistence")
+        return value
 
 
 class RunSummary(BaseModel):
