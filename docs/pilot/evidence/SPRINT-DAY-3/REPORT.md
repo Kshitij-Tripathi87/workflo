@@ -2,7 +2,7 @@
 
 **LOCAL_INTEGRATION_TESTED · 14 December 2026 · impl/day3-mission**
 
-Planning baseline `cf9b3b5f0c9181c516bdd6d4b9f9cc5193b0b909` (sprint branch). Implementation is uncommitted in the worktree at the time of this packet; the implementation SHA is recorded when the branch is pushed. [Setup](../../LOCAL-WORKSPACE.md) · [Checksums](SHA256SUMS)
+Planning baseline `cf9b3b5f0c9181c516bdd6d4b9f9cc5193b0b909` (sprint branch). Implementation `7b3ef53bb6f5b191316430b3cba0e796fee80986` on `impl/day3-mission`. [Setup](../../LOCAL-WORKSPACE.md) · [Checksums](SHA256SUMS)
 
 ## Result
 
