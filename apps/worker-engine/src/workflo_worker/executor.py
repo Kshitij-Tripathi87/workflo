@@ -270,6 +270,8 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         "failed": summary.failed,
         "skipped": summary.skipped,
         "duration_seconds": summary.duration_seconds,
+        "pytest_exit_code": summary.pytest_exit_code,
+        "pytest_timed_out": summary.pytest_timed_out,
         "soc2_controls_covered": summary.soc2_controls,
         "collection_error": summary.collection_error,
         "findings": summary.findings,
