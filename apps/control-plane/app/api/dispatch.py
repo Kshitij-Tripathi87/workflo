@@ -836,6 +836,8 @@ async def teardown(attempt: UUID, body: Stop, runner=RUNNER, db: AsyncSession = 
     await reap(db)
     row = await locked_attempt(db, runner, attempt, body)
     require(row["state"] in ("lost", "stopping"), 409, "STOP_NOT_REQUESTED")
+    run = await db.get(TestRun, row["run_id"])
+    require(run is not None, 404, "RUN_UNAVAILABLE")
     reason = row["stop_reason"]
     cancelled = reason == "cancel"
     retry = (
@@ -872,7 +874,6 @@ async def teardown(attempt: UUID, body: Stop, runner=RUNNER, db: AsyncSession = 
         execution=execution,
         cancelled=cancelled,
     )
-    run = await db.get(TestRun, row["run_id"])
     await event(
         db,
         run.id,
