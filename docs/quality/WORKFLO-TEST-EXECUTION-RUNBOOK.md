@@ -4,7 +4,7 @@
 **Planning baseline:** 14 December 2026  
 **Repository baseline inspected:** 5d40f7cc3b822db8101bf6d0ffa3d100ef0433bb  
 **Status:** Required execution procedure; commands are documented test invocations, not commands executed by this documentation change  
-**Companion:** WORKFLO-TEST-CASE-CATALOG-V1.md
+**Companions:** WORKFLO-TEST-CASE-CATALOG-V1.md, ../release/WORKFLO-PRODUCTION-READINESS-AND-BETA-EXIT-PLAN.md
 
 ---
 
