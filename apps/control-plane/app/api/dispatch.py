@@ -779,6 +779,10 @@ async def mutation(db, runner, attempt, body, kind, stop=None):
                         "failed": body.failed,
                         "skipped": body.skipped,
                         "duration_ms": body.duration_ms,
+                        "test_results": [
+                            item.model_dump(mode="json") for item in body.test_results
+                        ],
+                        "test_results_truncated": body.test_results_truncated,
                     },
                     "evidence": {
                         "source_digest": body.source_digest,
