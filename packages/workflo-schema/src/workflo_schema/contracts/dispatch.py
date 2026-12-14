@@ -119,7 +119,13 @@ ASSIGNMENT_SIGNATURE_HEADER = "X-Workflo-Assignment-Signature"
 
 def assignment_signature_message(key_id: str, assignment: Assignment) -> bytes:
     """Domain-separated signature input binding key id and the exact assignment."""
-    if not key_id or len(key_id) > 64 or not key_id.isascii():
+    if (
+        not key_id
+        or len(key_id) > 64
+        or not key_id.isascii()
+        or not key_id[0].isalnum()
+        or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in key_id)
+    ):
         raise ValueError("Invalid assignment signing key id")
     digest = digest_of(assignment.model_dump(mode="json"))
     return (
