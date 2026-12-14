@@ -751,7 +751,7 @@ def _parse_results(results_path: Path) -> RunSummary:
                 continue
             # Parameter IDs can contain credentials or customer data. Keep
             # the test identity while replacing every dynamic value.
-            nodeid = re.sub(r"\\[[^\\]]*\\]", "[parameters]", nodeid)
+            nodeid = re.sub(r"\[[^\]]*\]", "[parameters]", nodeid)
             status = (
                 outcome
                 if outcome in {"passed", "failed", "skipped"}
