@@ -4,6 +4,12 @@ on:
   push:
     paths:
       - "apps/worker-engine/**"
+      - "apps/sandbox-executor/**"
+      - "packages/sandbox-isolation/**"
+      - "scripts/qualify_docker_executor.py"
+      - "apps/sandbox-executor/**"
+      - "packages/sandbox-isolation/**"
+      - "scripts/qualify_docker_executor.py"
       - "worker/**"
       - "workflo-ai-integration/**"
       - "packages/workflo-schema/**"
@@ -69,3 +75,62 @@ jobs:
           file: apps/worker-engine/Dockerfile
           push: false
           tags: workflo/worker-engine:latest
+
+  docker-qualification:
+    name: Real Docker pytest execution (development only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Verify Docker daemon
+        run: |
+          docker version
+          docker info --format 'Docker server {{.ServerVersion}}'
+      - name: Build the worker image used by SandboxExecutor
+        run: |
+          docker build --pull -f apps/worker-engine/Dockerfile -t workflo-worker:ci .
+      - name: Install host-side runtime packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./packages/workflo-schema
+          pip install -e ./packages/workflo-utils
+          pip install -e ./packages/probe-engine
+          pip install -e ./workflo-ai-integration
+          pip install -e ./apps/worker-engine
+          pip install -e ./packages/sandbox-isolation
+          pip install -e "./apps/sandbox-executor[dev]"
+      - name: Run real sandbox executor regression suite
+        run: python -m pytest -q apps/sandbox-executor/tests --tb=short
+      - name: Execute pass, fail, zero-test and timeout fixtures inside Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHON_BIN="$(python -c 'import sys; print(sys.executable)')"
+          sudo -E "$PYTHON_BIN" scripts/qualify_docker_executor.py \
+            --image workflo-worker:ci \
+            --scenarios pass,fail,empty,timeout \
+            --output "$RUNNER_TEMP/workflo-docker-qualification.json"
+          sha256sum "$RUNNER_TEMP/workflo-docker-qualification.json"
+          {
+            echo "### Docker Sandbox Qualification (DEVELOPMENT_ONLY)"
+            cat "$RUNNER_TEMP/workflo-docker-qualification.json"
+            echo ""
+            echo "SHA-256:"
+            sha256sum "$RUNNER_TEMP/workflo-docker-qualification.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify no worker containers remain
+        run: |
+          remaining="$(docker ps -aq --filter 'ancestor=workflo-worker:ci')"
+          test -z "$remaining" || {
+            echo "Unexpected worker-image containers remain: $remaining"
+            exit 1
+          }
+      - name: Record production boundary
+        run: |
+          echo "Development Docker execution qualified; Firecracker/KVM and production trust remain open."
