@@ -893,10 +893,12 @@ async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
     admitted = (await w.submit()).json()
     stop = asyncio.Event()
 
-    async def handle(a):
+    async def handle(a, lease):
         assert str(a.run_id) == admitted["run_id"]
-        beat = await runner.request(path(a, "heartbeat"), message(a, sequence=2))
-        beat.raise_for_status()
+        assert lease.sequence == 1
+        beat = await lease.heartbeat()
+        assert beat["cancel_requested"] is False
+        assert lease.sequence == 2
         stop.set()
 
     async with asyncio.timeout(10):
