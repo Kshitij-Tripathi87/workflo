@@ -124,6 +124,8 @@ def test_lease_session_renews_while_serializing_progress_and_artifacts():
         assert sum(path.endswith("/heartbeat") for path, _ in observed) >= 2
         assert any(path.endswith("/events") for path, _ in observed)
         assert any(path.endswith("/artifacts") for path, _ in observed)
+        # Closing drains any heartbeat request already accepted by the
+        # control plane, so the local sequence matches the last observed ack.
         assert session.sequence == sequences[-1]
         assert not session.lost and not session.cancelled
 
