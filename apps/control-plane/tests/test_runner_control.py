@@ -709,7 +709,7 @@ async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
     runner, _ = await w.runner()
     (await w.submit()).raise_for_status()
     a = await runner.claim()
-    pins = dict(org_id=w.org, policy_digest=w.spec["policy_digest"])
+    pins = {"org_id": w.org, "policy_digest": w.spec["policy_digest"]}
     with pytest.raises(ValueError, match="local"):
         await runner.preflight(a, **{**pins, "org_id": str(uuid4())})
     for change in ({"pool": str(uuid4())}, {"image": "sha256:" + "c" * 64}):
@@ -766,5 +766,67 @@ async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
     async with asyncio.timeout(10):
         await runner.serve(
             handle, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
+        )
+    assert stop.is_set()
+
+
+async def test_src_002_008_012_claim_stages_exact_git_revision(workspace, tmp_path, monkeypatch):
+    """Real Git and PostgreSQL, simulated runner, no guest execution."""
+    import subprocess
+
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).resolve().parents[3] / "packages/sandbox-runtime/src")
+    )
+    from sandbox_runtime.pinned_source import stage_assigned_source
+
+    repo = tmp_path / "fixture"
+    repo.mkdir()
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", str(repo), *args], text=True
+        ).strip()
+
+    git("init", "-q", "--template=", "--object-format=sha1")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    original = b"def test_sum():\n    assert 2 + 2 == 4\n"
+    source = repo / "test_sum.py"
+    source.write_bytes(original)
+    git("add", "test_sum.py")
+    git("commit", "-qm", "pinned")
+    commit = git("rev-parse", "HEAD")
+    w = workspace
+    runner, _ = await w.runner()
+    admission = await w.submit(spec={**w.spec, "commit": commit})
+    admission.raise_for_status()
+    source.write_bytes(b"changed")
+    git("commit", "-qam", "move branch")
+    source.write_bytes(b"dirty")
+    (repo / "untracked").touch()
+    stop = asyncio.Event()
+
+    async def inspect(a):
+        assert str(a.run_id) == admission.json()["run_id"]
+        with stage_assigned_source(
+            a,
+            repository="example/finance",
+            root=repo,
+            scratch=tmp_path,
+            policy_digest=w.spec["policy_digest"],
+        ) as (staged, snapshot):
+            assert snapshot.commit == commit
+            assert [entry.path for entry in snapshot.files] == ["test_sum.py"]
+            assert (staged / "test_sum.py").read_bytes() == original
+            assert snapshot.digest().startswith("sha256:")
+        assert not staged.exists()
+        assert source.read_bytes() == b"dirty"
+        stop.set()
+
+    async with asyncio.timeout(15):
+        await runner.serve(
+            inspect, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
         )
     assert stop.is_set()
