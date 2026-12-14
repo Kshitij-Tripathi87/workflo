@@ -5,7 +5,7 @@
 **Planning baseline:** Kshitij-Tripathi87/workflo at 5d40f7cc3b822db8101bf6d0ffa3d100ef0433bb  
 **Branch context:** docs/workflo-a-z-product-plan-20261214, based on draft PR #131 head  
 **Status:** Dependency-ordered target implementation plan; not implementation evidence  
-**Companion documents:** WORKFLO-PRODUCT-SPEC-V1.md, WORKFLO-TEST-CASE-CATALOG-V1.md, WORKFLO-TEST-EXECUTION-RUNBOOK.md
+**Companion documents:** WORKFLO-PRODUCT-SPEC-V1.md, WORKFLO-TEST-CASE-CATALOG-V1.md, WORKFLO-TEST-EXECUTION-RUNBOOK.md, ../release/WORKFLO-PRODUCTION-READINESS-AND-BETA-EXIT-PLAN.md
 
 ---
 
