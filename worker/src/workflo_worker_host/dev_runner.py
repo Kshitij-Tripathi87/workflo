@@ -182,7 +182,10 @@ def load_config(env: dict[str, str] | None = None) -> DevelopmentRunnerConfig:
     scratch = _absolute_path(values, "WORKFLO_DEV_SCRATCH")
     if checkout.is_symlink() or not checkout.is_dir():
         raise ValueError("WORKFLO_DEV_CHECKOUT_ROOT must be an existing real directory")
-    checkout = checkout.resolve(strict=True)
+    if checkout.resolve(strict=True) != checkout:
+        raise ValueError("WORKFLO_DEV_CHECKOUT_ROOT must not traverse symlinked parent paths")
+    if scratch.resolve(strict=False) != scratch:
+        raise ValueError("WORKFLO_DEV_SCRATCH must not traverse symlinked parent paths")
     if scratch.exists() and (scratch.is_symlink() or not scratch.is_dir()):
         raise ValueError("WORKFLO_DEV_SCRATCH must be a directory, not a symlink or file")
     scratch_parent = scratch.resolve(strict=False)
@@ -202,6 +205,15 @@ def load_config(env: dict[str, str] | None = None) -> DevelopmentRunnerConfig:
     if ca_file is not None:
         _secure_file(ca_file, "WORKFLO_CONTROL_CA_FILE")
 
+    runner_key = _private_key(values, "WORKFLO_RUNNER_KEY_FILE")
+    host_key = _private_key(values, "WORKFLO_HOST_KEY_FILE")
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    runner_public = runner_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    host_public = host_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    if runner_public == host_public:
+        raise ValueError("runner and host teardown keys must be different keypairs")
+
     image_ref = _required(values, "WORKFLO_DEV_DOCKER_IMAGE_REF")
     return DevelopmentRunnerConfig(
         control_origin=origin.rstrip("/"),
@@ -214,8 +226,8 @@ def load_config(env: dict[str, str] | None = None) -> DevelopmentRunnerConfig:
         scratch=scratch,
         worker_image_ref=image_ref,
         worker_image_digest=image_digest,
-        runner_key=_private_key(values, "WORKFLO_RUNNER_KEY_FILE"),
-        host_key=_private_key(values, "WORKFLO_HOST_KEY_FILE"),
+        runner_key=runner_key,
+        host_key=host_key,
         assignment_public_keys=_assignment_keyring(
             _required(values, "WORKFLO_ASSIGNMENT_PUBLIC_KEYS_JSON")
         ),
