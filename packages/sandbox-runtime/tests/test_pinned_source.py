@@ -253,6 +253,65 @@ def test_src_011_gitlink_is_not_fetched(repository, tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+def test_source_acquisition_cancels_running_git_process(repository, tmp_path, monkeypatch):
+    import threading
+
+    repo, git = repository
+    commit = commit_file(repository)
+    cancel = threading.Event()
+    killed = []
+
+    class Stdout:
+        def read(self, _limit):
+            cancel.set()
+            return b""
+
+    class Process:
+        stdout = Stdout()
+
+        def __init__(self):
+            self.returncode = None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def wait(self):
+            return self.returncode or -9
+
+        def kill(self):
+            killed.append(True)
+            self.returncode = -9
+
+    monkeypatch.setattr(
+        "sandbox_runtime.pinned_source.subprocess.Popen",
+        lambda *args, **kwargs: Process(),
+    )
+    output = tmp_path / "cancelled-source"
+    with pytest.raises(SourceRejected, match="cancelled"):
+        materialize_pinned_source(repo, commit, output, cancel_event=cancel)
+
+    assert cancel.is_set()
+    assert not output.exists()
+
+
+def test_stage_rejects_cancelled_lease_before_allocating_workspace(
+    guest_source, claim
+):
+    import threading
+
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(SourceRejected, match="cancelled"):
+        with stage_assigned_source(
+            claim, **guest_source, cancel_event=cancel
+        ):
+            pytest.fail("cancelled assignment reached source staging")
+    assert not list(guest_source["scratch"].iterdir())
+
+
 def test_existing_destination_survives_rejection(repository, tmp_path):
     commit = commit_file(repository)
     marker = tmp_path / "marker"
