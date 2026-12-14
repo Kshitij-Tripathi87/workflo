@@ -946,8 +946,9 @@ async def test_src_002_008_012_claim_stages_exact_git_revision(workspace, tmp_pa
     (repo / "untracked").touch()
     stop = asyncio.Event()
 
-    async def inspect(a):
+    async def inspect(a, lease):
         assert str(a.run_id) == admission.json()["run_id"]
+        assert lease.sequence == 1
         with stage_assigned_source(
             a,
             repository="example/finance",
