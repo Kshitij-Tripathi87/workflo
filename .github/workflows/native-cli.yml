@@ -60,7 +60,8 @@ jobs:
         working-directory: .
         run: |
           python -m pip install -e ./packages/workflo-schema -e ./packages/workflo-utils \
-            -e ./packages/sandbox-isolation -e ./apps/sandbox-executor -e ./apps/control-plane
+            -e ./apps/worker-engine -e ./packages/sandbox-isolation -e ./apps/sandbox-executor \
+            -e ./apps/control-plane
       - name: Test native health against real control plane
         run: |
           go build -o "${RUNNER_TEMP}/workflo-integration" ./cmd/workflo
