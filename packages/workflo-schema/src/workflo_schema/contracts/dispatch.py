@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from workflo_schema.contracts.canonical import digest_of
+
 Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
 PublicKey = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Repository = Annotated[
@@ -109,6 +111,23 @@ class Assignment(Wire):
     request: Admission
     policy: Policy
     strict_eligible: Literal[False]
+
+
+ASSIGNMENT_KEY_ID_HEADER = "X-Workflo-Assignment-Key-Id"
+ASSIGNMENT_SIGNATURE_HEADER = "X-Workflo-Assignment-Signature"
+
+
+def assignment_signature_message(key_id: str, assignment: Assignment) -> bytes:
+    """Domain-separated signature input binding key id and the exact assignment."""
+    if not key_id or len(key_id) > 64 or not key_id.isascii():
+        raise ValueError("Invalid assignment signing key id")
+    digest = digest_of(assignment.model_dump(mode="json"))
+    return (
+        b"WORKFLO-CONTROL-V2-ASSIGNMENT\\x00"
+        + key_id.encode("ascii")
+        + b"\\x00"
+        + digest.encode("ascii")
+    )
 
 
 class Admitted(BaseModel):
