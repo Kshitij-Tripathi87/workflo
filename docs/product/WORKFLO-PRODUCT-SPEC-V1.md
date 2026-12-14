@@ -4,7 +4,7 @@
 **Planning baseline:** 14 December 2026  
 **Repository baseline:** Kshitij-Tripathi87/workflo at 5d40f7cc3b822db8101bf6d0ffa3d100ef0433bb  
 **Status:** Comprehensive product target and acceptance specification; not a claim of implementation completion  
-**Companion documents:** WORKFLO-IMPLEMENTATION-PLAN-V2.md, WORKFLO-TEST-CASE-CATALOG-V1.md, WORKFLO-TEST-EXECUTION-RUNBOOK.md
+**Companion documents:** WORKFLO-IMPLEMENTATION-PLAN-V2.md, WORKFLO-TEST-CASE-CATALOG-V1.md, WORKFLO-TEST-EXECUTION-RUNBOOK.md, ../release/WORKFLO-PRODUCTION-READINESS-AND-BETA-EXIT-PLAN.md
 
 ---
 
