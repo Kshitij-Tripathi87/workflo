@@ -834,9 +834,13 @@ class SandboxExecutor:
                         soc2_controls_covered=data.get("soc2_controls_covered", []),
                         collection_error=data.get("collection_error"),
                         findings=data.get("findings", []),
+                        test_results=data.get("test_results", []),
+                        test_results_truncated=data.get(
+                            "test_results_truncated", False
+                        ),
                     )
                     break
-                except (json.JSONDecodeError, TypeError):
+                except (json.JSONDecodeError, TypeError, ValueError):
                     continue
 
         return report
