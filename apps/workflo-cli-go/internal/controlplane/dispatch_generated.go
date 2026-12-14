@@ -35,24 +35,24 @@ type DispatchAssignment struct {
 }
 
 type DispatchCompletion struct {
-	DurationMs           int64                    `json:"duration_ms"`
-	Failed               int64                    `json:"failed"`
-	Generation           int64                    `json:"generation"`
-	ImageDigest          string                   `json:"image_digest"`
+	SchemaVersion        string                   `json:"schema_version"`
 	LeaseID              string                   `json:"lease_id"`
-	Passed               int64                    `json:"passed"`
+	Generation           int64                    `json:"generation"`
+	Sequence             int64                    `json:"sequence"`
+	Qa                   string                   `json:"qa"`
+	SourceDigest         string                   `json:"source_digest"`
+	ImageDigest          string                   `json:"image_digest"`
+	ReportDigest         string                   `json:"report_digest"`
+	ReceiptDigest        string                   `json:"receipt_digest"`
 	PytestExitCode       int64                    `json:"pytest_exit_code"`
 	PytestTimedOut       bool                     `json:"pytest_timed_out"`
-	Qa                   string                   `json:"qa"`
-	ReceiptDigest        string                   `json:"receipt_digest"`
-	ReportDigest         string                   `json:"report_digest"`
-	SchemaVersion        string                   `json:"schema_version"`
-	Sequence             int64                    `json:"sequence"`
+	Total                int64                    `json:"total"`
+	Passed               int64                    `json:"passed"`
+	Failed               int64                    `json:"failed"`
 	Skipped              int64                    `json:"skipped"`
-	SourceDigest         string                   `json:"source_digest"`
+	DurationMs           int64                    `json:"duration_ms"`
 	TestResults          []DispatchTestCaseResult `json:"test_results"`
 	TestResultsTruncated bool                     `json:"test_results_truncated"`
-	Total                int64                    `json:"total"`
 }
 type DispatchEnroll struct {
 	SchemaVersion string `json:"schema_version"`
@@ -135,9 +135,9 @@ type DispatchStop struct {
 }
 
 type DispatchTestCaseResult struct {
-	DurationMs int64  `json:"duration_ms"`
 	Nodeid     string `json:"nodeid"`
 	Status     string `json:"status"`
+	DurationMs int64  `json:"duration_ms"`
 }
 
 type DispatchWire struct {
