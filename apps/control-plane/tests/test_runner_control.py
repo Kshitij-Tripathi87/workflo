@@ -316,9 +316,12 @@ def message(assignment, sequence=1, **extra):
 
 
 async def ack(host, assignment):
-    payload = message(assignment, terminated=True, torn_down=True)
-    del payload["sequence"]
-    return await host.request(path(assignment, "teardown"), payload)
+    payload = await host.acknowledge_teardown(assignment)
+    return httpx.Response(
+        200,
+        json=payload,
+        request=httpx.Request("POST", "https://control.test"),
+    )
 
 
 async def stale(client, job):
@@ -421,6 +424,67 @@ async def test_recovery_fencing_and_outcomes(workspace):
     )
     assert (await ack(other, b)).status_code == 409
     assert await first.claim() is None
+
+
+async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(workspace):
+    w = workspace
+    runner, host = await w.runner()
+    admitted = await w.submit()
+    admitted.raise_for_status()
+    assignment = await runner.claim()
+    assignment = await runner.preflight(
+        assignment,
+        org_id=w.org,
+        policy_digest=w.spec["policy_digest"],
+    )
+
+    result = await runner.request(
+        path(assignment, "complete"),
+        message(
+            assignment,
+            sequence=2,
+            qa="pass",
+            source_digest="sha256:" + "b" * 64,
+            image_digest=IMAGE,
+            report_digest="sha256:" + "c" * 64,
+            receipt_digest="sha256:" + "d" * 64,
+            pytest_exit_code=0,
+            pytest_timed_out=False,
+            total=3,
+            passed=3,
+            failed=0,
+            skipped=0,
+            duration_ms=1250,
+        ),
+    )
+    assert result.status_code == 200
+    assert result.json()["teardown_required"] is True
+    await host.acknowledge_teardown(assignment)
+
+    detail = (
+        await w.api.get(
+            f"/v2/runs/{assignment.run_id}",
+            headers=w.dev,
+            params=w.query,
+        )
+    ).json()
+    assert detail["status"] == "completed"
+    assert detail["summary_json"]["qa"] == "pass"
+    assert detail["summary_json"]["pytest"] == {
+        "exit_code": 0,
+        "timed_out": False,
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "duration_ms": 1250,
+    }
+    assert detail["summary_json"]["evidence"] == {
+        "source_digest": "sha256:" + "b" * 64,
+        "image_digest": IMAGE,
+        "report_digest": "sha256:" + "c" * 64,
+        "receipt_digest": "sha256:" + "d" * 64,
+    }
 
 
 async def test_cancel_waits_for_host(workspace):
