@@ -494,3 +494,48 @@ class TestLocalModelProvenanceParsing:
         assert provenance is None
         assert error is not None
         assert "invalid local-model provenance" in error
+
+
+def test_parse_run_report_preserves_bounded_pytest_case_results():
+    executor = SandboxExecutor.__new__(SandboxExecutor)
+    stdout = (
+        "WORKFLO_REPORT: "
+        + json.dumps(
+            {
+                "total": 2,
+                "passed": 1,
+                "failed": 1,
+                "test_results": [
+                    {
+                        "nodeid": "tests/test_api.py::test_pass",
+                        "status": "passed",
+                        "duration_ms": 12,
+                    },
+                    {
+                        "nodeid": "tests/test_api.py::test_fail",
+                        "status": "failed",
+                        "duration_ms": 30,
+                    },
+                ],
+                "test_results_truncated": True,
+            }
+        )
+    )
+    container = ContainerResult(
+        container_id="case-report",
+        returncode=1,
+        stdout=stdout,
+        stderr="",
+    )
+
+    report = executor._parse_run_report(container, "case-sandbox", 0.1)
+
+    assert report is not None
+    assert report.test_results_truncated is True
+    assert [
+        (item.nodeid, item.status, item.duration_ms)
+        for item in report.test_results
+    ] == [
+        ("tests/test_api.py::test_pass", "passed", 12),
+        ("tests/test_api.py::test_fail", "failed", 30),
+    ]
