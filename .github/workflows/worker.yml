@@ -7,9 +7,6 @@ on:
       - "apps/sandbox-executor/**"
       - "packages/sandbox-isolation/**"
       - "scripts/qualify_docker_executor.py"
-      - "apps/sandbox-executor/**"
-      - "packages/sandbox-isolation/**"
-      - "scripts/qualify_docker_executor.py"
       - "worker/**"
       - "workflo-ai-integration/**"
       - "packages/workflo-schema/**"
@@ -21,6 +18,9 @@ on:
   pull_request:
     paths:
       - "apps/worker-engine/**"
+      - "apps/sandbox-executor/**"
+      - "packages/sandbox-isolation/**"
+      - "scripts/qualify_docker_executor.py"
       - "worker/**"
       - "workflo-ai-integration/**"
       - "packages/workflo-schema/**"
