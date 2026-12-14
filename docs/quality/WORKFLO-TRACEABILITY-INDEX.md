@@ -13,7 +13,8 @@ The authoritative detail lives in:
 - Product behaviour and feature requirements: ../product/WORKFLO-PRODUCT-SPEC-V1.md
 - Engineering work packages and dependencies: ../engineering/WORKFLO-IMPLEMENTATION-PLAN-V2.md
 - Individual acceptance cases: WORKFLO-TEST-CASE-CATALOG-V1.md
-- Commands, evidence and release procedure: WORKFLO-TEST-EXECUTION-RUNBOOK.md
+- Commands, case evidence and test procedure: WORKFLO-TEST-EXECUTION-RUNBOOK.md
+- Production deployment, qualification gates and public beta Go/No-Go: ../release/WORKFLO-PRODUCTION-READINESS-AND-BETA-EXIT-PLAN.md
 
 Test IDs are acceptance requirements, not existing test names or completed runs.
 
