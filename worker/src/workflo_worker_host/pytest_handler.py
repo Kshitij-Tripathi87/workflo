@@ -370,6 +370,10 @@ class DockerPytestHandler:
                 failed=report.failed,
                 skipped=report.skipped,
                 duration_ms=max(0, int(report.duration_seconds * 1000)),
+                test_results=[
+                    item.model_dump(mode="json") for item in report.test_results
+                ],
+                test_results_truncated=report.test_results_truncated,
             )
             await self._acknowledge(assignment)
         except LeaseCancelled:
