@@ -656,3 +656,34 @@ async def test_inactive_invitations_are_hidden(workspace):
     assert (
         await w.api.post(f"/v1/workspaces/invitations/{i}/accept", headers=other)
     ).status_code == 404
+
+
+async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkeypatch):
+    """Mutate a real admission response at the simulated transport boundary."""
+    runner, _ = await workspace.runner()
+    assert (await workspace.submit()).status_code == 201
+    valid = (await runner.claim()).model_dump(mode="json")
+
+    async def reply(*args, **kwargs):
+        return httpx.Response(200, json=payload, request=httpx.Request("POST", "https://control.test"))
+
+    monkeypatch.setattr(runner, "request", reply)
+    for section, field, value in [
+        (None, "expires_at", "2020-01-01T00:00:00+00:00"),
+        (None, "expires_at", "2099-01-01T00:00:00"),
+        (None, "expires_at", "invalid"),
+        (None, "generation", 0),
+        (None, "generation", 4),
+        ("request", "project_id", str(uuid4())),
+        ("request", "pool", str(uuid4())),
+        ("request", "repository", "example/another"),
+        ("request", "commit", "0" * 40),
+        ("request", "policy_digest", "sha256:" + "0" * 64),
+        ("policy", "image", "sha256:" + "b" * 64),
+        ("policy", "timeout_seconds", 1),
+    ]:
+        payload = json.loads(json.dumps(valid))
+        target = payload if section is None else payload[section]
+        target[field] = value
+        with pytest.raises(ValueError):
+            await runner.claim()

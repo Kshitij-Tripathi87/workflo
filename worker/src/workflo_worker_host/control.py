@@ -2,9 +2,10 @@
 
 import base64
 import time
+from datetime import UTC, datetime
 from uuid import uuid4
 
-from workflo_schema.contracts.canonical import canonical_bytes, sha256_digest
+from workflo_schema.contracts.canonical import canonical_bytes, digest_of, sha256_digest
 from workflo_schema.contracts.dispatch import Assignment, Proof
 
 
@@ -75,6 +76,23 @@ class ControlClient:
             or str(assignment.project_id) != self.project_id
         ):
             raise ValueError("Assignment principal mismatch")
+        expires = datetime.fromisoformat(assignment.expires_at)
+        if expires.tzinfo is None or expires <= datetime.now(UTC):
+            raise ValueError("Missing timezone or expired assignment lease")
+        if not 1 <= assignment.generation <= 3:
+            raise ValueError("Unsupported lease generation")
+
+        admission = assignment.request
+        policy = assignment.policy
+        if (
+            admission.project_id != assignment.project_id
+            or admission.commit == "0" * 40
+            or admission.repository != policy.repository
+            or admission.pool != policy.pool
+            or admission.profile != policy.profile
+            or admission.policy_digest != digest_of(policy.model_dump(mode="json"))
+        ):
+            raise ValueError("Assignment does not match the admitted project and policy")
         return assignment
 
     async def serve(self, handle, stop):
