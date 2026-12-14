@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     login_proxy_peers: str = ""
     login_proxy_key_hex: str = ""
     token_lookup_keys: str = ""
+    # Dedicated Ed25519 key for authenticating runner assignments. This must
+    # never reuse JWT, KEK, login-proxy or API-token signing material.
+    runner_assignment_signing_key_id: str = ""
+    runner_assignment_signing_private_key_hex: str = ""
     jwt_secret: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
