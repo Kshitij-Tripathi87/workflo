@@ -9,7 +9,7 @@ from datetime import UTC
 from uuid import UUID, uuid4
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -19,6 +19,8 @@ from workflo_schema.contracts.canonical import digest_of, sha256_digest
 from workflo_schema.contracts.dispatch import (
     Admission,
     Admitted,
+    ASSIGNMENT_KEY_ID_HEADER,
+    ASSIGNMENT_SIGNATURE_HEADER,
     Assignment,
     Completion,
     Enroll,
@@ -32,6 +34,7 @@ from workflo_schema.contracts.dispatch import (
     Rotate,
     Stop,
     Wire,
+    assignment_signature_message,
 )
 
 from app.api.v1.workspaces import actor, audit, authorize
@@ -39,6 +42,37 @@ from app.core.config import settings
 from app.db.database import get_db, set_tenant_context
 from app.db.models import DispatchOutbox, RunAttempt, TestRun
 from app.services.dispatch_service import DispatchService
+
+
+def _sign_assignment_response(response: Response, assignment: Assignment) -> Assignment:
+    """Authenticate the exact assignment body before it leaves the control plane."""
+    key_id = settings.runner_assignment_signing_key_id.strip()
+    private_hex = settings.runner_assignment_signing_private_key_hex.strip()
+    try:
+        if (
+            not key_id
+            or len(private_hex) != 64
+            or any(ch not in "0123456789abcdefABCDEF" for ch in private_hex)
+        ):
+            raise ValueError("assignment signer is not configured")
+        private_key = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(private_hex))
+        signature = private_key.sign(
+            assignment_signature_message(key_id, assignment)
+        ).hex()
+    except (TypeError, ValueError):
+        # Never return an unsigned assignment, including in development.
+        raise HTTPException(
+            503,
+            detail={
+                "code": "ASSIGNMENT_SIGNING_UNAVAILABLE",
+                "schema_version": "2",
+            },
+        ) from None
+
+    response.headers[ASSIGNMENT_KEY_ID_HEADER] = key_id
+    response.headers[ASSIGNMENT_SIGNATURE_HEADER] = signature
+    response.headers["Cache-Control"] = "no-store"
+    return assignment
 
 
 class ControlRoute(APIRoute):
@@ -508,7 +542,13 @@ async def reap(db):
 
 
 @router.post("/runner/claims", response_model=Assignment)
-async def claim(body: Wire, key: str = KEY, runner=RUNNER, db: AsyncSession = DB):
+async def claim(
+    body: Wire,
+    response: Response,
+    key: str = KEY,
+    runner=RUNNER,
+    db: AsyncSession = DB,
+):
     require(runner["status"] == "active", 403, "RUNNER_DRAINED")
     await reap(db)
     rid = runner["id"]
@@ -521,7 +561,8 @@ async def claim(body: Wire, key: str = KEY, runner=RUNNER, db: AsyncSession = DB
     )
     if previous:
         require(previous["state"] == "leased" and previous["live"], 409, "LEASE_STALE")
-        return previous["assignment"]
+        assignment = Assignment.model_validate(previous["assignment"])
+        return _sign_assignment_response(response, assignment)
     reserved = await db.scalar(
         text("""SELECT count(*) FROM dispatch_outbox
         WHERE runner_id=:rid AND state IN ('leased','stopping','lost')"""),
@@ -607,7 +648,7 @@ async def claim(body: Wire, key: str = KEY, runner=RUNNER, db: AsyncSession = DB
         assignment.model_dump(mode="json"),
     )
     await db.commit()
-    return assignment
+    return _sign_assignment_response(response, assignment)
 
 
 @router.post("/runs/{run_id}/cancel")
