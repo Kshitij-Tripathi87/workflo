@@ -467,8 +467,13 @@ async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(wor
                 },
                 {
                     "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
-                    "status": "failed",
+                    "status": "passed",
                     "duration_ms": 42,
+                },
+                {
+                    "nodeid": "tests/test_policy.py::test_result_is_recorded",
+                    "status": "passed",
+                    "duration_ms": 35,
                 },
             ],
             test_results_truncated=False,
@@ -541,7 +546,7 @@ async def test_cancel_waits_for_host(workspace):
         "cancel_requested"
     ]
     assert (
-        await r.request(path(a, "complete"), message(a, qa="pass"))
+        await r.request(path(a, "complete"), message(a, qa="inconclusive"))
     ).status_code == 409
     assert (await ack(h, a)).json()["cancelled"]
     final = await read()
