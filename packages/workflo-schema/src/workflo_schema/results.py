@@ -1,7 +1,7 @@
 """Test result and run summary models — produced by the Worker, stored by the Backend."""
 
-from datetime import datetime
 import re
+from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -74,7 +74,12 @@ class TestCaseResult(BaseModel):
     @field_validator("nodeid")
     @classmethod
     def reject_unredacted_parameter_values(cls, value: str) -> str:
-        if re.fullmatch(r"[^\\[\\]\\x00-\\x1f\\x7f]+(?:\\[parameters\\])*", value) is None:
+        if not value.strip() or any(
+            ord(char) < 32 or ord(char) == 127 for char in value
+        ):
+            raise ValueError("pytest node ID is empty or contains control characters")
+        without_placeholders = value.replace("[parameters]", "")
+        if "[" in without_placeholders or "]" in without_placeholders:
             raise ValueError("pytest parameter values must be redacted before persistence")
         return value
 
