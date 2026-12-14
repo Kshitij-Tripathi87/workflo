@@ -173,11 +173,6 @@
           "title": "Duration Ms",
           "type": "integer"
         },
-        "execution_cancelled": {
-          "default": false,
-          "title": "Execution Cancelled",
-          "type": "boolean"
-        },
         "failed": {
           "default": -1,
           "maximum": 100000000,
