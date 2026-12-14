@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from workflo_schema.contracts.canonical import canonical_bytes, digest_of, sha256_digest
-from workflo_schema.contracts.dispatch import Assignment, Proof
+from workflo_schema.contracts.dispatch import Assignment, Lease, Proof
 
 
 def encode(raw):
@@ -95,8 +95,45 @@ class ControlClient:
             raise ValueError("Assignment does not match the admitted project and policy")
         return assignment
 
-    async def serve(self, handle, stop):
-        """One slot. The trusted controller supplies a bounded handler, never a shell command."""
+    async def preflight(self, assignment, *, org_id, policy_digest):
+        """Use an independent local policy pin and consume heartbeat sequence one."""
+        if (
+            str(assignment.org_id) != str(org_id)
+            or str(assignment.project_id) != self.project_id
+            or str(assignment.runner_id) != self.runner_id
+            or assignment.request.policy_digest != policy_digest
+            or digest_of(assignment.policy.model_dump(mode="json")) != policy_digest
+        ):
+            raise ValueError("Assignment outside local runner policy")
+        beat = Lease(
+            schema_version="2",
+            lease_id=assignment.lease_id,
+            generation=assignment.generation,
+            sequence=1,
+        )
+        response = await self.request(
+            f"/v2/attempts/{assignment.attempt_id}/heartbeat",
+            beat.model_dump(mode="json"),
+        )
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid heartbeat response")
+        if data.get("cancel_requested") is True:
+            return None
+        if (
+            data.get("cancel_requested") is not False
+            or data.get("teardown_required") is not False
+            or not isinstance(data.get("lease_expires_at"), str)
+        ):
+            raise ValueError("Missing live lease confirmation")
+        expiry = datetime.fromisoformat(data["lease_expires_at"])
+        if expiry.tzinfo is None or expiry <= datetime.now(UTC):
+            raise ValueError("Invalid heartbeat expiry")
+        return assignment.model_copy(update={"expires_at": expiry.isoformat()})
+
+    async def serve(self, handle, stop, *, org_id, policy_digest):
+        """One slot. Supply local pins. The bounded handler starts at sequence two."""
         import asyncio
 
         while not stop.is_set():
@@ -104,4 +141,8 @@ class ControlClient:
             if assignment is None:
                 await asyncio.sleep(1)
                 continue
-            await handle(assignment)
+            checked = await self.preflight(
+                assignment, org_id=org_id, policy_digest=policy_digest
+            )
+            if checked is not None and not stop.is_set():
+                await handle(checked)

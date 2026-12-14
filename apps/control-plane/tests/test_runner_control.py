@@ -19,6 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_postgres_oauth_token_lifecycle import account, pytestmark, url  # noqa: F401
 from test_postgres_oauth_token_lifecycle import api as postgres_api  # noqa: F401
+from workflo_schema.contracts.canonical import digest_of
 from workflo_worker_host.control import ControlClient
 
 WIRE = {"schema_version": "2"}
@@ -701,3 +702,69 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
         target[field] = value
         with pytest.raises(ValueError):
             await runner.claim()
+
+
+async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
+    w = workspace
+    runner, _ = await w.runner()
+    (await w.submit()).raise_for_status()
+    a = await runner.claim()
+    pins = dict(org_id=w.org, policy_digest=w.spec["policy_digest"])
+    with pytest.raises(ValueError, match="local"):
+        await runner.preflight(a, **{**pins, "org_id": str(uuid4())})
+    for change in ({"pool": str(uuid4())}, {"image": "sha256:" + "c" * 64}):
+        other = digest_of({**a.policy.model_dump(mode="json"), **change})
+        with pytest.raises(ValueError, match="local"):
+            await runner.preflight(a, **{**pins, "policy_digest": other})
+    checked = await runner.preflight(a, **pins)
+    assert checked.lease_id == a.lease_id
+    with pytest.raises(httpx.HTTPStatusError) as stale:
+        await runner.preflight(a, **pins)
+    assert stale.value.response.status_code == 409
+
+
+async def test_runner_serve_does_not_start_cancelled_claim(workspace, monkeypatch):
+    w = workspace
+    runner, _ = await w.runner()
+    (await w.submit()).raise_for_status()
+    a = await runner.claim()
+    stop = asyncio.Event()
+
+    response = await w.api.post(
+        f"/v2/runs/{a.run_id}/cancel", params=w.query, headers=w.dev
+    )
+    response.raise_for_status()
+    claims = iter([a])
+
+    async def cancelled_claim():
+        claim = next(claims, None)
+        if claim is None:
+            stop.set()
+        return claim
+
+    async def forbidden(_):
+        pytest.fail("cancelled assignment reached the handler")
+
+    monkeypatch.setattr(runner, "claim", cancelled_claim)
+    await runner.serve(
+        forbidden, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
+    )
+
+
+async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
+    w = workspace
+    runner, _ = await w.runner()
+    admitted = (await w.submit()).json()
+    stop = asyncio.Event()
+
+    async def handle(a):
+        assert str(a.run_id) == admitted["run_id"]
+        beat = await runner.request(path(a, "heartbeat"), message(a, sequence=2))
+        beat.raise_for_status()
+        stop.set()
+
+    async with asyncio.timeout(10):
+        await runner.serve(
+            handle, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
+        )
+    assert stop.is_set()
