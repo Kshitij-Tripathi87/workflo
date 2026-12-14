@@ -10,7 +10,7 @@ Read them in this order:
 2. [Workflo Implementation Master Plan V2](engineering/WORKFLO-IMPLEMENTATION-PLAN-V2.md) — verified current-state assessment, architecture boundaries, canonical data model, 18 dependency-ordered phases, work packages, file ownership, six-day first QA vertical slice, blockers and release gates.
 3. [Workflo Master Test Case Catalogue](quality/WORKFLO-TEST-CASE-CATALOG-V1.md) — 259 individually identified acceptance cases with fixtures, actions, expected results and evidence levels.
 4. [Workflo Test Execution and Evidence Runbook](quality/WORKFLO-TEST-EXECUTION-RUNBOOK.md) — exact repository test commands, suite ordering, environment classes, end-to-end journeys, evidence format and release gate computation.
-5. [Workflo Product-to-Code-to-Test Traceability Index](quality/WORKFLO-TRACEABILITY-INDEX.md) — maps every feature and non-functional requirement to phases, source ownership and test IDs.
+5. [Workflo Product-to-Code-to-Test Traceability Index](quality/WORKFLO-TRACEABILITY-INDEX.md) — maps every feature and non-functional requirement to phases, source ownership and test IDs (259 test cases and 23 fixture definitions).
 6. [Workflo Work-Package and Acceptance Templates](engineering/WORKFLO-WORK-PACKAGE-TEMPLATES.md) — reusable implementation contract, PR description, test-case record and task evidence report templates.
 
 ## Important status rules
