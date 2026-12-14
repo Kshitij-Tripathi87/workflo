@@ -762,6 +762,33 @@ async def mutation(db, runner, attempt, body, kind, stop=None):
             db, "UPDATE run_attempts SET state='TEARDOWN' WHERE id=:a", a=str(attempt)
         )
     await event(db, row["run_id"], attempt, runner["id"], kind, data, body.sequence)
+    if kind == "complete":
+        run = await db.get(TestRun, row["run_id"])
+        if run is not None:
+            summary = dict(run.summary_json or {})
+            summary.update(
+                {
+                    "execution": "completed",
+                    "qa": body.qa,
+                    "trust": "unknown",
+                    "pytest": {
+                        "exit_code": body.pytest_exit_code,
+                        "timed_out": body.pytest_timed_out,
+                        "total": body.total,
+                        "passed": body.passed,
+                        "failed": body.failed,
+                        "skipped": body.skipped,
+                        "duration_ms": body.duration_ms,
+                    },
+                    "evidence": {
+                        "source_digest": body.source_digest,
+                        "image_digest": body.image_digest,
+                        "report_digest": body.report_digest,
+                        "receipt_digest": body.receipt_digest,
+                    },
+                }
+            )
+            run.summary_json = summary
     await db.commit()
     return {
         "cancel_requested": False,
@@ -824,6 +851,7 @@ async def teardown(attempt: UUID, body: Stop, runner=RUNNER, db: AsyncSession = 
         else "infrastructure_failed"
     )
     summary = {
+        **(run.summary_json or {}),
         "execution": execution,
         "cancelled": cancelled,
         "qa": reason.split(":")[1] if result else "inconclusive",
