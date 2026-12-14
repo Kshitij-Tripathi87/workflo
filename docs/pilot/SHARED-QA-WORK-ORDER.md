@@ -81,4 +81,24 @@ Tested implementation `937743e91e0224c1c0bd64b0866124194ecd2f03` on Linux x86_64
 | `python -m pytest -q apps/worker-engine/tests/test_mission.py apps/worker-engine/tests/test_agent_tools.py --tb=short` | 0 | 57 | 0 | 0 |
 | `python -m pytest -q apps/sandbox-executor/tests --tb=short` | 0 | 55 | 0 | 0 |
 
-The baseline accepted the expired response. The regression now rejects twelve mutations of a PostgreSQL-backed assignment. Runner and host messages are simulated. Pytest reported dependency warnings. Docker image startup and real assignment/execution are BLOCKED pending an authorized host. KVM device absent. The proposed scenario drivers and CLI group above are future tasks.
+The baseline accepted the expired response. The regression now rejects twelve mutations of a PostgreSQL-backed assignment. Runner and host messages are simulated. Pytest reported dependency warnings. Docker image startup and real assignment/execution are BLOCKED pending an authorized host. KVM device absent. The `scripts/qualify_shared_runner.py` command now drives one real, owner-authorized development run through the enrolled runner and checks API/Python CLI parity. The broader six-client-scenario harness and browser-driven QA run remain outstanding.
+
+
+## Live shared-run qualification command
+
+After the owner/admin has configured the project policy, enrolled the development runner, and started `workflo-dev-docker-runner` on the authorized Linux host, qualify one actual run from the repository root. Install the Workflo Python CLI in the qualification environment and provide a user access token through the environment; never put a token in shell arguments or evidence files.
+
+```bash
+export WORKFLO_SHARED_TOKEN='<user access token>'
+python scripts/qualify_shared_runner.py \
+  --origin https://<control-plane-origin> \
+  --org <ORG_UUID> \
+  --project <PROJECT_UUID> \
+  --commit <FULL_40_CHARACTER_COMMIT_SHA> \
+  --expect-qa pass \
+  --authorize-execution
+```
+
+The command prints its idempotency key before submission. Preserve that key and pass it back with `--idempotency-key <UUID>` if the submission response is ambiguous; this safely recovers the same admission rather than creating a second run. Use `--expect-qa fail` for a deliberately failing, pinned fixture revision and `--expect-qa inconclusive` for a zero-test/timeout fixture. The command verifies the persisted source/image/report/receipt digests, host teardown acknowledgement, separate execution/QA/trust outcomes, and exact API-versus-Python-CLI run-detail parity. It exits nonzero if any gate is missing.
+
+A successful result proves only the selected development Docker journey. It must still report `trust=unknown` and `strict_production_qualified=false`. It does not replace a browser walkthrough, a real Firecracker/KVM run, independent offline receipt verification, or the production release gates.
