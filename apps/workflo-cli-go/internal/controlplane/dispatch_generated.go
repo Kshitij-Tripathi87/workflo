@@ -54,6 +54,7 @@ type DispatchCompletion struct {
 	TestResults          []DispatchTestCaseResult `json:"test_results"`
 	TestResultsTruncated bool                     `json:"test_results_truncated"`
 }
+
 type DispatchEnroll struct {
 	SchemaVersion string `json:"schema_version"`
 	Token         string `json:"token"`
