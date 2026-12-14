@@ -18,6 +18,7 @@ for the 90% of runs that don't need them.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -275,6 +276,10 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         "soc2_controls_covered": summary.soc2_controls,
         "collection_error": summary.collection_error,
         "findings": summary.findings,
+        "test_results": [
+            result.model_dump(mode="json") for result in summary.test_results
+        ],
+        "test_results_truncated": summary.test_results_truncated,
     }
     streamer.log(f"WORKFLO_REPORT: {json.dumps(report_data)}")
 
@@ -727,6 +732,40 @@ def _parse_results(results_path: Path) -> RunSummary:
         return RunSummary()
 
     summary_data = data.get("summary", {})
+    raw_tests = data.get("tests", [])
+    test_results = []
+    if isinstance(raw_tests, list):
+        for item in raw_tests[:250]:
+            if not isinstance(item, dict):
+                continue
+            nodeid = item.get("nodeid")
+            outcome = item.get("outcome")
+            if (
+                not isinstance(nodeid, str)
+                or not nodeid.strip()
+                or len(nodeid) > 512
+                or any(ord(char) < 32 or ord(char) == 127 for char in nodeid)
+                or not isinstance(outcome, str)
+            ):
+                continue
+            status = (
+                outcome
+                if outcome in {"passed", "failed", "skipped"}
+                else "error"
+            )
+            duration = item.get("duration", 0.0)
+            if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+                duration = 0.0
+            if not math.isfinite(float(duration)) or duration < 0:
+                duration = 0.0
+            duration_ms = min(3_600_000, int(float(duration) * 1000))
+            test_results.append(
+                {
+                    "nodeid": nodeid,
+                    "status": status,
+                    "duration_ms": duration_ms,
+                }
+            )
     return RunSummary(
         total=summary_data.get("total", 0),
         passed=summary_data.get("passed", 0),
@@ -734,4 +773,6 @@ def _parse_results(results_path: Path) -> RunSummary:
         skipped=summary_data.get("skipped", 0),
         deselected=summary_data.get("deselected", 0),
         duration_seconds=data.get("duration", 0.0),
+        test_results=test_results,
+        test_results_truncated=isinstance(raw_tests, list) and len(raw_tests) > 250,
     )
