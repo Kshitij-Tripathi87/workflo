@@ -127,6 +127,8 @@ def assignment_signature_message(key_id: str, assignment: Assignment) -> bytes:
         + bytes([0])
         + key_id.encode("ascii")
         + bytes([0])
+        + digest.encode("ascii")
+    )
 
 
 class Admitted(BaseModel):
