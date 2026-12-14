@@ -10,6 +10,7 @@ keys into a guest container.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import subprocess
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 from uuid import uuid4
 
-from workflo_schema.contracts.canonical import digest_of
+from workflo_schema.contracts.canonical import digest_of, sha256_digest
 from workflo_schema.contracts.dispatch import Assignment
 
 from workflo_worker_host.control import (
@@ -308,8 +309,25 @@ class DockerPytestHandler:
 
             report = result.report
             canary = result.receipt.canary_check
-            report_digest = digest_of(report.model_dump(mode="json"))
-            receipt_digest = digest_of(result.receipt.model_dump(mode="json"))
+
+            # Reports and receipts contain measured floating-point telemetry.
+            # The canonical contract intentionally rejects floats; these two
+            # fields are artifact-byte digests, not policy/model canonical
+            # digests. Serialize deterministically, then hash the exact bytes.
+            report_bytes = json.dumps(
+                report.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+            receipt_bytes = json.dumps(
+                result.receipt.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+            report_digest = sha256_digest(report_bytes)
+            receipt_digest = sha256_digest(receipt_bytes)
 
             qa = "inconclusive"
             if (
