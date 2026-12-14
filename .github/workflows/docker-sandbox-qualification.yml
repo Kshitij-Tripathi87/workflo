@@ -77,9 +77,9 @@ jobs:
 
       - name: Confirm no qualification containers remain
         run: |
-          remaining="$(docker ps -aq --filter 'label=workflo.run_id')"
+          remaining="$(docker ps -aq --filter 'ancestor=workflo-worker:ci')"
           test -z "$remaining" || {
-            echo "Unexpected labelled Workflo containers remain: $remaining"
+            echo "Unexpected worker-image containers remain: $remaining"
             exit 1
           }
 
