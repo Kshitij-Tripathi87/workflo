@@ -24,6 +24,7 @@ dependencies = [
     "workflo-schema",
     "workflo-utils",
     "workflo-executor",
+    "workflo-worker",
 ]
 
 [project.optional-dependencies]

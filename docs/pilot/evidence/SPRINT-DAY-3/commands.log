@@ -1,0 +1,25 @@
+# Day 3 evidence commands (WSL Ubuntu, real PostgreSQL 16.2 from pgserver, Redis from redislite)
+# All commands run from the day3-sprint worktree unless noted. "$VENV" = /home/Lupin/wf-local-venv.
+
+# --- toolchain (documented local launcher environment) ---
+python3.12 -m venv /home/Lupin/wf-local-venv                                        exit=0
+$VENV/bin/python -m pip install --only-binary=:all: -r scripts/requirements-local.txt exit=0
+$VENV/bin/python -m pip install --no-deps --no-build-isolation -e apps/worker-engine  exit=0  # mission runtime importable by the API
+
+# --- unit / integration suites (real PostgreSQL workflo_test) ---
+bash reset_wsl_db.sh                                                               exit=0  # drop/create, bootstrap x2, grants
+bash run_day3_control.sh        # pytest apps/control-plane (266 passed)            exit=0
+bash run_day3_agent.sh          # pytest apps/worker-engine (254 passed)            exit=0
+bash run_day3_schema.sh         # pytest packages/workflo-schema (315 passed)        exit=0
+npx --no-install vitest run     # packages/contracts on Windows (59 passed)          exit=0
+
+# --- dashboard ---
+npm run lint                   # apps/dashboard                                    exit=0
+node_modules/.bin/tsc --noEmit --incremental false                                  exit=0
+NEXT_TELEMETRY_DISABLED=1 npm run build                                             exit=0
+
+# --- integrated browser journey against the live launcher ---
+bash start_launcher.sh                                                              exit=0  # PASS PostgreSQL/Redis/C7/API+dashboard
+bash run_journey.sh            # 10 checkpoints, Chromium 159                          exit=0
+bash verify_restart.sh         # launcher restart; missions/tasks/activity/digest equal  exit=0
+PYTHONPATH=apps/worker-engine/src:packages/workflo-schema/src:packages/workflo-utils/src   $VENV/bin/python build_evidence.py   # recompiled plan digest == persisted digest   exit=0

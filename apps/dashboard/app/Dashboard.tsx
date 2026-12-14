@@ -61,6 +61,54 @@ type Detail = Omit<Run, "commit" | "started_at"> & {
   }[];
   summary_json?: { execution?: string; qa?: string; trust?: string };
 };
+type MissionTask = {
+  task_id: string;
+  status: string;
+  failure_code: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  usage: Record<string, number | null>;
+};
+type Mission = {
+  id: string;
+  run_id: string;
+  attempt_id: string;
+  mission_type: string;
+  status: string;
+  failure_code: string | null;
+  profile: { profile_id: string; version: string; profile_digest: string };
+  registry_digest: string;
+  plan_digest: string;
+  policy_digest: string;
+  source_commit: string;
+  budget: Record<string, number | null>;
+  usage: Record<string, number | null>;
+  report: Record<string, unknown> | null;
+  evidence: {
+    artifact_id: string | null;
+    digest: string | null;
+    size: number | null;
+    media_type: string | null;
+    classification: string | null;
+  };
+  tasks: MissionTask[];
+  created_at: string | null;
+  updated_at: string | null;
+};
+type MissionActivity = {
+  seq: number;
+  action: string;
+  task_id: string | null;
+  tool_id: string | null;
+  allowed: boolean | null;
+  denial_code: string | null;
+  request_digest: string | null;
+  output_digest: string | null;
+  summary: string;
+  digest: string;
+  actor: string;
+  occurred_at: string | null;
+};
 const pages = [
   ["/", "Overview", LayoutDashboard],
   ["/projects", "Projects", FolderKanban],
@@ -1002,6 +1050,224 @@ function RecordExport({ run, project, ctx, query, offset }: {
   );
 }
 
+const MISSION_STATES: Record<string, string> = {
+  pending: "Pending",
+  running: "Running",
+  completed: "Completed",
+  failed: "Failed",
+  blocked: "Blocked",
+  timed_out: "Timed out",
+  cancelled: "Cancelled",
+};
+const MISSION_USAGE: [string, string][] = [
+  ["tool_attempts", "Tool attempts"],
+  ["denied_attempts", "Denied attempts"],
+  ["elapsed_ms", "Elapsed (ms)"],
+  ["output_bytes", "Output bytes"],
+  ["log_bytes", "Log bytes"],
+  ["retries", "Retries"],
+  ["inference_requests", "Inference requests"],
+  ["tokens", "Tokens"],
+];
+const MISSION_UNMEASURED: [string, string][] = [
+  ["cpu_ms", "CPU time"],
+  ["peak_memory_mib", "Peak memory"],
+  ["disk_mib", "Disk used"],
+];
+function missionMetric(value: number | null | undefined) {
+  return value === null || value === undefined ? "Not measured" : String(value);
+}
+function MissionActivityList({ missionId, query }: { missionId: string; query: string }) {
+  const [rows, set] = useState<{ data?: MissionActivity[]; error?: string }>();
+  useEffect(() => {
+    const c = new AbortController();
+    call<{ items: MissionActivity[] }>(
+      "/v2/missions/" + encodeURIComponent(missionId) +
+        "/activity?" + query + "&after_seq=0&limit=100",
+      "GET", undefined, undefined, c.signal
+    )
+      .then(data => {
+        if (!c.signal.aborted) set({ data: data.items });
+      })
+      .catch(error => {
+        if (!c.signal.aborted) set({ error: error.message });
+      });
+    return () => c.abort();
+  }, [missionId, query]);
+  if (!rows) return <p role="status">Loading activity…</p>;
+  if (rows.error) return <Alert>{rows.error}</Alert>;
+  if (!rows.data?.length) return <Empty>No agent activity recorded.</Empty>;
+  return (
+    <>
+      {rows.data.map(event => (
+        <div className="wf-row" key={event.seq}>
+          <Clock3 size={16} />
+          <div>
+            <b>{event.action}</b>
+            {event.tool_id && <code>{event.tool_id}</code>}
+            {event.allowed === false && (
+              <span className="wf-badge">{event.denial_code ?? "denied"}</span>
+            )}
+            <small>{event.summary}</small>
+            <details className="wf-proof">
+              <summary>Event digest</summary>
+              <code>{event.digest}</code>
+              {event.request_digest && <code>request {event.request_digest}</code>}
+              {event.output_digest && <code>output {event.output_digest}</code>}
+            </details>
+            <small>
+              #{event.seq} · {event.actor}
+              {event.occurred_at ? " · " + when(event.occurred_at) : ""}
+            </small>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+function MissionPanel({ runId, query }: { runId: string; query: string }) {
+  const [tick, reload] = useState(0);
+  const [list, setList] = useState<{ data?: Mission[]; error?: string }>();
+  const [openId, open] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const c = new AbortController();
+    call<{ items: Mission[] }>(
+      "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
+      "GET", undefined, undefined, c.signal
+    )
+      .then(data => {
+        if (!c.signal.aborted) setList({ data: data.items });
+      })
+      .catch(e => {
+        if (!c.signal.aborted) setList({ error: e.message });
+      });
+    return () => c.abort();
+  }, [runId, query, tick]);
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const mission = await call<Mission>(
+        "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
+        "POST", undefined, crypto.randomUUID()
+      );
+      open(mission.id);
+      reload(n => n + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section>
+      <h2>Agent missions</h2>
+      <p>
+        A bounded, deterministic inspection of this admission. Mission status is
+        separate from the run outcome: a successful agent report does not execute
+        code, evaluate QA or verify trust.
+      </p>
+      <button onClick={start} disabled={busy}>
+        {busy ? "Inspecting…" : "Run admission inspection"}
+      </button>
+      {error && <Alert>{error}</Alert>}
+      {!list ? (
+        <p role="status">Loading missions…</p>
+      ) : list.error ? (
+        <Alert>{list.error}</Alert>
+      ) : !list.data?.length ? (
+        <Empty>No agent mission has run on this attempt.</Empty>
+      ) : (
+        list.data.map(mission => (
+          <div key={mission.id}>
+            <div className="wf-row">
+              <ShieldCheck size={16} />
+              <div>
+                <b>{mission.mission_type}</b>
+                <span className="wf-badge">
+                  {MISSION_STATES[mission.status] ?? mission.status}
+                </span>
+                {mission.failure_code && (
+                  <span className="wf-badge">{mission.failure_code}</span>
+                )}
+                <small>
+                  {mission.profile.profile_id}@{mission.profile.version}
+                  {mission.created_at ? " · " + when(mission.created_at) : ""}
+                </small>
+              </div>
+              <button
+                onClick={() => open(openId === mission.id ? undefined : mission.id)}
+              >
+                {openId === mission.id ? "Hide" : "Inspect"}
+              </button>
+            </div>
+            {openId === mission.id && (
+              <>
+                <h3>Tasks</h3>
+                {mission.tasks.map(task => (
+                  <div className="wf-row" key={task.task_id}>
+                    <ChevronRight size={16} />
+                    <div>
+                      <b>{task.task_id}</b>
+                      <span className="wf-badge">
+                        {MISSION_STATES[task.status] ?? task.status}
+                      </span>
+                      {task.failure_code && (
+                        <span className="wf-badge">{task.failure_code}</span>
+                      )}
+                      <small>
+                        {task.started_at ? when(task.started_at) : "not started"}
+                        {task.finished_at ? " → " + when(task.finished_at) : ""}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+                <h3>Budget and usage</h3>
+                <div className="wf-outcomes">
+                  {MISSION_USAGE.map(([field, label]) => (
+                    <div key={field}>
+                      {label}
+                      <strong>{missionMetric(mission.usage[field])}</strong>
+                    </div>
+                  ))}
+                  {MISSION_UNMEASURED.map(([field, label]) => (
+                    <div key={field}>
+                      {label}
+                      <strong>{missionMetric(mission.usage[field])}</strong>
+                    </div>
+                  ))}
+                </div>
+                <small>
+                  CPU, memory and disk are reported as unavailable: this
+                  development runtime does not measure them. Inference is not
+                  permitted for this profile.
+                </small>
+                <h3>Evidence</h3>
+                <div className="wf-source">
+                  <b>Classification</b>
+                  <span className="wf-badge">
+                    {mission.evidence.classification ?? "None"}
+                  </span>
+                  <small>Media type</small>
+                  <code>{mission.evidence.media_type ?? "Unavailable"}</code>
+                  <small>Digest</small>
+                  <code>{mission.evidence.digest ?? "Unavailable"}</code>
+                  <small>Size</small>
+                  <code>{mission.evidence.size ?? "Unavailable"}</code>
+                </div>
+                <h3>Activity</h3>
+                <MissionActivityList missionId={mission.id} query={query} />
+              </>
+            )}
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
 function Runs({
   ctx,
   project,
@@ -1054,6 +1320,7 @@ function Runs({
                   <time>{when(e.occurred_at)}</time>
                 </div>
               ))}
+              <MissionPanel runId={run.id} query={query} />
             </>
           )}
         </Load>

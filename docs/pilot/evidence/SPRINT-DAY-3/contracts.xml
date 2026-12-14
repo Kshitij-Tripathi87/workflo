@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="59" failures="0" errors="0" time="1.319">
+    <testsuite name="tests/agent-events.test.ts" timestamp="2026-12-14T05:35:35.145Z" hostname="ARSENE-LUPIN" tests="13" failures="0" errors="0" skipped="0" time="0.0097867">
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; accepts a valid event" time="0.003026">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; accepts denied status with action and policyId" time="0.0005983">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; accepts optional fields when present" time="0.0004178">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects hidden CoT field &apos;thought&apos;" time="0.0009797">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects hidden CoT field &apos;reasoning&apos;" time="0.0003816">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects hidden CoT field &apos;internal&apos;" time="0.0003406">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects summary over 500 chars" time="0.0003843">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects observationSummary over 2000 chars" time="0.000322">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects action over 200 chars" time="0.0003696">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects invalid role" time="0.0004145">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects invalid kind" time="0.0002925">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; rejects non-uuid eventId" time="0.0003263">
+        </testcase>
+        <testcase classname="tests/agent-events.test.ts" name="PublicAgentEventSchema &gt; accepts parentEventId as uuid for causal chains" time="0.0002767">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/agentic.test.ts" timestamp="2026-12-14T05:35:35.152Z" hostname="ARSENE-LUPIN" tests="5" failures="0" errors="0" skipped="0" time="0.0128389">
+        <testcase classname="tests/agentic.test.ts" name="agentic contract mirror &gt; keeps the role and action vocabularies explicit" time="0.0028272">
+        </testcase>
+        <testcase classname="tests/agentic.test.ts" name="agentic contract mirror &gt; rejects unbounded inference and unsafe profile entrypoints" time="0.0041154">
+        </testcase>
+        <testcase classname="tests/agentic.test.ts" name="agentic contract mirror &gt; rejects tenant-mismatched missions and strict unknown fields" time="0.0013409">
+        </testcase>
+        <testcase classname="tests/agentic.test.ts" name="agentic contract mirror &gt; rejects cyclic or self-referential task DAGs" time="0.0013286">
+        </testcase>
+        <testcase classname="tests/agentic.test.ts" name="agentic contract mirror &gt; rejects expired capability grants and incomplete action evidence" time="0.0011458">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/explorer.test.ts" timestamp="2026-12-14T05:35:35.154Z" hostname="ARSENE-LUPIN" tests="12" failures="0" errors="0" skipped="0" time="0.0122923">
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; accepts a valid relative http proposal" time="0.0038549">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects absolute URLs" time="0.0008869">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects hidden chain-of-thought fields" time="0.0009914">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; accepts read_app_logs with valid args" time="0.0006585">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects read_app_logs with tail over 500" time="0.0005923">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; accepts browser_probe with valid args" time="0.0004338">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects path without leading slash" time="0.0004283">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects path with scheme-relative URL" time="0.0005078">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects unknown tool name" time="0.0004773">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects missing rationale" time="0.0005137">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects missing expected_signal" time="0.0003888">
+        </testcase>
+        <testcase classname="tests/explorer.test.ts" name="ExplorerProposalSchema &gt; rejects rationale over 500 chars" time="0.0004591">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/receipt.test.ts" timestamp="2026-12-14T05:35:35.159Z" hostname="ARSENE-LUPIN" tests="9" failures="0" errors="0" skipped="0" time="0.0119568">
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; accepts a valid receipt" time="0.0047242">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects wrong receipt_version" time="0.0013247">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects non-github provider" time="0.0005074">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects invalid repository url" time="0.0005565">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects negative tokens in inference" time="0.0004419">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects negative checkpoint" time="0.0004374">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects tampered mission (extra field)" time="0.0008603">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects missing transparency" time="0.0006115">
+        </testcase>
+        <testcase classname="tests/receipt.test.ts" name="ReceiptV4Schema &gt; rejects missing sandbox proof field keys" time="0.0004701">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/run.test.ts" timestamp="2026-12-14T05:35:35.164Z" hostname="ARSENE-LUPIN" tests="14" failures="0" errors="0" skipped="0" time="0.0123343">
+        <testcase classname="tests/run.test.ts" name="product lifecycle &gt; matches the Python export exactly" time="0.003183">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="product lifecycle &gt; does not mistake legacy DB states for product states" time="0.0017888">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; has the same fields and vocabularies as the Python export" time="0.0003641">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; matches required fields and defaults on valid wire input" time="0.0026322">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; round-trips the Python record for full_pass" time="0.0003711">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; round-trips the Python record for checks_failed" time="0.0002571">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; round-trips the Python record for teardown_incomplete" time="0.000216">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; round-trips the Python record for cancelled_after_verification" time="0.0001889">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; round-trips the Python record for runner_unavailable" time="0.0002932">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; rejects &apos;completion_requires_verified_teardown&apos;" time="0.000374">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; rejects &apos;completion_requires_verified_receipt&apos;" time="0.0002361">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; rejects &apos;completion_requires_known_trust&apos;" time="0.0002004">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; rejects &apos;teardown_failure_cannot_be_verified&apos;" time="0.0003863">
+        </testcase>
+        <testcase classname="tests/run.test.ts" name="run outcome v1 &gt; rejects &apos;unknown_fields_are_rejected&apos;" time="0.0002669">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/tool-gateway.test.ts" timestamp="2026-12-14T05:35:35.169Z" hostname="ARSENE-LUPIN" tests="6" failures="0" errors="0" skipped="0" time="0.0095523">
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; accepts authorized decision" time="0.0047376">
+        </testcase>
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; accepts denied decision with reason and policyId" time="0.0005389">
+        </testcase>
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; is structurally representable for denied events" time="0.0003967">
+        </testcase>
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; rejects invalid decision value" time="0.0009534">
+        </testcase>
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; rejects reason over 500 chars" time="0.0005918">
+        </testcase>
+        <testcase classname="tests/tool-gateway.test.ts" name="GatewayResultSchema &gt; rejects extra fields (strict)" time="0.0005869">
+        </testcase>
+    </testsuite>
+</testsuites>

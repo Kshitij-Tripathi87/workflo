@@ -167,6 +167,51 @@ def journey(browser, folder):
     b.reload()
     expect(b.get_by_text("admitted", exact=True)).to_be_visible(timeout=20000)
     print("PASS narrow layout and timeline reload")
+    b.set_viewport_size({"width": 1280, "height": 900})
+    b.reload()
+    expect(b.get_by_text("Agent missions", exact=True)).to_be_visible(timeout=20000)
+    expect(b.get_by_text("No agent mission has run on this attempt.")).to_be_visible()
+    b.get_by_text("Run admission inspection", exact=True).click()
+    expect(b.get_by_text("admission_consistency_v1").first).to_be_visible(timeout=30000)
+    expect(b.get_by_text("Completed", exact=True).first).to_be_visible(timeout=30000)
+    # A new mission opens expanded (button reads "Hide"); collapse and reopen it.
+    b.get_by_text("Hide", exact=True).first.click()
+    b.get_by_text("Inspect", exact=True).first.click()
+    panel = b.locator("section", has=b.get_by_text("Agent missions", exact=True))
+    expect(panel.get_by_text("admission-check", exact=True).first).to_be_visible(
+        timeout=20000
+    )
+    for label, value in (
+        ("Tool attempts", "1"),
+        ("Inference requests", "0"),
+        ("Elapsed (ms)", None),
+    ):
+        row = panel.locator(".wf-outcomes > div", has_text=label).first
+        expect(row).to_be_visible(timeout=20000)
+        if value is not None:
+            expect(row.get_by_text(value, exact=True)).to_be_visible()
+    expect(panel.get_by_text("Not measured", exact=True).first).to_be_visible()
+    expect(b.get_by_text("DEVELOPMENT_ONLY", exact=True)).to_be_visible()
+    expect(b.get_by_text("sha256:", exact=False).first).to_be_visible()
+    for event in ("mission.created", "task.started", "tool.executed", "mission.finished"):
+        expect(b.get_by_text(event, exact=True)).to_be_visible(timeout=20000)
+    # The agent report never changes the run's own outcome dimensions.
+    for label in ("Queued", "Not evaluated", "Unverified", "Unavailable"):
+        expect(b.locator(".wf-outcomes").get_by_text(label, exact=True)).to_be_visible()
+    status, missions = request(
+        b, {"method": "GET", "path": f"/v2/runs/{record['run_id']}/missions{query}"}
+    )
+    assert status == 200 and len(missions["items"]) == 1
+    mission = missions["items"][0]
+    assert mission["status"] == "completed"
+    assert mission["usage"]["inference_requests"] == 0
+    assert mission["evidence"]["classification"] == "DEVELOPMENT_ONLY"
+    # Reload is a fresh server read: the mission is persisted, not page state.
+    b.reload()
+    expect(b.get_by_text("admission_consistency_v1").first).to_be_visible(timeout=20000)
+    print(
+        "PASS bounded mission in Run detail: budgets, unmeasured fields, evidence digest"
+    )
     report = inspect(path)
     assert report["trust"] == "unverified" and report["qa"] == "not evaluated"
     (folder / "inspection.json").write_text(json.dumps(report, indent=2))
@@ -196,7 +241,10 @@ def journey(browser, folder):
     assert request(
         b, {"method": "GET", "path": "/v2/runs/" + record["run_id"] + query}
     )[0] in (403, 404)
-    print("PASS revoked project access blocks run detail")
+    assert request(
+        b, {"method": "GET", "path": "/v2/missions/" + mission["id"] + query}
+    )[0] in (403, 404)
+    print("PASS revoked project access blocks run detail and mission detail")
 
 
 if __name__ == "__main__":

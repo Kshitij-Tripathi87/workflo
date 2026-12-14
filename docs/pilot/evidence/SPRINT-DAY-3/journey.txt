@@ -1,0 +1,11 @@
+PASS separate accounts and accepted Developer invitation
+PASS project creation, absence before grant and explicit grant
+PASS pinned policy and Owner submission control absent
+PASS exact SHA admission, timeline and separate execution, QA, trust and receipt states
+PASS replay returns same attempt, conflict rejected, one history row and role negatives
+PASS narrow layout and timeline reload
+PASS bounded mission in Run detail: budgets, unmeasured fields, evidence digest
+PASS agent read through ToolGateway and policy + admission digest reconciliation
+PASS changed commit, changed policy digest, missing event and false trust rejected
+PASS revoked project access blocks run detail and mission detail
+Local records /home/Lupin/.local/state/workflo-five-day/37c12106-c526-45e6-be12-7c4b47d9ce1d

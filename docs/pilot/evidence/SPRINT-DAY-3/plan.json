@@ -1,0 +1,91 @@
+{
+  "note": "Recompiled deterministically from the recorded mission inputs; digest equality with the persisted plan_digest is asserted.",
+  "persisted_plan_digest": "sha256:43d6c2c7e477b6db7abbc87fae2838d5adbab0d54eba526e05167f36cb59cdef",
+  "recompiled_plan_digest": "sha256:43d6c2c7e477b6db7abbc87fae2838d5adbab0d54eba526e05167f36cb59cdef",
+  "registry_digest": "sha256:c9e9b9c9c5715eeb487f86e6646fbdc502a8d845b9f98076ae0dd73033744588",
+  "mission": {
+    "schema_version": "1",
+    "mission_id": "8b03ff70-84ad-4ee0-b9f3-a31e32a8b51c",
+    "organization_id": "c97558d1-3dbb-4d75-993b-5df7cd322207",
+    "project_id": "11f34da1-ee6e-42e8-84e3-5501dcabb35d",
+    "run_id": "1e4fb2af-571b-4849-b3f6-06d787474394",
+    "source_commit": "cf9b3b5f0c9181c516bdd6d4b9f9cc5193b0b909",
+    "policy_digest": "sha256:657891af695898d0443b9410638528a85714fcd3aaf559a33cd14a6009854ac8",
+    "registry_digest": "sha256:c9e9b9c9c5715eeb487f86e6646fbdc502a8d845b9f98076ae0dd73033744588",
+    "task_type": "admission_consistency_v1",
+    "objective": "Validate the admitted run's admission record for internal consistency only; never claim application execution, QA, trust or a receipt.",
+    "profiles": [
+      {
+        "profile_id": "admission-inspector",
+        "version": "1.0.0",
+        "profile_digest": "sha256:337a109a93b08d46356e32fc272ad609a610edb8a25e9805b8c978d0cb02802e"
+      }
+    ],
+    "budget": {
+      "max_tokens": 0,
+      "max_inference_requests": 0,
+      "max_tool_calls": 4,
+      "max_parallel_tasks": 1,
+      "max_elapsed_ms": 30000,
+      "max_cpu_ms": 30000,
+      "max_memory_mib": 512,
+      "max_disk_mib": 0,
+      "max_output_bytes": 65536,
+      "max_log_bytes": 16384,
+      "max_retries": 0
+    },
+    "idempotency_key": "d19bcafa-83aa-483f-b9a0-856ef4b69609",
+    "created_by": {
+      "user_id": "7bdef4a5-f261-4b14-b430-40f297b40001",
+      "organization_id": "c97558d1-3dbb-4d75-993b-5df7cd322207"
+    },
+    "created_at": "2026-12-14T05:36:43.400Z"
+  },
+  "plan": {
+    "schema_version": "1",
+    "plan_id": "8b33c5c2-b069-5028-8019-557047435f90",
+    "mission_id": "8b03ff70-84ad-4ee0-b9f3-a31e32a8b51c",
+    "organization_id": "c97558d1-3dbb-4d75-993b-5df7cd322207",
+    "project_id": "11f34da1-ee6e-42e8-84e3-5501dcabb35d",
+    "run_id": "1e4fb2af-571b-4849-b3f6-06d787474394",
+    "attempt_id": "1a675360-9809-4ac5-b6ae-b38ca6d5d8a1",
+    "source_commit": "cf9b3b5f0c9181c516bdd6d4b9f9cc5193b0b909",
+    "policy_digest": "sha256:657891af695898d0443b9410638528a85714fcd3aaf559a33cd14a6009854ac8",
+    "registry_digest": "sha256:c9e9b9c9c5715eeb487f86e6646fbdc502a8d845b9f98076ae0dd73033744588",
+    "tasks": [
+      {
+        "task_id": "admission-check",
+        "task_type": "admission_consistency_v1",
+        "role": "ingestor",
+        "profile": {
+          "profile_id": "admission-inspector",
+          "version": "1.0.0",
+          "profile_digest": "sha256:337a109a93b08d46356e32fc272ad609a610edb8a25e9805b8c978d0cb02802e"
+        },
+        "depends_on": [],
+        "input_artifact_ids": [],
+        "allowed_tool_ids": [
+          "admission.read"
+        ],
+        "output_schema_digest": "sha256:150bea8f46d9dca4085667d02ecf94ce63af5e2ac986f66560bbd4d255e9bf1e",
+        "budget": {
+          "max_tokens": 0,
+          "max_inference_requests": 0,
+          "max_tool_calls": 4,
+          "max_parallel_tasks": 1,
+          "max_elapsed_ms": 30000,
+          "max_cpu_ms": 30000,
+          "max_memory_mib": 512,
+          "max_disk_mib": 0,
+          "max_output_bytes": 65536,
+          "max_log_bytes": 16384,
+          "max_retries": 0
+        },
+        "idempotency_key": "4fde8b75-6921-58ad-9336-27106f355168"
+      }
+    ],
+    "max_parallel_tasks": 1,
+    "compiler_version": "admission-mission/1",
+    "created_at": "2026-12-14T05:36:43.400Z"
+  }
+}

@@ -395,3 +395,101 @@ class DispatchOutbox(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class AgentMission(Base):
+    """One deterministic agent mission attached to an admitted run attempt.
+
+    The mission snapshot is immutable; only the lifecycle status, bounded
+    usage/report and evidence metadata are finalized once. The parent run's
+    execution/QA/trust/receipt dimensions are never written here.
+    """
+
+    __tablename__ = "agent_missions"
+    __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    attempt_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    mission_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    profile_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    registry_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    plan_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    policy_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_commit: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    failure_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    budget_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    usage_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    evidence_artifact_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    evidence_digest: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    evidence_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence_media_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    evidence_classification: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class AgentMissionTask(Base):
+    """Deterministic task state for one mission (Day 3: exactly one task)."""
+
+    __tablename__ = "agent_mission_tasks"
+    __table_args__ = (UniqueConstraint("mission_id", "task_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    mission_id: Mapped[str] = mapped_column(
+        ForeignKey("agent_missions.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    profile_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    profile_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    failure_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    budget_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    usage_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AgentActivity(Base):
+    """Append-only, bounded agent action/activity record.
+
+    Summaries only: never raw prompts, chain-of-thought, secrets or raw
+    tool output. UPDATE and DELETE are denied by policy in PostgreSQL.
+    """
+
+    __tablename__ = "agent_activity"
+    __table_args__ = (UniqueConstraint("mission_id", "seq"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    mission_id: Mapped[str] = mapped_column(
+        ForeignKey("agent_missions.id", ondelete="CASCADE"), index=True
+    )
+    org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    run_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    attempt_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    task_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    actor: Mapped[str] = mapped_column(String(64), nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    tool_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    denial_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request_digest: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    output_digest: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
