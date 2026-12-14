@@ -20,6 +20,7 @@ from workflo_schema.contracts.dispatch import (
     Lease,
     Observation,
     Proof,
+    Stop,
     assignment_signature_message,
 )
 
@@ -87,6 +88,30 @@ class ControlClient:
         return await self.http.send(
             self.signed(path, body, key), follow_redirects=False, auth=None
         )
+
+    async def acknowledge_teardown(self, assignment: Assignment) -> dict:
+        """Acknowledge verified cleanup using a separately provisioned host key.
+
+        This method must be called on a ControlClient constructed with the
+        enrolled HOST private key, not the ordinary runner signing key. Keep
+        that key in the trusted host process; never pass it to a guest.
+        """
+        body = Stop(
+            schema_version="2",
+            lease_id=assignment.lease_id,
+            generation=assignment.generation,
+            terminated=True,
+            torn_down=True,
+        )
+        response = await self.request(
+            f"/v2/attempts/{assignment.attempt_id}/teardown",
+            body.model_dump(mode="json"),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid host teardown acknowledgement")
+        return payload
 
     async def claim(self, key=None):
         response = await self.request("/v2/runner/claims", {"schema_version": "2"}, key)
