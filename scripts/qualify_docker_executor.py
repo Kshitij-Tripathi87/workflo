@@ -87,7 +87,7 @@ def test_bounded_timeout():
     (root / "test_acceptance.py").write_text(fixtures[scenario], encoding="utf-8")
 
 
-def completed_exit_code(result) -> int | None:
+def worker_container_exit_code(result) -> int | None:
     for event in result.lifecycle_events:
         if event.event == "tests_completed":
             value = event.detail.get("returncode")
@@ -119,28 +119,33 @@ def execute(image: str, scenario: str) -> dict:
         result = executor.run(spec)
         receipt = result.receipt
         proof = receipt.teardown_proof
-        exit_code = completed_exit_code(result)
+        pytest_exit_code = result.report.pytest_exit_code
+        container_exit_code = worker_container_exit_code(result)
         timed_out = any(e.event == "tests_timeout" for e in result.lifecycle_events)
 
         if scenario == "pass":
             assert result.success, result.error
             assert (result.report.total, result.report.passed, result.report.failed) == (2, 2, 0)
             assert not result.report.collection_error
-            assert exit_code == 0
+            assert pytest_exit_code == 0
+            assert container_exit_code == 0
         elif scenario == "fail":
             assert not result.success
             assert (result.report.total, result.report.passed, result.report.failed) == (2, 1, 1)
             assert not result.report.collection_error
-            assert exit_code == 1
+            assert pytest_exit_code == 1
+            assert container_exit_code == 0
         elif scenario == "empty":
             assert not result.success
             assert result.report.total == 0
             assert result.report.collection_error, "zero collected tests must never pass"
-            assert exit_code == 5
+            assert pytest_exit_code == 5
+            assert container_exit_code == 0
         elif scenario == "timeout":
             assert not result.success
             assert timed_out, "executor must explicitly record timeout"
-            assert exit_code is None, "timed-out workload must not be reported as completed"
+            assert pytest_exit_code is None, "timed-out workload must not be reported as completed"
+            assert container_exit_code is None
             assert result.error and "timed out" in result.error.lower()
 
         # A real in-container canary is required for completed scenarios.
@@ -166,7 +171,8 @@ def execute(image: str, scenario: str) -> dict:
             "scenario": scenario,
             "execution": "timed_out" if timed_out else "completed",
             "success": result.success,
-            "exit_code": exit_code,
+            "pytest_exit_code": pytest_exit_code,
+            "worker_container_exit_code": container_exit_code,
             "total": result.report.total,
             "passed": result.report.passed,
             "failed": result.report.failed,
