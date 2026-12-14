@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -748,6 +749,9 @@ def _parse_results(results_path: Path) -> RunSummary:
                 or not isinstance(outcome, str)
             ):
                 continue
+            # Parameter IDs can contain credentials or customer data. Keep
+            # the test identity while replacing every dynamic value.
+            nodeid = re.sub(r"\\[[^\\]]*\\]", "[parameters]", nodeid)
             status = (
                 outcome
                 if outcome in {"passed", "failed", "skipped"}
@@ -756,9 +760,13 @@ def _parse_results(results_path: Path) -> RunSummary:
             duration = item.get("duration", 0.0)
             if isinstance(duration, bool) or not isinstance(duration, (int, float)):
                 duration = 0.0
-            if not math.isfinite(float(duration)) or duration < 0:
-                duration = 0.0
-            duration_ms = min(3_600_000, int(float(duration) * 1000))
+            try:
+                duration_value = float(duration)
+            except (OverflowError, ValueError):
+                duration_value = 0.0
+            if not math.isfinite(duration_value) or duration_value < 0:
+                duration_value = 0.0
+            duration_ms = min(3_600_000, int(duration_value * 1000))
             test_results.append(
                 {
                     "nodeid": nodeid,
@@ -774,5 +782,11 @@ def _parse_results(results_path: Path) -> RunSummary:
         deselected=summary_data.get("deselected", 0),
         duration_seconds=data.get("duration", 0.0),
         test_results=test_results,
-        test_results_truncated=isinstance(raw_tests, list) and len(raw_tests) > 250,
+        test_results_truncated=(
+            isinstance(raw_tests, list)
+            and (
+                len(raw_tests) > 250
+                or len(test_results) < min(len(raw_tests), 250)
+            )
+        ),
     )
