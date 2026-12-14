@@ -508,8 +508,13 @@ async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(wor
             },
             {
                 "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
-                "status": "failed",
+                "status": "passed",
                 "duration_ms": 42,
+            },
+            {
+                "nodeid": "tests/test_policy.py::test_result_is_recorded",
+                "status": "passed",
+                "duration_ms": 35,
             },
         ],
         "test_results_truncated": False,
