@@ -82,6 +82,27 @@ class Observation(Lease):
 
 class Completion(Lease):
     qa: Literal["pass", "fail", "inconclusive"]
+    # Additive development QA result fields. A value of -1 means a legacy
+    # producer did not provide the field; an empty digest means unavailable.
+    source_digest: str = Field(
+        default="", pattern=r"^(?:|sha256:[a-f0-9]{64})$"
+    )
+    image_digest: str = Field(
+        default="", pattern=r"^(?:|sha256:[a-f0-9]{64})$"
+    )
+    report_digest: str = Field(
+        default="", pattern=r"^(?:|sha256:[a-f0-9]{64})$"
+    )
+    receipt_digest: str = Field(
+        default="", pattern=r"^(?:|sha256:[a-f0-9]{64})$"
+    )
+    pytest_exit_code: int = Field(default=-1, strict=True, ge=-1, le=255)
+    pytest_timed_out: bool = False
+    total: int = Field(default=-1, strict=True, ge=-1, le=100000000)
+    passed: int = Field(default=-1, strict=True, ge=-1, le=100000000)
+    failed: int = Field(default=-1, strict=True, ge=-1, le=100000000)
+    skipped: int = Field(default=-1, strict=True, ge=-1, le=100000000)
+    duration_ms: int = Field(default=-1, strict=True, ge=-1, le=3600000)
 
 
 class Failure(Lease):
