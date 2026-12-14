@@ -261,6 +261,19 @@
           "title": "Source Digest",
           "type": "string"
         },
+        "test_results": {
+          "items": {
+            "$ref": "#/$defs/TestCaseResult"
+          },
+          "maxItems": 250,
+          "title": "Test Results",
+          "type": "array"
+        },
+        "test_results_truncated": {
+          "default": false,
+          "title": "Test Results Truncated",
+          "type": "boolean"
+        },
         "total": {
           "default": -1,
           "maximum": 100000000,
@@ -685,6 +698,40 @@
         "torn_down"
       ],
       "title": "Stop",
+      "type": "object"
+    },
+    "TestCaseResult": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "nodeid": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Nodeid",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodeid",
+        "status",
+        "duration_ms"
+      ],
+      "title": "TestCaseResult",
       "type": "object"
     },
     "Wire": {
