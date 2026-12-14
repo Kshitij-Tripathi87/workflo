@@ -183,3 +183,34 @@ class TestCaseResultContract:
         ]
         with pytest.raises(ValidationError):
             RunSummary(test_results=cases)
+
+
+    def test_rejects_unredacted_parameter_values_at_contract_boundary(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="redacted"):
+            TestCaseResult(
+                nodeid="tests/test_login.py::test_password[customer-secret]",
+                status="failed",
+                duration_ms=10,
+            )
+
+    def test_accepts_redacted_parameter_placeholder(self):
+        result = TestCaseResult(
+            nodeid="tests/test_login.py::test_password[parameters]",
+            status="failed",
+            duration_ms=10,
+        )
+        assert result.nodeid.endswith("[parameters]")
+
+    def test_rejects_control_characters_in_node_id(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="control characters"):
+            TestCaseResult(
+                nodeid="tests/test_login.py::test_password\nsecret",
+                status="failed",
+                duration_ms=10,
+            )
