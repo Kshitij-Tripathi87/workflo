@@ -183,6 +183,8 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         exec_env["PYTHONPATH"] = os.pathsep.join(entries)
 
     proc = None
+    pytest_timed_out = False
+    pytest_start_error: Optional[str] = None
     try:
         proc = subprocess.run(
             cmd,
@@ -194,13 +196,19 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         )
         streamer.log(proc.stdout[-2000:] if proc.stdout else "(no stdout)")
         if proc.returncode != 0 and proc.stderr:
-            streamer.log(f"[STDERR]\n{proc.stderr[-2000:]}")
+            streamer.log("[STDERR] " + proc.stderr[-2000:])
     except FileNotFoundError:
-        streamer.log("pytest not found in PATH")
+        pytest_start_error = "pytest executable is missing from the worker image"
+        streamer.log(pytest_start_error)
     except subprocess.TimeoutExpired:
+        pytest_timed_out = True
         streamer.log("Test run timed out")
 
     summary = _parse_results(results_path)
+    summary.pytest_exit_code = proc.returncode if proc is not None else None
+    summary.pytest_timed_out = pytest_timed_out
+    if pytest_start_error:
+        summary.collection_error = pytest_start_error
 
     # A requested model tier must never silently degrade to surface tests.
     # Record the model failure as a collection error so the host marks the run
