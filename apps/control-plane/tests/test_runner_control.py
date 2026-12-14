@@ -316,7 +316,11 @@ def message(assignment, sequence=1, **extra):
 
 
 async def ack(host, assignment):
-    payload = await host.acknowledge_teardown(assignment)
+    try:
+        payload = await host.acknowledge_teardown(assignment)
+    except httpx.HTTPStatusError as exc:
+        # Negative proof/ownership cases must remain assertable by status code.
+        return exc.response
     return httpx.Response(
         200,
         json=payload,
