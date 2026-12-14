@@ -702,6 +702,7 @@
     },
     "TestCaseResult": {
       "additionalProperties": false,
+      "description": "Bounded, source-free pytest case outcome suitable for shared run summaries.",
       "properties": {
         "duration_ms": {
           "maximum": 3600000,
@@ -793,6 +794,9 @@
     },
     {
       "$ref": "#/$defs/Stop"
+    },
+    {
+      "$ref": "#/$defs/TestCaseResult"
     },
     {
       "$ref": "#/$defs/Wire"
