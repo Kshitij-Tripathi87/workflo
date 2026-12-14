@@ -276,16 +276,18 @@ class LeaseSession:
         self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
 
     async def close(self) -> None:
-        """Stop the renewer before the runner releases this assignment."""
+        """Stop future renewals and drain any heartbeat already in flight.
+
+        Cancelling an HTTP request after sending it makes the outcome
+        ambiguous: the control plane may have consumed the sequence even
+        though the runner never received the response. Let an in-flight
+        request settle before handing control back to the caller.
+        """
         self._stop.set()
         task = self._heartbeat_task
         self._heartbeat_task = None
         if task is not None:
-            task.cancel()
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
+            await task
 
     async def _send(self, path: str, body):
         async with self._lock:
