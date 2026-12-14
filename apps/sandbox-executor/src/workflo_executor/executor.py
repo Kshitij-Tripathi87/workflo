@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -223,6 +224,7 @@ class SandboxRunResult:
         elapsed_seconds: float,
         success: bool,
         error: Optional[str] = None,
+        cancelled: bool = False,
     ):
         self.receipt = receipt
         self.report = report
@@ -230,10 +232,12 @@ class SandboxRunResult:
         self.elapsed_seconds = elapsed_seconds
         self.success = success
         self.error = error
+        self.cancelled = cancelled
 
     def to_dict(self) -> dict:
         return {
             "success": self.success,
+            "cancelled": self.cancelled,
             "elapsed_seconds": self.elapsed_seconds,
             "error": self.error,
             "receipt": self.receipt.model_dump(mode="json"),
@@ -284,7 +288,11 @@ class SandboxExecutor:
         # This is the seam where Fargate / gVisor / podman plug in.
         self.runtime: ContainerRuntime = runtime or DockerContainerRuntime()
 
-    def run(self, spec: SandboxSpec) -> SandboxRunResult:
+    def run(
+        self,
+        spec: SandboxSpec,
+        cancel_event: threading.Event | None = None,
+    ) -> SandboxRunResult:
         """Execute a full sandbox run. Returns the signed result.
 
         This is the function the CLI wraps. It either returns a
@@ -486,12 +494,21 @@ class SandboxExecutor:
             self.runtime.start(container_id, timeout_seconds=30)
             emit("tests_started", {"container_id": container_id})
 
-            container_result = self.runtime.wait(
-                container_id, timeout_seconds=spec.timeout_seconds
-            )
+            if cancel_event is None:
+                container_result = self.runtime.wait(
+                    container_id, timeout_seconds=spec.timeout_seconds
+                )
+            else:
+                container_result = self.runtime.wait(
+                    container_id,
+                    timeout_seconds=spec.timeout_seconds,
+                    cancel_event=cancel_event,
+                )
             test_duration = time.monotonic() - start_time
 
-            if container_result.timed_out:
+            if container_result.cancelled:
+                emit("tests_cancelled", {"duration_seconds": test_duration})
+            elif container_result.timed_out:
                 emit("tests_timeout", {"timeout_seconds": spec.timeout_seconds})
             else:
                 emit("tests_completed", {
@@ -516,6 +533,8 @@ class SandboxExecutor:
                 )
             else:
                 report = worker_reported
+            if container_result.cancelled and not report.collection_error:
+                report.collection_error = "execution cancelled before QA completed"
             in_container_canary = self._parse_canary(container_result, spec.sandbox_id)
             model_teardown_status, model_teardown_error = self._parse_model_teardown(container_result)
             local_model_provenance, provenance_error = self._parse_local_model_provenance(
@@ -640,6 +659,7 @@ class SandboxExecutor:
                 report.failed == 0
                 and not report.collection_error
                 and not container_result.timed_out
+                and not container_result.cancelled
                 and proof.container_removed
                 and proof.filesystem_removed
                 and not canary_result.request_succeeded
@@ -651,7 +671,14 @@ class SandboxExecutor:
                 lifecycle_events=lifecycle_events,
                 elapsed_seconds=elapsed,
                 success=success,
-                error=None if success else self._derive_error(report, proof, canary_result, container_result),
+                error=(
+                    "Tests cancelled by the control plane"
+                    if container_result.cancelled
+                    else None
+                    if success
+                    else self._derive_error(report, proof, canary_result, container_result)
+                ),
+                cancelled=container_result.cancelled,
             )
 
         except Exception as e:
@@ -967,6 +994,8 @@ class SandboxExecutor:
     ) -> Optional[str]:
         """Derive a human-readable error string from whichever component failed."""
 
+        if container.cancelled:
+            return "Tests cancelled by the control plane"
         if container.timed_out:
             return "Tests timed out (container killed)"
         if report.collection_error:
