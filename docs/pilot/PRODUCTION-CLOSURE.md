@@ -2,13 +2,17 @@
 
 Current decision is NO-GO. PR #130 at d17692c912a3d06bef2db04573ff4ecd3e1dcaca is a draft local integration milestone. Six PR workflows succeeded. The mission inspects admission consistency through one immutable profile. It does not run the customer's tests.
 
-## Immediate remediation
+## Implementation update
 
-The API now depends on workflo-worker. Its Dockerfile did not copy or install apps/worker-engine and workflo-ai-integration. Add those dependencies in the same order used by CI. Build and boot the resulting image on a machine with Docker before accepting the container path.
+[Mission reliability evidence](evidence/MISSION-RELIABILITY/REPORT.md) covers the exact code at caf295d72166e7781c2ceee9a38a2248e9924c47. The launcher loads the checkout runtime. The API image dependency list was updated but image startup remains untested. The Day 3 checksum file now includes the activity stream. A retained test harness replaces the need for private scripts for the current PostgreSQL and browser checks. Historical Day 3 commands remain unchanged.
 
-The local launcher omitted apps/worker-engine/src from its explicit Python path. Add that path and test a registry import in a child process with user packages disabled. The child must use the checkout runtime without an editable worker installation.
+Concurrent replay, manual retry after a lost response, request cancellation, evidence write interruption and graceful process restart are covered locally. Twelve synthetic accounts exercised the mission API in two tenants. Two browser accounts completed the restart workflow. Production capacity, hard-crash recovery and security approval remain open.
 
-Current local results on the PR head plus these fixes are six launcher tests and 41 mission tests passed, zero failed or skipped. Ruff checks passed. The new launcher test failed before the change. No Docker or Podman executable is available in this environment, so image build and startup remain NOT_RUN. No browser or PostgreSQL regression was rerun for this small startup patch. Day 3 counts remain reported evidence from its earlier environment.
+## Next acceptance sequence
+
+1. Run the image build and boot checks with an actual Docker host. Exercise process death between file publication and database commit. Detect and reconcile orphan files without exposing them as verified evidence.
+2. Repeat the five-role workload through real ingress with separate browser sessions. Verify membership removal, session expiry and the complete quota window. Record workload, latency and errors.
+3. Require approved independent review and infrastructure ownership before external access. Close the pre-authentication and identity review items below. Keep KVM, receipt custody, operational recovery and native installer acceptance as separate gates.
 
 ## Ordered delivery tasks
 

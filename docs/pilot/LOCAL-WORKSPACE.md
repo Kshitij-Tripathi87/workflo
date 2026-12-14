@@ -1,6 +1,6 @@
 # Start the shared Workflo workspace
 
-This runs the built dashboard and control plane locally with synthetic data. Use a private Linux x86_64 development machine, an unprivileged user, Python 3.12 with venv, Node 24, npm, OpenSSL 3 and Chromium system libraries. Work from the repository root on `sprint/five-day-product`. Keep both app directories free of .env files.
+This runs the built dashboard and control plane locally with synthetic data. Use a private Linux x86_64 development machine, an unprivileged user, Python 3.12 with venv, Node 24, npm, OpenSSL 3 and Chromium system libraries. Work from the repository root on the revision being tested. Keep both app directories free of .env files.
 
 ## First use
 
@@ -79,3 +79,20 @@ For a manual inspection, open **Runs**, select a run and click **Export admissio
 The agent makes one fixed read through the worker ToolGateway and compares canonical policy and request digests against the admission event. It accepts no commands from the file and uses no model or remote service. A nonzero exit means consistency could not be confirmed. Reopen the run from its current history page if it moved during pagination. The export includes at most the latest 100 events. If admission has fallen outside that window the check cannot pass.
 
 This is a local consistency check on unsigned data. It cannot authenticate the source of a record, establish the existence of the commit, verify a claimed run ID or detect a complete rewrite with recomputed digests. An admitted run can remain queued indefinitely without a runner. No application test, guest isolation, teardown or receipt is attested.
+
+
+## Verify mission retries and restart
+
+Use the first-use setup above. Stop your own local launcher before the restart test. From the repository root run
+
+```bash
+source .venv/bin/activate
+bash scripts/local_mission_tests.sh
+CHROMIUM=/absolute/path/to/chromium python -u scripts/local_restart_journey.py
+```
+
+Omit the CHROMIUM assignment for a browser installed by Playwright. The shell script starts a new private PostgreSQL cluster on loopback port 56431, applies migrations, runs the mission and runner tests, then stops that cluster. Pass `tests` as the argument for the full control-plane suite. It prints the private directory containing tests.xml and the test cluster. Keep that directory private and out of Git.
+
+The browser check starts the local services itself, creates two synthetic accounts and admits the current Git HEAD. It discards the first successful inspection response at the browser boundary. Select **Retry inspection** after a lost response to reuse the request key while the panel remains mounted. After navigation or refresh, check existing missions before requesting another inspection.
+
+The check restarts PostgreSQL, Redis, the API, the dashboard and Chromium. It keeps browser cookies in memory and pins the new local certificate. It compares run, mission and activity responses, then verifies project revocation. Compare before.sha256 and after.sha256 in the printed private records directory. Two successful dashboard logins consume two of the five allowed attempts per IP in 300 seconds. Preserve the quota and allow it to expire before repeating.
