@@ -403,7 +403,23 @@ class LeaseSession:
             ),
         )
 
-    async def complete(self, qa: str) -> dict:
+    async def complete(
+        self,
+        qa: str,
+        *,
+        source_digest: str = "",
+        image_digest: str = "",
+        report_digest: str = "",
+        receipt_digest: str = "",
+        pytest_exit_code: int = -1,
+        pytest_timed_out: bool = False,
+        total: int = -1,
+        passed: int = -1,
+        failed: int = -1,
+        skipped: int = -1,
+        duration_ms: int = -1,
+    ) -> dict:
+        """Persist a bounded QA summary and digests with the completion event."""
         return await self._send(
             f"/v2/attempts/{self.assignment.attempt_id}/complete",
             Completion(
@@ -412,6 +428,17 @@ class LeaseSession:
                 generation=self.assignment.generation,
                 sequence=1,
                 qa=qa,
+                source_digest=source_digest,
+                image_digest=image_digest,
+                report_digest=report_digest,
+                receipt_digest=receipt_digest,
+                pytest_exit_code=pytest_exit_code,
+                pytest_timed_out=pytest_timed_out,
+                total=total,
+                passed=passed,
+                failed=failed,
+                skipped=skipped,
+                duration_ms=duration_ms,
             ),
         )
 
