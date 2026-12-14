@@ -77,6 +77,7 @@ def _patched_orchestration(
     *,
     container_stdout: str = 'WORKFLO_REPORT: {"total":5,"passed":5,"failed":0,"skipped":0}',
     container_timed_out: bool = False,
+    container_cancelled: bool = False,
     container_returncode: int = 0,
     canary_side_effect=None,
     fs_gone: bool = True,
@@ -141,6 +142,7 @@ def _patched_orchestration(
         stdout=full_stdout,
         stderr="",
         timed_out=container_timed_out,
+        cancelled=container_cancelled,
     )
     mock_runtime.exists.return_value = not container_removed
 
@@ -291,6 +293,25 @@ class TestSandboxExecutorFailureModes:
         assert result.receipt.canary_check.request_succeeded is True
         assert result.success is False
         assert "network isolation" in result.error.lower() or "canary" in result.error.lower()
+
+    def test_container_cancellation_is_inconclusive_and_teardown_is_verified(self):
+        executor = SandboxExecutor(worker_image="workflo-worker:test")
+
+        with _patched_orchestration(
+            container_cancelled=True,
+            container_returncode=-1,
+        ) as mocks:
+            executor.runtime = mocks["runtime"]
+            result = executor.run(_make_spec())
+
+        assert result.cancelled is True
+        assert result.success is False
+        assert result.error == "Tests cancelled by the control plane"
+        assert result.receipt.teardown_proof.container_removed is True
+        assert result.receipt.teardown_proof.filesystem_removed is True
+        assert any(e.event == "tests_cancelled" for e in result.lifecycle_events)
+        mocks["runtime"].kill.assert_called_once_with("fake-container-id-1234")
+
 
     def test_container_timeout_marks_run_failed(self):
         """A container that times out must produce a failed run."""
