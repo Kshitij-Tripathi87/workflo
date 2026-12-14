@@ -135,9 +135,9 @@ export interface DispatchStop {
 }
 
 export interface DispatchTestCaseResult {
-  duration_ms: number;
   nodeid: string;
   status: "passed" | "failed" | "skipped" | "error";
+  duration_ms: number;
 }
 
 export interface DispatchWire {
