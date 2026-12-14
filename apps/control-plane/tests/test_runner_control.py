@@ -12,6 +12,7 @@ import httpx
 import pytest
 import uvicorn
 from app.api.dispatch import bind
+from app.core.config import settings
 from app.db import database
 from app.main import create_app
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -20,11 +21,20 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_postgres_oauth_token_lifecycle import account, pytestmark, url  # noqa: F401
 from test_postgres_oauth_token_lifecycle import api as postgres_api  # noqa: F401
 from workflo_schema.contracts.canonical import digest_of
+from workflo_schema.contracts.dispatch import (
+    ASSIGNMENT_KEY_ID_HEADER,
+    ASSIGNMENT_SIGNATURE_HEADER,
+    Assignment,
+    assignment_signature_message,
+)
 from workflo_worker_host.control import ControlClient
 
 WIRE = {"schema_version": "2"}
 IMAGE = "sha256:" + "a" * 64
 PROFILE = "python-pytest@1.0.0"
+ASSIGNMENT_KEY_ID = "workflo-test-assignment-v1"
+ASSIGNMENT_PRIVATE_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+ASSIGNMENT_PUBLIC_KEY = ASSIGNMENT_PRIVATE_KEY.public_key()
 
 
 def trace(label, details):
@@ -130,13 +140,29 @@ class Workspace:
 
         (await enroll()).raise_for_status()
         assert (await enroll()).status_code == 401
-        return ControlClient(self.api, rid, self.pid, runner), ControlClient(
-            self.api, rid, self.pid, host
+        assignment_keys = {ASSIGNMENT_KEY_ID: ASSIGNMENT_PUBLIC_KEY}
+        return (
+            ControlClient(
+                self.api, rid, self.pid, runner,
+                assignment_public_keys=assignment_keys,
+            ),
+            ControlClient(
+                self.api, rid, self.pid, host,
+                assignment_public_keys=assignment_keys,
+            ),
         )
 
 
 @pytest.fixture
-async def workspace(postgres_api):  # noqa: F811
+async def workspace(postgres_api, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(
+        settings, "runner_assignment_signing_key_id", ASSIGNMENT_KEY_ID
+    )
+    monkeypatch.setattr(
+        settings,
+        "runner_assignment_signing_private_key_hex",
+        bytes(range(32)).hex(),
+    )
     return await Workspace().prepare(postgres_api)
 
 
@@ -680,7 +706,19 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
     valid = (await runner.claim()).model_dump(mode="json")
 
     async def reply(*args, **kwargs):
-        return httpx.Response(200, json=payload, request=httpx.Request("POST", "https://control.test"))
+        assignment = Assignment.model_validate(payload)
+        signature = ASSIGNMENT_PRIVATE_KEY.sign(
+            assignment_signature_message(ASSIGNMENT_KEY_ID, assignment)
+        ).hex()
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: ASSIGNMENT_KEY_ID,
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
 
     monkeypatch.setattr(runner, "request", reply)
     for section, field, value in [
@@ -702,6 +740,48 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
         target[field] = value
         with pytest.raises(ValueError):
             await runner.claim()
+
+
+async def test_assignment_signature_rejects_body_tampering(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
+    signature = ASSIGNMENT_PRIVATE_KEY.sign(
+        assignment_signature_message(ASSIGNMENT_KEY_ID, original)
+    ).hex()
+    payload["policy"]["image"] = "sha256:" + "b" * 64
+
+    async def tampered_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: ASSIGNMENT_KEY_ID,
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", tampered_reply)
+    with pytest.raises(ValueError, match="signature verification failed"):
+        await runner.claim()
+
+
+async def test_assignment_signature_required_and_key_id_pinned(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+
+    async def unsigned_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json={},
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", unsigned_reply)
+    with pytest.raises(ValueError, match="Missing or unknown"):
+        await runner.claim()
 
 
 async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
