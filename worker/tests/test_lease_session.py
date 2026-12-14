@@ -190,7 +190,27 @@ def test_completion_stops_renewal_and_fences_later_messages():
         client.request = request  # type: ignore[method-assign]
         session = LeaseSession(client, assignment, heartbeat_interval_seconds=1)
         await session.start()
-        result = await session.complete("pass")
+        result = await session.complete(
+            "pass",
+            source_digest="sha256:" + "a" * 64,
+            image_digest=IMAGE,
+            report_digest="sha256:" + "b" * 64,
+            receipt_digest="sha256:" + "c" * 64,
+            pytest_exit_code=0,
+            pytest_timed_out=False,
+            total=1,
+            passed=1,
+            failed=0,
+            skipped=0,
+            duration_ms=12,
+            test_results=[
+                {
+                    "nodeid": "tests/test_session.py::test_run",
+                    "status": "passed",
+                    "duration_ms": 12,
+                }
+            ],
+        )
         await session.close()
 
         assert result["teardown_required"] is True
