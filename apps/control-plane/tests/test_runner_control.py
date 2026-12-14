@@ -459,6 +459,19 @@ async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(wor
             failed=0,
             skipped=0,
             duration_ms=1250,
+            test_results=[
+                {
+                    "nodeid": "tests/test_policy.py::test_allows_pinned_policy",
+                    "status": "passed",
+                    "duration_ms": 18,
+                },
+                {
+                    "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
+                    "status": "failed",
+                    "duration_ms": 42,
+                },
+            ],
+            test_results_truncated=False,
         ),
     )
     assert result.status_code == 200
@@ -482,6 +495,19 @@ async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(wor
         "failed": 0,
         "skipped": 0,
         "duration_ms": 1250,
+        "test_results": [
+            {
+                "nodeid": "tests/test_policy.py::test_allows_pinned_policy",
+                "status": "passed",
+                "duration_ms": 18,
+            },
+            {
+                "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
+                "status": "failed",
+                "duration_ms": 42,
+            },
+        ],
+        "test_results_truncated": False,
     }
     assert detail["summary_json"]["evidence"] == {
         "source_digest": "sha256:" + "b" * 64,
