@@ -8,23 +8,20 @@ dimensions: an agent's successful report never completes a run.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
+import tempfile
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
-
 from workflo_schema.contracts.canonical import digest_of
 from workflo_schema.contracts.common import utc_now_ms
 
 from app.core.config import settings
-from app.db import database
 from app.db.models import AgentActivity, AgentMission, AgentMissionTask
 
 ACTIVE_STATES = ("pending", "running")
@@ -58,7 +55,7 @@ def _evidence_dir() -> Path:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _mission_evidence_artifact(mission_id: str, evidence: bytes) -> str:
@@ -66,11 +63,16 @@ def _mission_evidence_artifact(mission_id: str, evidence: bytes) -> str:
     folder = _evidence_dir() / "missions"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = folder / f"{mission_id}.json"
-    path.write_bytes(evidence)
+    # Publish only a complete, private file on the same filesystem.
+    fd, temporary = tempfile.mkstemp(dir=folder)
     try:
-        os.chmod(path, 0o600)
-    except OSError:  # pragma: no cover - platform dependent
-        pass
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(evidence)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
     return str(path)
 
 
@@ -181,11 +183,18 @@ class MissionService:
         org_id: str,
         user_id: str,
         idempotency_key: str,
-    ) -> AgentMission:
+    ) -> tuple[AgentMission, list[AgentMissionTask]]:
         mission_registry, MissionRequest, run_mission = _runtime()
         authority = await self._authority(run_id, project_id, org_id)
         request_digest = self._request_digest(authority)
 
+        # A missing row cannot be locked with FOR UPDATE. Serialize only
+        # matching project/key pairs until commit or rollback. The following
+        # READ COMMITTED query sees the winner and checks the full digest.
+        await self.db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:identity, 0))"),
+            {"identity": f"mission:{project_id}:{idempotency_key}"},
+        )
         existing = (
             await self.db.execute(
                 select(AgentMission).where(
@@ -260,14 +269,21 @@ class MissionService:
                 ),
                 is_cancelled=lambda: False,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 - isolate runtime faults from API callers
             mission_row.status = "failed"
             mission_row.failure_code = "MISSION_ERROR"
             mission_row.updated_at = _now()
             await self.db.commit()
             raise HTTPException(500, "MISSION_ERROR") from None
 
-        task = self._finalize(mission_row, outcome)
+        try:
+            task = self._finalize(mission_row, outcome)
+        except OSError:
+            # No usable evidence was published. Release the key for a retry.
+            await self.db.rollback()
+            raise HTTPException(
+                503, detail={"code": "EVIDENCE_UNAVAILABLE", "schema_version": "2"}
+            ) from None
         await self.db.commit()
         return mission_row, ([task] if task is not None else [])
 
@@ -436,7 +452,7 @@ class MissionService:
 def _parse(value: str | None) -> datetime | None:
     if not value:
         return None
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    return datetime.fromisoformat(value).replace(tzinfo=None)
 
 
 def mission_body(row: AgentMission, tasks: list[AgentMissionTask]) -> dict:

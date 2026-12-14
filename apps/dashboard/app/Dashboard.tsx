@@ -1129,6 +1129,9 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
   const [tick, reload] = useState(0);
   const [list, setList] = useState<{ data?: Mission[]; error?: string }>();
   const [openId, open] = useState<string>();
+  // Keep the key when the server may have committed before the response
+  // was lost. Changing the signed-in workspace or run remounts this panel.
+  const pendingKey = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -1150,14 +1153,18 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
     setBusy(true);
     setError("");
     try {
+      pendingKey.current ??= crypto.randomUUID();
       const mission = await call<Mission>(
         "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
-        "POST", undefined, crypto.randomUUID()
+        "POST", undefined, pendingKey.current
       );
+      pendingKey.current = null;
       open(mission.id);
       reload(n => n + 1);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof TypeError
+        ? "Connection interrupted. Retry to check the same inspection."
+        : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -1171,7 +1178,7 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
         code, evaluate QA or verify trust.
       </p>
       <button onClick={start} disabled={busy}>
-        {busy ? "Inspecting…" : "Run admission inspection"}
+        {busy ? "Inspecting…" : error ? "Retry inspection" : "Run admission inspection"}
       </button>
       {error && <Alert>{error}</Alert>}
       {!list ? (
@@ -1320,7 +1327,7 @@ function Runs({
                   <time>{when(e.occurred_at)}</time>
                 </div>
               ))}
-              <MissionPanel runId={run.id} query={query} />
+              <MissionPanel key={query + ":" + run.id} runId={run.id} query={query} />
             </>
           )}
         </Load>
