@@ -95,118 +95,128 @@ def ok_response(*, cancel: bool = False, teardown: bool = False) -> httpx.Respon
     )
 
 
-@pytest.mark.asyncio
-async def test_lease_session_renews_while_serializing_progress_and_artifacts():
-    assignment = assigned()
-    client = client_for(assignment)
-    observed: list[tuple[str, int]] = []
+def test_lease_session_renews_while_serializing_progress_and_artifacts():
+    async def scenario():
+        assignment = assigned()
+        client = client_for(assignment)
+        observed: list[tuple[str, int]] = []
 
-    async def request(path, body, key=None):
-        observed.append((path, body["sequence"]))
-        await asyncio.sleep(0.002)
-        return ok_response()
+        async def request(path, body, key=None):
+            observed.append((path, body["sequence"]))
+            await asyncio.sleep(0.002)
+            return ok_response()
 
-    client.request = request  # type: ignore[method-assign]
-    session = LeaseSession(client, assignment, heartbeat_interval_seconds=0.01)
-    await session.start()
-    try:
-        await asyncio.gather(
-            session.record_progress(IMAGE),
-            session.record_artifact("sha256:" + "c" * 64),
-        )
-        await asyncio.sleep(0.045)
-    finally:
+        client.request = request  # type: ignore[method-assign]
+        session = LeaseSession(client, assignment, heartbeat_interval_seconds=0.01)
+        await session.start()
+        try:
+            await asyncio.gather(
+                session.record_progress(IMAGE),
+                session.record_artifact("sha256:" + "c" * 64),
+            )
+            await asyncio.sleep(0.045)
+        finally:
+            await session.close()
+
+        sequences = [sequence for _, sequence in observed]
+        assert len(sequences) >= 5
+        assert sequences == list(range(2, 2 + len(sequences)))
+        assert sum(path.endswith("/heartbeat") for path, _ in observed) >= 2
+        assert any(path.endswith("/events") for path, _ in observed)
+        assert any(path.endswith("/artifacts") for path, _ in observed)
+        assert session.sequence == sequences[-1]
+        assert not session.lost and not session.cancelled
+
+    asyncio.run(scenario())
+
+
+def test_background_heartbeat_observes_cancellation_and_blocks_more_work():
+    async def scenario():
+        assignment = assigned()
+        client = client_for(assignment)
+
+        async def request(path, body, key=None):
+            return ok_response(cancel=path.endswith("/heartbeat"))
+
+        client.request = request  # type: ignore[method-assign]
+        session = LeaseSession(client, assignment, heartbeat_interval_seconds=0.01)
+        await session.start()
+        try:
+            await asyncio.wait_for(session.cancelled_event.wait(), timeout=1)
+            with pytest.raises(LeaseCancelled):
+                await session.record_progress(IMAGE)
+        finally:
+            await session.close()
+
+        assert session.cancelled
+        assert not session.lost
+
+    asyncio.run(scenario())
+
+
+def test_unconfirmed_heartbeat_marks_lease_lost_and_stops_session():
+    async def scenario():
+        assignment = assigned()
+        client = client_for(assignment)
+
+        async def request(path, body, key=None):
+            raise OSError("connection dropped after heartbeat request")
+
+        client.request = request  # type: ignore[method-assign]
+        session = LeaseSession(client, assignment, heartbeat_interval_seconds=1)
+        with pytest.raises(LeaseLost):
+            await session.heartbeat()
+
+        assert session.lost
+        with pytest.raises(LeaseLost):
+            await session.record_artifact(IMAGE)
         await session.close()
 
-    sequences = [sequence for _, sequence in observed]
-    assert len(sequences) >= 5
-    assert sequences == list(range(2, 2 + len(sequences)))
-    assert sum(path.endswith("/heartbeat") for path, _ in observed) >= 2
-    assert any(path.endswith("/events") for path, _ in observed)
-    assert any(path.endswith("/artifacts") for path, _ in observed)
-    assert session.sequence == sequences[-1]
-    assert not session.lost and not session.cancelled
+    asyncio.run(scenario())
 
 
-@pytest.mark.asyncio
-async def test_background_heartbeat_observes_cancellation_and_blocks_more_work():
-    assignment = assigned()
-    client = client_for(assignment)
+def test_completion_stops_renewal_and_fences_later_messages():
+    async def scenario():
+        assignment = assigned()
+        client = client_for(assignment)
+        observed: list[tuple[str, int]] = []
 
-    async def request(path, body, key=None):
-        return ok_response(cancel=path.endswith("/heartbeat"))
+        async def request(path, body, key=None):
+            observed.append((path, body["sequence"]))
+            return ok_response(teardown=path.endswith("/complete"))
 
-    client.request = request  # type: ignore[method-assign]
-    session = LeaseSession(client, assignment, heartbeat_interval_seconds=0.01)
-    await session.start()
-    try:
-        await asyncio.wait_for(session.cancelled_event.wait(), timeout=1)
-        with pytest.raises(LeaseCancelled):
+        client.request = request  # type: ignore[method-assign]
+        session = LeaseSession(client, assignment, heartbeat_interval_seconds=1)
+        await session.start()
+        result = await session.complete("pass")
+        await session.close()
+
+        assert result["teardown_required"] is True
+        assert session.completed
+        assert observed == [
+            (f"/v2/attempts/{assignment.attempt_id}/complete", 2)
+        ]
+        with pytest.raises(LeaseUnavailable):
+            await session.heartbeat()
+
+    asyncio.run(scenario())
+
+
+def test_locally_expired_lease_never_sends_an_operation():
+    async def scenario():
+        assignment = assigned(expires_in=-1)
+        client = client_for(assignment)
+        calls = 0
+
+        async def request(path, body, key=None):
+            nonlocal calls
+            calls += 1
+            return ok_response()
+
+        client.request = request  # type: ignore[method-assign]
+        session = LeaseSession(client, assignment)
+        with pytest.raises(LeaseLost):
             await session.record_progress(IMAGE)
-    finally:
-        await session.close()
+        assert calls == 0
 
-    assert session.cancelled
-    assert not session.lost
-
-
-@pytest.mark.asyncio
-async def test_unconfirmed_heartbeat_marks_lease_lost_and_stops_session():
-    assignment = assigned()
-    client = client_for(assignment)
-
-    async def request(path, body, key=None):
-        raise OSError("connection dropped after heartbeat request")
-
-    client.request = request  # type: ignore[method-assign]
-    session = LeaseSession(client, assignment, heartbeat_interval_seconds=1)
-    with pytest.raises(LeaseLost):
-        await session.heartbeat()
-
-    assert session.lost
-    with pytest.raises(LeaseLost):
-        await session.record_artifact(IMAGE)
-    await session.close()
-
-
-@pytest.mark.asyncio
-async def test_completion_stops_renewal_and_fences_later_messages():
-    assignment = assigned()
-    client = client_for(assignment)
-    observed: list[tuple[str, int]] = []
-
-    async def request(path, body, key=None):
-        observed.append((path, body["sequence"]))
-        return ok_response(teardown=path.endswith("/complete"))
-
-    client.request = request  # type: ignore[method-assign]
-    session = LeaseSession(client, assignment, heartbeat_interval_seconds=1)
-    await session.start()
-    result = await session.complete("pass")
-    await session.close()
-
-    assert result["teardown_required"] is True
-    assert session.completed
-    assert observed == [
-        (f"/v2/attempts/{assignment.attempt_id}/complete", 2)
-    ]
-    with pytest.raises(LeaseUnavailable):
-        await session.heartbeat()
-
-
-@pytest.mark.asyncio
-async def test_locally_expired_lease_never_sends_an_operation():
-    assignment = assigned(expires_in=-1)
-    client = client_for(assignment)
-    calls = 0
-
-    async def request(path, body, key=None):
-        nonlocal calls
-        calls += 1
-        return ok_response()
-
-    client.request = request  # type: ignore[method-assign]
-    session = LeaseSession(client, assignment)
-    with pytest.raises(LeaseLost):
-        await session.record_progress(IMAGE)
-    assert calls == 0
+    asyncio.run(scenario())
