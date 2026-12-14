@@ -50,6 +50,8 @@ export interface DispatchCompletion {
   failed: number;
   skipped: number;
   duration_ms: number;
+  test_results: DispatchTestCaseResult[];
+  test_results_truncated: boolean;
 }
 
 export interface DispatchEnroll {
@@ -130,6 +132,12 @@ export interface DispatchStop {
   generation: number;
   terminated: true;
   torn_down: true;
+}
+
+export interface DispatchTestCaseResult {
+  duration_ms: number;
+  nodeid: string;
+  status: "passed" | "failed" | "skipped" | "error";
 }
 
 export interface DispatchWire {
