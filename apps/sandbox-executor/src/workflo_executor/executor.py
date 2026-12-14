@@ -802,6 +802,8 @@ class SandboxExecutor:
                         failed=data.get("failed", 0),
                         skipped=data.get("skipped", 0),
                         duration_seconds=data.get("duration_seconds", test_duration),
+                        pytest_exit_code=data.get("pytest_exit_code"),
+                        pytest_timed_out=data.get("pytest_timed_out", False),
                         soc2_controls_covered=data.get("soc2_controls_covered", []),
                         collection_error=data.get("collection_error"),
                         findings=data.get("findings", []),
