@@ -1,8 +1,8 @@
 """Test result and run summary models — produced by the Worker, stored by the Backend."""
 
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, Field
+from typing import Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Finding(BaseModel):
@@ -61,6 +61,16 @@ class TestResult(BaseModel):
     timestamp: Optional[datetime] = None
 
 
+class TestCaseResult(BaseModel):
+    """Bounded, source-free pytest case outcome suitable for shared run summaries."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nodeid: str = Field(min_length=1, max_length=512)
+    status: Literal["passed", "failed", "skipped", "error"]
+    duration_ms: int = Field(strict=True, ge=0, le=3_600_000)
+
+
 class RunSummary(BaseModel):
     total: int = 0
     passed: int = 0
@@ -79,6 +89,8 @@ class RunSummary(BaseModel):
     )
     soc2_controls: list[str] = Field(default_factory=list)
     findings: list[dict] = Field(default_factory=list)
+    test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
+    test_results_truncated: bool = False
     collection_error: Optional[str] = Field(
         default=None,
         description="Present when pytest exited abnormally (collection error, "
