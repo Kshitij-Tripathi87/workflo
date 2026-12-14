@@ -280,3 +280,70 @@ def test_execute_run_nonzero_returncode_still_returns_summary():
     # streamer.log gets called with stderr when returncode != 0
     log_calls = [c.args[0] for c in streamer.log.call_args_list]
     assert any("stderr" in c.lower() for c in log_calls)
+
+
+def test_parse_results_retains_only_bounded_source_free_case_outcomes():
+    """Per-case report lists statuses and durations, never pytest tracebacks."""
+    data = {
+        "summary": {"total": 3, "passed": 1, "failed": 1, "skipped": 1},
+        "duration": 3.25,
+        "tests": [
+            {
+                "nodeid": "tests/test_auth.py::test_login",
+                "outcome": "passed",
+                "duration": 0.125,
+            },
+            {
+                "nodeid": "tests/test_tenant.py::test_isolation",
+                "outcome": "failed",
+                "duration": 0.5,
+                "call": {"crash": {"message": "SECRET_DO_NOT_PERSIST"}},
+            },
+            {
+                "nodeid": "tests/test_auth.py::test_refresh",
+                "outcome": "skipped",
+                "duration": 0.01,
+            },
+        ],
+    }
+    results_path = Path("/tmp/fake-case-results.json")
+
+    with patch.object(Path, "exists", return_value=True), patch(
+        "builtins.open", mock_open(read_data=json.dumps(data))
+    ):
+        summary = _parse_results(results_path)
+
+    assert [
+        (item.nodeid, item.status, item.duration_ms)
+        for item in summary.test_results
+    ] == [
+        ("tests/test_auth.py::test_login", "passed", 125),
+        ("tests/test_tenant.py::test_isolation", "failed", 500),
+        ("tests/test_auth.py::test_refresh", "skipped", 10),
+    ]
+    serialized = summary.model_dump_json()
+    assert "SECRET_DO_NOT_PERSIST" not in serialized
+    assert summary.test_results_truncated is False
+
+
+def test_parse_results_caps_case_details_and_reports_truncation():
+    data = {
+        "summary": {"total": 251, "passed": 251},
+        "tests": [
+            {
+                "nodeid": f"tests/test_many.py::test_{index}",
+                "outcome": "passed",
+                "duration": 0.001,
+            }
+            for index in range(251)
+        ],
+    }
+    results_path = Path("/tmp/fake-many-case-results.json")
+
+    with patch.object(Path, "exists", return_value=True), patch(
+        "builtins.open", mock_open(read_data=json.dumps(data))
+    ):
+        summary = _parse_results(results_path)
+
+    assert len(summary.test_results) == 250
+    assert summary.test_results_truncated is True
