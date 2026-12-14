@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -58,6 +59,7 @@ class ContainerResult:
     stdout: str
     stderr: str
     timed_out: bool = False
+    cancelled: bool = False
 
 
 def _validate_safe_name(value: str, field_name: str) -> None:
@@ -169,50 +171,61 @@ def start_container(container_id: str, timeout_seconds: int = 30) -> None:
 
 
 def wait_container(
-    container_id: str, timeout_seconds: int = 600
+    container_id: str,
+    timeout_seconds: int = 600,
+    cancel_event: threading.Event | None = None,
 ) -> ContainerResult:
-    """Block until the container exits or the timeout fires.
+    """Block until exit, timeout or an explicit cancellation request.
 
-    On timeout, kills the container and returns timed_out=True. We never
-    silently let a timed-out container keep running — that's how a sandbox
-    with customer code lingers.
+    Cancellation and timeout both forcibly remove the running container.
+    Logs are collected before removal. The caller still performs an
+    independent post-removal existence check before asserting teardown.
     """
 
     import time
 
     start = time.monotonic()
     timed_out = False
+    cancelled = False
     returncode = -1
     stdout = ""
     stderr = ""
 
     deadline = start + timeout_seconds
     while time.monotonic() < deadline:
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            break
         try:
             result = subprocess.run(
-                ["docker", "inspect",
-                 "--format", "{{.State.Status}} {{.State.ExitCode}}",
-                 container_id],
+                [
+                    "docker",
+                    "inspect",
+                    "--format",
+                    "{{.State.Status}} {{.State.ExitCode}}",
+                    container_id,
+                ],
                 capture_output=True,
                 text=True,
                 timeout=10,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             # Daemon unreachable or hung — back off and retry until deadline.
-            time.sleep(1)
+            time.sleep(0.25)
             continue
         if result.returncode == 0:
             parts = result.stdout.strip().split()
             if len(parts) >= 2 and parts[0] != "running":
                 returncode = int(parts[1]) if parts[1].isdigit() else -1
                 break
-        time.sleep(0.5)
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            break
+        time.sleep(0.25)
     else:
         timed_out = True
 
-    if timed_out:
-        kill_container(container_id)
-
+    # Save runtime output before removing the container.
     try:
         logs = subprocess.run(
             ["docker", "logs", container_id],
@@ -225,12 +238,16 @@ def wait_container(
     except (FileNotFoundError, subprocess.TimeoutExpired):
         pass
 
+    if timed_out or cancelled:
+        kill_container(container_id)
+
     return ContainerResult(
         container_id=container_id,
         returncode=returncode,
         stdout=stdout,
         stderr=stderr,
         timed_out=timed_out,
+        cancelled=cancelled,
     )
 
 
