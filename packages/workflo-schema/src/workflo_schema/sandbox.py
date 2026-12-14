@@ -12,6 +12,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from workflo_schema.inference import InferenceProvenance
+from workflo_schema.results import TestCaseResult
 
 # Receipt protocol versions — the deliberate compatibility boundary.
 #
@@ -226,6 +227,8 @@ class RunReport(BaseModel):
         default_factory=list,
         description="Structured findings — test name + status + assertion. Never source code.",
     )
+    test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
+    test_results_truncated: bool = False
 
 
 class WebProbeResult(BaseModel):
