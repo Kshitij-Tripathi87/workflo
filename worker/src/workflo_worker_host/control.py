@@ -2,11 +2,22 @@
 
 import base64
 import time
+from collections.abc import Mapping
 from datetime import UTC, datetime
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from uuid import uuid4
 
 from workflo_schema.contracts.canonical import canonical_bytes, digest_of, sha256_digest
-from workflo_schema.contracts.dispatch import Assignment, Lease, Proof
+from workflo_schema.contracts.dispatch import (
+    ASSIGNMENT_KEY_ID_HEADER,
+    ASSIGNMENT_SIGNATURE_HEADER,
+    Assignment,
+    Lease,
+    Proof,
+    assignment_signature_message,
+)
 
 
 def encode(raw):
@@ -16,13 +27,21 @@ def encode(raw):
 class ControlClient:
     """Use an HTTPS client with a pinned deployment origin, no redirects and no ambient auth."""
 
-    def __init__(self, http, runner_id, project_id, signing_key):
+    def __init__(
+        self,
+        http,
+        runner_id,
+        project_id,
+        signing_key,
+        assignment_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+    ):
         if http.base_url.scheme != "https":
             raise ValueError("Runner transport requires HTTPS")
         self.http = http
         self.runner_id = str(runner_id)
         self.project_id = str(project_id)
         self.key = signing_key
+        self.assignment_public_keys = dict(assignment_public_keys or {})
 
     def signed(self, path, body, key=None):
         method = "GET" if body is None else "POST"
@@ -71,6 +90,26 @@ class ControlClient:
             return None
         response.raise_for_status()
         assignment = Assignment.model_validate(response.json())
+
+        # The response body is untrusted until the active key id and signature
+        # authenticate its canonical, domain-separated assignment digest.
+        key_id = response.headers.get(ASSIGNMENT_KEY_ID_HEADER, "")
+        signature_hex = response.headers.get(ASSIGNMENT_SIGNATURE_HEADER, "")
+        verify_key = self.assignment_public_keys.get(key_id)
+        if (
+            verify_key is None
+            or len(signature_hex) != 128
+            or any(ch not in "0123456789abcdef" for ch in signature_hex)
+        ):
+            raise ValueError("Missing or unknown runner assignment signature")
+        try:
+            verify_key.verify(
+                bytes.fromhex(signature_hex),
+                assignment_signature_message(key_id, assignment),
+            )
+        except (InvalidSignature, ValueError):
+            raise ValueError("Runner assignment signature verification failed") from None
+
         if (
             str(assignment.runner_id) != self.runner_id
             or str(assignment.project_id) != self.project_id
