@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from workflo_schema.contracts.canonical import digest_of
+from workflo_schema.results import TestCaseResult
 
 Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
 PublicKey = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -103,6 +104,8 @@ class Completion(Lease):
     failed: int = Field(default=-1, strict=True, ge=-1, le=100000000)
     skipped: int = Field(default=-1, strict=True, ge=-1, le=100000000)
     duration_ms: int = Field(default=-1, strict=True, ge=-1, le=3600000)
+    test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
+    test_results_truncated: bool = False
 
 
 class Failure(Lease):
