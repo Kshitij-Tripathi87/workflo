@@ -647,8 +647,9 @@ async def claim(
         "claimed",
         assignment.model_dump(mode="json"),
     )
+    signed_assignment = _sign_assignment_response(response, assignment)
     await db.commit()
-    return _sign_assignment_response(response, assignment)
+    return signed_assignment
 
 
 @router.post("/runs/{run_id}/cancel")
