@@ -294,7 +294,7 @@ def test_parse_results_retains_only_bounded_source_free_case_outcomes():
                 "duration": 0.125,
             },
             {
-                "nodeid": "tests/test_tenant.py::test_isolation",
+                "nodeid": "tests/test_tenant.py::test_isolation[customer-secret-password]",
                 "outcome": "failed",
                 "duration": 0.5,
                 "call": {"crash": {"message": "SECRET_DO_NOT_PERSIST"}},
@@ -318,11 +318,12 @@ def test_parse_results_retains_only_bounded_source_free_case_outcomes():
         for item in summary.test_results
     ] == [
         ("tests/test_auth.py::test_login", "passed", 125),
-        ("tests/test_tenant.py::test_isolation", "failed", 500),
+        ("tests/test_tenant.py::test_isolation[parameters]", "failed", 500),
         ("tests/test_auth.py::test_refresh", "skipped", 10),
     ]
     serialized = summary.model_dump_json()
     assert "SECRET_DO_NOT_PERSIST" not in serialized
+    assert "customer-secret-password" not in serialized
     assert summary.test_results_truncated is False
 
 
