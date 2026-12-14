@@ -807,6 +807,39 @@ async def test_assignment_signature_required_and_key_id_pinned(workspace, monkey
         await runner.claim()
 
 
+async def test_assignment_signature_rejects_unpinned_key_id(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
+    signature = ASSIGNMENT_PRIVATE_KEY.sign(
+        assignment_signature_message(ASSIGNMENT_KEY_ID, original)
+    ).hex()
+
+    async def wrong_key_id_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: "untrusted-assignment-key",
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", wrong_key_id_reply)
+    with pytest.raises(ValueError, match="Missing or unknown"):
+        await runner.claim()
+
+
+async def test_claim_replay_returns_a_validly_signed_same_assignment(workspace):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    first = await runner.claim(key="replayed-claim")
+    replay = await runner.claim(key="replayed-claim")
+    assert first.model_dump(mode="json") == replay.model_dump(mode="json")
+
+
 async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
     w = workspace
     runner, _ = await w.runner()
