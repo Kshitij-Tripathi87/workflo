@@ -35,22 +35,22 @@ type DispatchAssignment struct {
 }
 
 type DispatchCompletion struct {
-	SchemaVersion      string `json:"schema_version"`
-	LeaseID            string `json:"lease_id"`
-	Generation         int64  `json:"generation"`
-	Sequence           int64  `json:"sequence"`
-	Qa                 string `json:"qa"`
-	SourceDigest       string `json:"source_digest"`
-	ImageDigest        string `json:"image_digest"`
-	ReportDigest       string `json:"report_digest"`
-	ReceiptDigest      string `json:"receipt_digest"`
-	PytestExitCode     int64  `json:"pytest_exit_code"`
-	PytestTimedOut     bool   `json:"pytest_timed_out"`
-	Total              int64  `json:"total"`
-	Passed             int64  `json:"passed"`
-	Failed             int64  `json:"failed"`
-	Skipped            int64  `json:"skipped"`
-	DurationMs         int64  `json:"duration_ms"`
+	SchemaVersion  string `json:"schema_version"`
+	LeaseID        string `json:"lease_id"`
+	Generation     int64  `json:"generation"`
+	Sequence       int64  `json:"sequence"`
+	Qa             string `json:"qa"`
+	SourceDigest   string `json:"source_digest"`
+	ImageDigest    string `json:"image_digest"`
+	ReportDigest   string `json:"report_digest"`
+	ReceiptDigest  string `json:"receipt_digest"`
+	PytestExitCode int64  `json:"pytest_exit_code"`
+	PytestTimedOut bool   `json:"pytest_timed_out"`
+	Total          int64  `json:"total"`
+	Passed         int64  `json:"passed"`
+	Failed         int64  `json:"failed"`
+	Skipped        int64  `json:"skipped"`
+	DurationMs     int64  `json:"duration_ms"`
 }
 
 type DispatchEnroll struct {
