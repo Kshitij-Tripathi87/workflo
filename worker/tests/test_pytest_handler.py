@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 from workflo_schema.contracts.canonical import digest_of
 from workflo_schema.contracts.dispatch import Admission, Assignment, Policy
+from workflo_schema.results import TestCaseResult
 
 from workflo_worker_host.control import LeaseCancelled
 from workflo_worker_host.pytest_handler import DockerPytestHandler, RunnerPolicyError
@@ -115,7 +116,9 @@ class FakeReport:
             "skipped": self.skipped,
             "collection_error": self.collection_error,
             "duration_seconds": self.duration_seconds,
-            "test_results": self.test_results,
+            "test_results": [
+                item.model_dump(mode="json") for item in self.test_results
+            ],
             "test_results_truncated": self.test_results_truncated,
         }
 
@@ -252,15 +255,10 @@ def make_handler(tmp_path, assignment, result, *, source_stager=None):
 def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tmp_path):
     async def scenario():
         assignment, _ = assignment_pair()
-        case_result = SimpleNamespace(
+        case_result = TestCaseResult(
             nodeid="tests/test_example.py::test_happy_path",
             status="passed",
             duration_ms=25,
-            model_dump=lambda mode="python": {
-                "nodeid": "tests/test_example.py::test_happy_path",
-                "status": "passed",
-                "duration_ms": 25,
-            },
         )
         result = FakeRun(
             FakeReport(test_results=[case_result], test_results_truncated=True)
