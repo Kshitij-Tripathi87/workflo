@@ -148,6 +148,18 @@ def validate_completed_run(
     elif qa == "fail":
         if exit_code != 1 or timed_out or total <= 0 or failed <= 0:
             raise QualificationError("QA fail requires pytest exit 1 and at least one failing test")
+        if not any(item["status"] in {"failed", "error"} for item in results):
+            raise QualificationError("QA fail has no corresponding failing per-test outcome")
+        if total != passed + failed + skipped:
+            raise QualificationError("QA fail aggregate counts are inconsistent")
+        if total <= 250:
+            observed = {
+                "passed": sum(item["status"] == "passed" for item in results),
+                "failed": sum(item["status"] in {"failed", "error"} for item in results),
+                "skipped": sum(item["status"] == "skipped" for item in results),
+            }
+            if observed != {"passed": passed, "failed": failed, "skipped": skipped}:
+                raise QualificationError("per-test failure outcomes do not match aggregate QA counts")
 
     return {
         "run_id": run_id,
