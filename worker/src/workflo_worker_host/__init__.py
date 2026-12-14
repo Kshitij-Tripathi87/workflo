@@ -5,6 +5,13 @@ Firecracker/jailer, narrow guest protocol, default-deny egress, and
 independent teardown verification. No fallback backends.
 """
 
+from workflo_worker_host.control import (
+    ControlClient,
+    LeaseCancelled,
+    LeaseLost,
+    LeaseSession,
+    LeaseUnavailable,
+)
 from workflo_worker_host.assignment import (
     AssignmentError,
     ResourceLimitsV1,
@@ -92,6 +99,12 @@ from workflo_worker_host.manager import (
 )
 
 __all__ = [
+    # runner control
+    "ControlClient",
+    "LeaseCancelled",
+    "LeaseLost",
+    "LeaseSession",
+    "LeaseUnavailable",
     # assignment
     "AssignmentError",
     "ResourceLimitsV1",
