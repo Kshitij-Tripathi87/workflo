@@ -792,11 +792,13 @@ async def test_assignment_signature_rejects_body_tampering(workspace, monkeypatc
 async def test_assignment_signature_required_and_key_id_pinned(workspace, monkeypatch):
     runner, _ = await workspace.runner()
     await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
 
     async def unsigned_reply(*args, **kwargs):
         return httpx.Response(
             200,
-            json={},
+            json=payload,
             request=httpx.Request("POST", "https://control.test"),
         )
 
