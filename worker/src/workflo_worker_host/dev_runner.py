@@ -76,7 +76,9 @@ def _absolute_path(env: dict[str, str], name: str) -> Path:
     return path
 
 
-def _secure_file(path: Path, label: str, *, max_bytes: int = 16384) -> bytes:
+def _secure_file(
+    path: Path, label: str, *, max_bytes: int = 16384, owner_only: bool = True
+) -> bytes:
     try:
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"{label} must be a regular, non-symlink file")
@@ -86,7 +88,7 @@ def _secure_file(path: Path, label: str, *, max_bytes: int = 16384) -> bytes:
         stat = path.stat()
         if stat.st_size < 1 or stat.st_size > max_bytes:
             raise ValueError(f"{label} has an invalid size")
-        if os.name == "posix":
+        if os.name == "posix" and owner_only:
             if stat.st_uid != os.getuid():
                 raise ValueError(f"{label} must be owned by the runner service user")
             if stat.st_mode & 0o077:
@@ -156,6 +158,10 @@ def load_config(env: dict[str, str] | None = None) -> DevelopmentRunnerConfig:
 
     origin = _required(values, "WORKFLO_CONTROL_ORIGIN")
     parsed = urlsplit(origin)
+    try:
+        parsed.port
+    except ValueError:
+        raise ValueError("WORKFLO_CONTROL_ORIGIN has an invalid port") from None
     if (
         parsed.scheme != "https"
         or not parsed.hostname
@@ -203,7 +209,7 @@ def load_config(env: dict[str, str] | None = None) -> DevelopmentRunnerConfig:
     ca_value = values.get("WORKFLO_CONTROL_CA_FILE", "").strip()
     ca_file = _absolute_path(values, "WORKFLO_CONTROL_CA_FILE") if ca_value else None
     if ca_file is not None:
-        _secure_file(ca_file, "WORKFLO_CONTROL_CA_FILE")
+        _secure_file(ca_file, "WORKFLO_CONTROL_CA_FILE", owner_only=False)
 
     runner_key = _private_key(values, "WORKFLO_RUNNER_KEY_FILE")
     host_key = _private_key(values, "WORKFLO_HOST_KEY_FILE")
