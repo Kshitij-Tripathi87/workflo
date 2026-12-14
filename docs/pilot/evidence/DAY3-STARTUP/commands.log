@@ -1,0 +1,19 @@
+Base d17692c912a3d06bef2db04573ff4ecd3e1dcaca. Linux cloud executor, Python 3.12.16. Ran from workflo-day3-review using the existing sprint venv.
+
+../workflo-five-day-product/.venv/bin/python -m unittest discover -s scripts -p test_local_workflo.py
+Before fix: exit 1, 5 passed, 1 failed, 0 skipped.
+After fix: exit 0, 6 passed, 0 failed, 0 skipped.
+
+PYTHONPATH=apps/worker-engine/src:packages/workflo-schema/src:packages/workflo-utils/src ../workflo-five-day-product/.venv/bin/python -m pytest -q apps/worker-engine/tests/test_mission.py
+Exit 0, 41 passed, 0 failed, 0 skipped. One dependency warning plus fixture configuration notice.
+
+../workflo-five-day-product/.venv/bin/ruff check scripts/test_local_workflo.py scripts/local_workflo.py
+Exit 0 after formatting test imports.
+
+git diff --check
+Exit 0.
+
+(cd docs/pilot/evidence/SPRINT-DAY-3 && sha256sum -c SHA256SUMS)
+Exit 0, 12 listed entries verified. activity.jsonl not listed.
+
+Docker image build, service startup, PostgreSQL and browser reruns: NOT_RUN in this pass.

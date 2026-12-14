@@ -48,6 +48,7 @@ ENV = {
             "packages/sandbox-isolation/src",
             "apps/sandbox-executor/src",
             "apps/control-plane",
+            "apps/worker-engine/src",
         ]
     ),
 }

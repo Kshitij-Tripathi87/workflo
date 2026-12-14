@@ -1,0 +1,16 @@
+.....F
+======================================================================
+FAIL: test_launcher_imports_registry_from_checkout (test_local_workflo.MissionRuntime.test_launcher_imports_registry_from_checkout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/cb9c5db39c1e/workflo-day3-review/scripts/test_local_workflo.py", line 73, in test_launcher_imports_registry_from_checkout
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 : Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'workflo_worker'
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.028s
+
+FAILED (failures=1)
