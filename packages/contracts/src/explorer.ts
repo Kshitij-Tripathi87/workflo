@@ -22,7 +22,7 @@ export const HttpRequestArgsSchema = z.object({
     .string()
     .regex(/^\/[a-zA-Z0-9\-._~:/?#@!$&'()*+,;=%[\]]*$/, "path must be relative")
     .refine((p) => !p.startsWith("//"), { message: "scheme-relative URLs not allowed" }),
-  headers: z.record(z.string()).optional(),
+  headers: z.record(z.string(), z.string()).optional(),
   body: z.unknown().optional()
 }).strict();
 
