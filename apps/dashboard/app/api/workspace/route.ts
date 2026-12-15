@@ -23,11 +23,17 @@ const allowed: Record<string, RegExp> = Object.fromEntries(
       policy,
       "/v2/runs" + scope + "&limit=20&offset=[0-9]{1,10}",
       "/v2/runs/" + id + scope,
+      "/v2/runs/" + id + "/missions" + scope,
+      "/v2/missions/" + id + scope,
+      "/v2/missions/" + id + "/activity" +
+        scope + "&after_seq=[0-9]{1,10}&limit=[0-9]{1,3}",
+      "/v2/agent/registry" + query,
     ],
     POST: [
       "/v1/workspaces/invitations/" + id + "/accept",
       org + "/(?:projects|invitations)",
       "/v2/runs" + query,
+      "/v2/runs/" + id + "/missions" + scope,
     ],
     DELETE: [
       org + "/(?:members|invitations)/" + id,
@@ -201,7 +207,9 @@ export async function POST(req: NextRequest) {
       return reply(403);
     const headers = new Headers({ authorization: "Bearer " + session.token });
     if (body !== undefined) headers.set("content-type", "application/json");
-    if (method === "POST" && path.startsWith("/v2/runs?")) {
+    const missionPost =
+      path.startsWith("/v2/runs/") && path.includes("/missions?");
+    if (method === "POST" && (path.startsWith("/v2/runs?") || missionPost)) {
       if (typeof key !== "string" || !new RegExp("^" + id + "$").test(key))
         return reply(400);
       headers.set("Idempotency-Key", key);

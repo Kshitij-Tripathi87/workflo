@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/);
 const digestSchema = z.string().regex(/^sha256:[0-9a-f]{64}$/);
@@ -401,6 +403,38 @@ export const AgentArtifactRefV1Schema = z.object({
   created_at: timestampSchema
 }).strict();
 
+function canonicalProfileJson(value: unknown): string {
+  if (typeof value === "string" && Array.from(value).some((char) =>
+    char.length === 1 && char.charCodeAt(0) >= 0xd800 && char.charCodeAt(0) <= 0xdfff
+  )) {
+    throw new Error("Profile contains invalid Unicode");
+  }
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number" && Number.isSafeInteger(value)) {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonicalProfileJson).join(",") + "]";
+  }
+  if (typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) => {
+      if (Array.from(key).some((char) => char.charCodeAt(0) > 0x7f)) {
+        throw new Error("Profile keys must be ASCII");
+      }
+      return JSON.stringify(key) + ":" + canonicalProfileJson(object[key]);
+    }).join(",") + "}";
+  }
+  throw new Error("Profile contains a non-canonical value");
+}
+
+function profileDigest(profile: z.infer<typeof AgentProfileV1Schema>): string {
+  return "sha256:" + bytesToHex(sha256(utf8ToBytes(canonicalProfileJson(profile))));
+}
+
+/** Validate profile content digests using the canonical Python contract's encoding. */
 export function validateAgentPlanAgainstMission(
   mission: z.infer<typeof AgenticMissionV1Schema>,
   plan: z.infer<typeof AgentPlanV1Schema>,
@@ -432,6 +466,14 @@ export function validateAgentPlanAgainstMission(
     profile.profile_id + "|" + profile.version,
     profile
   ]));
+  const tools = new Map(registry.tools.map((tool) => [tool.tool_id, tool]));
+  for (const ref of mission.profiles) {
+    const key = ref.profile_id + "|" + ref.version;
+    const match = registered.get(key);
+    if (!match || revoked.has(ref.profile_digest) || profileDigest(match) !== ref.profile_digest) {
+      throw new Error(`Mission profile ${ref.profile_id}@${ref.version} is absent or revoked`);
+    }
+  }
   for (const task of plan.tasks) {
     const key = task.profile.profile_id + "|" + task.profile.version + "|" + task.profile.profile_digest;
     if (!selected.has(key)) throw new Error(`Task ${task.task_id} uses a profile not selected by the mission`);
@@ -440,15 +482,39 @@ export function validateAgentPlanAgainstMission(
     if (!profile) throw new Error(`Task ${task.task_id} profile is not registered`);
     if (profile.role !== task.role) throw new Error(`Task ${task.task_id} role does not match profile`);
     if (!profile.task_types.includes(task.task_type)) throw new Error(`Task ${task.task_id} type is not allowed`);
+    if (task.task_type !== mission.task_type) throw new Error(`Task ${task.task_id} type does not match mission`);
+    if (task.output_schema_digest !== profile.output_schema_digest) {
+      throw new Error(`Task ${task.task_id} output schema does not match profile`);
+    }
     if (profile.tool_ids.length < task.allowed_tool_ids.length ||
         task.allowed_tool_ids.some((id) => !profile.tool_ids.includes(id))) {
       throw new Error(`Task ${task.task_id} requests ungranted tools`);
+    }
+    for (const toolId of task.allowed_tool_ids) {
+      const tool = tools.get(toolId);
+      if (!tool) throw new Error(`Task ${task.task_id} tool ${toolId} is not registered`);
+      if (!tool.allowed_roles.includes(task.role)) {
+        throw new Error(`Task ${task.task_id} tool ${toolId} does not permit its role`);
+      }
     }
     const limits = task.budget;
     const granted = profile.budget;
     for (const key of Object.keys(granted) as (keyof typeof granted)[]) {
       if (limits[key] > granted[key]) throw new Error(`Task ${task.task_id} exceeds profile budget: ${key}`);
     }
+  }
+  const additive = [
+    "max_tokens", "max_inference_requests", "max_tool_calls", "max_elapsed_ms",
+    "max_cpu_ms", "max_output_bytes", "max_log_bytes", "max_retries"
+  ] as const;
+  for (const key of additive) {
+    const total = plan.tasks.reduce((sum, task) => sum + task.budget[key], 0);
+    if (total > mission.budget[key]) throw new Error(`Aggregate task budget exceeds mission: ${key}`);
+  }
+  const peak = ["max_parallel_tasks", "max_memory_mib", "max_disk_mib"] as const;
+  for (const key of peak) {
+    const top = Math.max(...plan.tasks.map((task) => task.budget[key]));
+    if (top > mission.budget[key]) throw new Error(`Task budget exceeds mission: ${key}`);
   }
   if (plan.max_parallel_tasks > mission.budget.max_parallel_tasks) {
     throw new Error("Plan parallelism exceeds mission budget");

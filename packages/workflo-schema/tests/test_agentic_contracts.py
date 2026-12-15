@@ -175,6 +175,43 @@ def test_plan_and_mission_must_bind_same_tenant_run_commit_and_policy():
         validate_plan_against_mission(admitted, wrong_run, reg)
 
 
+def test_cross_object_validation_rejects_output_schema_and_task_type():
+    p = profile()
+    reg = registry(p)
+    admitted = mission(p, reg)
+    wrong_schema = plan(p, reg, tasks=(task(p, output_schema_digest=D1),))
+    with pytest.raises(AgenticContractError, match="output schema"):
+        validate_plan_against_mission(admitted, wrong_schema, reg)
+    wrong_type = plan(p, reg, tasks=(task(p, task_type="api_exploration"),))
+    with pytest.raises(AgenticContractError, match="task type"):
+        validate_plan_against_mission(admitted, wrong_type, reg)
+
+
+def test_cross_object_validation_rejects_revoked_mission_profile():
+    p = profile()
+    reg = registry(p, revoked_profile_digests=(p.digest(),))
+    admitted = mission(p, reg)
+    with pytest.raises(AgenticContractError, match="absent or revoked"):
+        validate_plan_against_mission(admitted, plan(p, reg), reg)
+
+
+def test_aggregate_task_budget_cannot_escalate_mission_budget():
+    p = profile()
+    reg = registry(p)
+    admitted = mission(p, reg)
+    tasks = tuple(
+        task(
+            p,
+            task_id=f"task_{i}",
+            budget=budget(max_tokens=400, max_inference_requests=0, max_tool_calls=4),
+        )
+        for i in range(3)
+    )
+    escalated = plan(p, reg, tasks=tasks)
+    with pytest.raises(AgenticContractError, match="aggregate task budget"):
+        validate_plan_against_mission(admitted, escalated, reg)
+
+
 def test_capability_grant_scope_expiry_and_digest():
     grant = AgentCapabilityGrantV1(
         grant_id="grant_1", organization_id="org_1", project_id="prj_1",

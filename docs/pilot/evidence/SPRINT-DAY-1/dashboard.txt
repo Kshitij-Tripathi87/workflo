@@ -1,0 +1,21 @@
+✔ accept explicit dedicated configuration (23.613667ms)
+✔ require WORKFLO_DASHBOARD_ORIGIN (14.477803ms)
+✔ require WORKFLO_CONTROL_ORIGIN (0.233669ms)
+✔ require WORKFLO_SESSION_DATABASE (0.189462ms)
+✔ require LOGIN_PROXY_KEY_HEX (0.259633ms)
+✔ require WORKFLO_SESSION_KEY_HEX (5.794829ms)
+✔ no plaintext (7.902019ms)
+✔ no owner (0.345659ms)
+✔ no TLS override (0.251205ms)
+✔ no key reuse (0.266467ms)
+✔ no malformed key (0.14943ms)
+✔ no external local mode (0.1553ms)
+✔ no production local mode (11.450117ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2040.006121

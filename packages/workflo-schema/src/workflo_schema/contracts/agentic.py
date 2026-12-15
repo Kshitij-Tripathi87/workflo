@@ -25,7 +25,7 @@ __all__ = [
     "AgenticMissionV1", "AgentTaskV1", "AgentPlanV1", "AgentFilesystemRoot",
     "AgentFilesystemAccess", "AgentFilesystemGrantV1", "AgentCapabilityGrantV1",
     "AgentActionEventV1", "AgentExecutionRecordV1", "AgentArtifactRefV1",
-    "validate_plan_against_mission",
+    "validate_aggregate_budget", "validate_plan_against_mission",
 ]
 
 
@@ -125,7 +125,10 @@ class AgentBudgetV1(BaseModel):
 
     def fits_within(self, ceiling: "AgentBudgetV1") -> bool:
         """Whether every requested ceiling is less than or equal to its grant."""
-        return all(getattr(self, name) <= getattr(ceiling, name) for name in self.model_fields)
+        return all(
+            getattr(self, name) <= getattr(ceiling, name)
+            for name in type(self).model_fields
+        )
 
 
 class AgentProfileRefV1(BaseModel):
@@ -561,6 +564,13 @@ class AgentExecutionRecordV1(BaseModel):
             raise ValueError("failed execution requires failure_code")
         return self
 
+    def fits_within(self, ceiling: "AgentBudgetV1") -> bool:
+        """Whether every requested ceiling is less than or equal to its grant."""
+        return all(
+            getattr(self, name) <= getattr(ceiling, name)
+            for name in type(self).model_fields
+        )
+
 
 class AgentArtifactRefV1(BaseModel):
     """Metadata-only reference to immutable bytes stored by the evidence service."""
@@ -580,6 +590,33 @@ class AgentArtifactRefV1(BaseModel):
     sha256: DigestString
     evidence_artifact_id: IdString
     created_at: CanonicalTimestamp
+
+
+# Budget fields that accumulate across sequential tasks versus fields
+# that describe a peak concurrent resource.
+_ADDITIVE_BUDGET_FIELDS = (
+    "max_tokens", "max_inference_requests", "max_tool_calls", "max_elapsed_ms",
+    "max_cpu_ms", "max_output_bytes", "max_log_bytes", "max_retries",
+)
+_PEAK_BUDGET_FIELDS = ("max_parallel_tasks", "max_memory_mib", "max_disk_mib")
+
+
+def validate_aggregate_budget(tasks: tuple[AgentTaskV1, ...], ceiling: AgentBudgetV1) -> None:
+    """Sequential aggregate consumption must fit the mission ceiling."""
+    for name in _ADDITIVE_BUDGET_FIELDS:
+        total = sum(getattr(task.budget, name) for task in tasks)
+        if total > getattr(ceiling, name):
+            raise AgenticContractError(
+                f"aggregate task budget exceeds the mission budget: {name} ({total} > "
+                f"{getattr(ceiling, name)})"
+            )
+    for name in _PEAK_BUDGET_FIELDS:
+        peak = max(getattr(task.budget, name) for task in tasks)
+        if peak > getattr(ceiling, name):
+            raise AgenticContractError(
+                f"task budget exceeds the mission budget: {name} ({peak} > "
+                f"{getattr(ceiling, name)})"
+            )
 
 
 def validate_plan_against_mission(
@@ -602,6 +639,12 @@ def validate_plan_against_mission(
     selected = {
         (ref.profile_id, ref.version, ref.profile_digest) for ref in mission.profiles
     }
+    for ref in mission.profiles:
+        if registry.resolve_profile(ref) is None:
+            raise AgenticContractError(
+                f"mission profile {ref.profile_id}@{ref.version} is absent or revoked"
+            )
+    tools = {tool.tool_id: tool for tool in registry.tools}
     for task in plan.tasks:
         key = (task.profile.profile_id, task.profile.version, task.profile.profile_digest)
         if key not in selected:
@@ -615,9 +658,28 @@ def validate_plan_against_mission(
             raise AgenticContractError(f"task {task.task_id} role does not match its profile")
         if task.task_type not in profile.task_types:
             raise AgenticContractError(f"task {task.task_id} task type is not allowed by its profile")
+        if task.task_type != mission.task_type:
+            raise AgenticContractError(
+                f"task {task.task_id} task type does not match the mission task type"
+            )
+        if task.output_schema_digest != profile.output_schema_digest:
+            raise AgenticContractError(
+                f"task {task.task_id} output schema does not match its profile"
+            )
         if not set(task.allowed_tool_ids).issubset(set(profile.tool_ids)):
             raise AgenticContractError(f"task {task.task_id} requested tools outside its profile")
+        for tool_id in task.allowed_tool_ids:
+            tool = tools.get(tool_id)
+            if tool is None:
+                raise AgenticContractError(
+                    f"task {task.task_id} tool {tool_id} is not registered"
+                )
+            if task.role not in tool.allowed_roles:
+                raise AgenticContractError(
+                    f"task {task.task_id} tool {tool_id} does not permit role {task.role.value}"
+                )
         if not task.budget.fits_within(profile.budget):
             raise AgenticContractError(f"task {task.task_id} exceeds its profile budget")
+    validate_aggregate_budget(plan.tasks, mission.budget)
     if plan.max_parallel_tasks > mission.budget.max_parallel_tasks:
         raise AgenticContractError("plan parallelism exceeds mission budget")

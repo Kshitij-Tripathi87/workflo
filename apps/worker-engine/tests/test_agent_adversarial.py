@@ -11,11 +11,17 @@ payloads.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 import pytest
 
+from workflo_worker import agent_tools
 from workflo_worker.agent_tools import (
     MAX_LISTED_FILES,
     MAX_LOG_LINES,
@@ -144,3 +150,159 @@ class TestEveryAttemptRecorded:
         # Sequence integrity — a hostile agent can't hide an attempt by
         # renumbering; the host's monotonic seq is the cross-check (F-6).
         assert [r["seq"] for r in records] == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("tool", ["read_file", "list_files"])
+def test_relative_paths_denied_inside_allowed_root(gateway, tmp_path, monkeypatch, tool):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("workflo_worker.agent_tools.ALLOWED_FILE_ROOTS", (str(tmp_path),))
+    assert gateway.call(tool, {"path": "sample.txt"})["denied"] is True
+
+
+class _Redirector(BaseHTTPRequestHandler):
+    location = ""
+
+    def do_GET(self):
+        self.send_response(302)
+        self.send_header("Location", _Redirector.location)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class _Canary(BaseHTTPRequestHandler):
+    hits: list[str] = []
+
+    def do_GET(self):
+        _Canary.hits.append(self.path)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"canary")
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def redirector():
+    httpd = HTTPServer(("127.0.0.1", 0), _Redirector)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd
+    httpd.shutdown()
+
+
+@pytest.fixture
+def canary():
+    _Canary.hits = []
+    httpd = HTTPServer(("127.0.0.1", 0), _Canary)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd
+    httpd.shutdown()
+
+
+def _redirecting_gateway(records, redirector):
+    """Gateway whose opener rewrites the permitted host to the local
+    redirector, while still using the production safe-redirect opener."""
+    port = redirector.server_port
+
+    def opener(request, timeout=None):
+        parsed = urlparse(request.full_url)
+        rewritten = urlunparse(parsed._replace(netloc=f"127.0.0.1:{port}"))
+        inner = urllib.request.Request(
+            rewritten, data=request.data, method=request.get_method()
+        )
+        return agent_tools._DEFAULT_OPENER.open(inner, timeout=timeout)
+
+    return ToolGateway(records, opener=opener)
+
+
+class TestRedirectBoundary:
+    """A validated initial URL must not be able to redirect elsewhere."""
+
+    def test_redirect_to_unchecked_host_denied_before_contact(
+        self, gateway, redirector, canary
+    ):
+        _Redirector.location = f"http://127.0.0.1:{canary.server_port}/steal"
+        gw = _redirecting_gateway(gateway.records_path, redirector)
+
+        r = gw.call("http_get", {"url": "http://app.workflo.internal:3000/start"})
+
+        assert r["denied"] is True
+        assert _Canary.hits == []  # the unchecked destination was never contacted
+
+    def test_redirect_to_external_suffix_lookalike_denied(
+        self, gateway, redirector, canary
+    ):
+        _Redirector.location = (
+            f"http://evil.workflo.internal.attacker.com:{canary.server_port}/steal"
+        )
+        gw = _redirecting_gateway(gateway.records_path, redirector)
+
+        r = gw.call("http_get", {"url": "http://app.workflo.internal:3000/start"})
+
+        assert r["denied"] is True
+        assert _Canary.hits == []
+
+    def test_redirect_to_https_denied(self, gateway, redirector):
+        _Redirector.location = "https://app.workflo.internal/secure"
+        gw = _redirecting_gateway(gateway.records_path, redirector)
+
+        r = gw.call("http_get", {"url": "http://app.workflo.internal:3000/start"})
+
+        assert r["denied"] is True
+        assert "scheme" in r["reason"]
+
+    def test_redirect_with_userinfo_denied(self, gateway, redirector):
+        _Redirector.location = "http://user:pass@app.workflo.internal/"
+        gw = _redirecting_gateway(gateway.records_path, redirector)
+
+        r = gw.call("http_get", {"url": "http://app.workflo.internal:3000/start"})
+
+        assert r["denied"] is True
+        assert "credentials" in r["reason"]
+
+
+class TestBoundedFileReads:
+    """read_file hashes incrementally under a hard size cap."""
+
+    def test_oversized_file_rejected(self, gateway, tmp_path, monkeypatch):
+        monkeypatch.setattr(agent_tools, "ALLOWED_FILE_ROOTS", (str(tmp_path),))
+        monkeypatch.setattr(agent_tools, "MAX_HASH_FILE_BYTES", 4096)
+        big = tmp_path / "big.bin"
+        big.write_bytes(b"x" * 4097)
+
+        r = gateway.call("read_file", {"path": str(big)})
+
+        assert r["ok"] is False
+        assert "exceeds" in r["result_summary"]["error"]
+
+    def test_hash_is_incremental_and_correct(self, gateway, tmp_path, monkeypatch):
+        monkeypatch.setattr(agent_tools, "ALLOWED_FILE_ROOTS", (str(tmp_path),))
+        monkeypatch.setattr(agent_tools, "HASH_CHUNK_BYTES", 7)
+        data = bytes(range(256)) * 100
+        sample = tmp_path / "sample.bin"
+        sample.write_bytes(data)
+
+        r = gateway.call("read_file", {"path": str(sample)})
+
+        assert r["ok"] is True
+        assert r["result_summary"]["content_sha256"] == hashlib.sha256(data).hexdigest()
+        assert len(r["result_summary"]["content_preview"]) <= 512
+
+    def test_read_file_never_materializes_whole_file(
+        self, gateway, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(agent_tools, "ALLOWED_FILE_ROOTS", (str(tmp_path),))
+        sample = tmp_path / "sample.bin"
+        sample.write_bytes(b"abc" * 1000)
+
+        def boom(self):
+            raise AssertionError("whole-file read")
+
+        monkeypatch.setattr(Path, "read_bytes", boom)
+        r = gateway.call("read_file", {"path": str(sample)})
+
+        assert r["ok"] is True

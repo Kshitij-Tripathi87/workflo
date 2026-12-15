@@ -1,0 +1,23 @@
+{
+  "agent": "admission-inspector/1",
+  "mode": "local",
+  "tool_call": {
+    "args": {
+      "lines": "1"
+    },
+    "denied": false,
+    "duration_ms": 0,
+    "ok": true,
+    "seq": 1,
+    "tool": "read_log",
+    "ts": "2026-12-14T05:36:44Z"
+  },
+  "run_id": "1e4fb2af-571b-4849-b3f6-06d787474394",
+  "commit": "cf9b3b5f0c9181c516bdd6d4b9f9cc5193b0b909",
+  "admission_digest": "sha256:654cb119c9ef1dedeeb2025914ccab300d4383acf2914c75bc83acfbbbcfbc4d",
+  "admission": "internally consistent",
+  "application_execution": "not assessed",
+  "qa": "not evaluated",
+  "trust": "unverified",
+  "receipt": null
+}

@@ -54,11 +54,60 @@ type Detail = Omit<Run, "commit" | "started_at"> & {
   events: {
     id: number;
     kind: string;
+    digest: string;
     actor: string;
     occurred_at: string;
     attempt_id: string;
   }[];
   summary_json?: { execution?: string; qa?: string; trust?: string };
+};
+type MissionTask = {
+  task_id: string;
+  status: string;
+  failure_code: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  usage: Record<string, number | null>;
+};
+type Mission = {
+  id: string;
+  run_id: string;
+  attempt_id: string;
+  mission_type: string;
+  status: string;
+  failure_code: string | null;
+  profile: { profile_id: string; version: string; profile_digest: string };
+  registry_digest: string;
+  plan_digest: string;
+  policy_digest: string;
+  source_commit: string;
+  budget: Record<string, number | null>;
+  usage: Record<string, number | null>;
+  report: Record<string, unknown> | null;
+  evidence: {
+    artifact_id: string | null;
+    digest: string | null;
+    size: number | null;
+    media_type: string | null;
+    classification: string | null;
+  };
+  tasks: MissionTask[];
+  created_at: string | null;
+  updated_at: string | null;
+};
+type MissionActivity = {
+  seq: number;
+  action: string;
+  task_id: string | null;
+  tool_id: string | null;
+  allowed: boolean | null;
+  denial_code: string | null;
+  request_digest: string | null;
+  output_digest: string | null;
+  summary: string;
+  digest: string;
+  actor: string;
+  occurred_at: string | null;
 };
 const pages = [
   ["/", "Overview", LayoutDashboard],
@@ -754,7 +803,17 @@ function Projects({
                     {pin.policy.profile} · Queue limit {pin.policy.queue_limit}{" "}
                     · {pin.policy.timeout_seconds}s timeout
                   </p>
-                  <code>{pin.digest}</code>
+                  <details className="wf-proof">
+                    <summary>Inspect pinned policy</summary>
+                    <dl>
+                      <dt>Policy digest</dt><dd><code>{pin.digest}</code></dd>
+                      <dt>Image digest</dt><dd><code>{pin.policy.image}</code></dd>
+                      <dt>Runner pool</dt><dd><code>{pin.policy.pool}</code></dd>
+                    </dl>
+                  </details>
+                  <Link href={`/runs?org=${ctx.me.org_id}&project=${p.id}`}>
+                    {ctx.me.role === "developer" ? "Submit a change" : "View project runs"} <ArrowRight size={14} />
+                  </Link>
                 </>
               ) : admin ? (
                 <>
@@ -781,16 +840,17 @@ function Projects({
                       <input
                         name="repository"
                         placeholder="owner/repository"
+                        pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,38}/[A-Za-z0-9][A-Za-z0-9._\-]{0,99}"
                         required
                       />
                     </label>
                     <label>
                       Image digest
-                      <input name="image" placeholder="sha256:…" required />
+                      <input name="image" pattern="sha256:[a-f0-9]{64}" placeholder="sha256:…" required />
                     </label>
                     <label>
                       Pool UUID
-                      <input name="pool" required />
+                      <input name="pool" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" required />
                     </label>
                     <label>
                       Queue limit
@@ -899,6 +959,12 @@ function Submit({
       <p>
         {pin.policy.repository} · {pin.policy.profile}
       </p>
+      <details className="wf-proof">
+        <summary>Review submission policy</summary>
+        <code>{pin.digest}</code>
+        <p>Timeout {pin.policy.timeout_seconds}s · Queue limit {pin.policy.queue_limit}</p>
+      </details>
+      <p>Use the full Git SHA. Admission records this revision without verifying its contents.</p>
       <Action
         label="Submit run"
         run={async f => {
@@ -930,12 +996,276 @@ function Submit({
           <input
             required
             name="commit"
-            pattern="[a-f0-9]{40}"
+            pattern="(?!0{40})[a-f0-9]{40}"
             placeholder="40 lowercase hexadecimal characters"
           />
         </label>
       </Action>
     </>
+  );
+}
+function RecordExport({ run, project, ctx, query, offset }: {
+  run: Detail; project: SharedProject; ctx: Context; query: string; offset: string;
+}) {
+  return (
+    <Load<{ items: Run[] }> path={`/v2/runs?${query}&limit=20&offset=${offset}`}>
+      {history => {
+        const row = history.items.find(item => item.id === run.id);
+        if (!row || row.attempt_id !== run.attempt_id || row.state !== run.state)
+          return <Empty>History changed. Reopen this run from its current history page to export.</Empty>;
+        return (
+          <Load<Pin | null> path={policyUrl(ctx, project)}>
+            {pin => {
+              if (!pin) return <Empty>Policy unavailable. Export is disabled.</Empty>;
+              const record = {
+                format: "workflo.admission.v1", run_id: run.id,
+                project_id: project.id, commit: row.commit, policy: pin.policy,
+                policy_digest: pin.digest, attempt_id: run.attempt_id,
+                attempt_number: run.attempt_number, state: run.state,
+                events: run.events.map(({ kind, attempt_id, digest, occurred_at }) =>
+                  ({ kind, attempt_id, digest, occurred_at })),
+                receipt: null, trust: "unverified",
+              };
+              return (
+                <div className="wf-source">
+                  <b>{pin.policy.repository}</b>
+                  <code>{row.commit}</code>
+                  <small>Policy digest</small><code>{pin.digest}</code>
+                  <button onClick={() => {
+                    const file = new Blob([JSON.stringify(record, null, 2)], {type: "application/json"});
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(file);
+                    a.download = `workflo-${run.id}.json`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                  }}>Export admission record</button>
+                  <small>Unsigned JSON · Up to 100 latest protocol events · No receipt</small>
+                </div>
+              );
+            }}
+          </Load>
+        );
+      }}
+    </Load>
+  );
+}
+
+const MISSION_STATES: Record<string, string> = {
+  pending: "Pending",
+  running: "Running",
+  completed: "Completed",
+  failed: "Failed",
+  blocked: "Blocked",
+  timed_out: "Timed out",
+  cancelled: "Cancelled",
+};
+const MISSION_USAGE: [string, string][] = [
+  ["tool_attempts", "Tool attempts"],
+  ["denied_attempts", "Denied attempts"],
+  ["elapsed_ms", "Elapsed (ms)"],
+  ["output_bytes", "Output bytes"],
+  ["log_bytes", "Log bytes"],
+  ["retries", "Retries"],
+  ["inference_requests", "Inference requests"],
+  ["tokens", "Tokens"],
+];
+const MISSION_UNMEASURED: [string, string][] = [
+  ["cpu_ms", "CPU time"],
+  ["peak_memory_mib", "Peak memory"],
+  ["disk_mib", "Disk used"],
+];
+function missionMetric(value: number | null | undefined) {
+  return value === null || value === undefined ? "Not measured" : String(value);
+}
+function MissionActivityList({ missionId, query }: { missionId: string; query: string }) {
+  const [rows, set] = useState<{ data?: MissionActivity[]; error?: string }>();
+  useEffect(() => {
+    const c = new AbortController();
+    call<{ items: MissionActivity[] }>(
+      "/v2/missions/" + encodeURIComponent(missionId) +
+        "/activity?" + query + "&after_seq=0&limit=100",
+      "GET", undefined, undefined, c.signal
+    )
+      .then(data => {
+        if (!c.signal.aborted) set({ data: data.items });
+      })
+      .catch(error => {
+        if (!c.signal.aborted) set({ error: error.message });
+      });
+    return () => c.abort();
+  }, [missionId, query]);
+  if (!rows) return <p role="status">Loading activity…</p>;
+  if (rows.error) return <Alert>{rows.error}</Alert>;
+  if (!rows.data?.length) return <Empty>No agent activity recorded.</Empty>;
+  return (
+    <>
+      {rows.data.map(event => (
+        <div className="wf-row" key={event.seq}>
+          <Clock3 size={16} />
+          <div>
+            <b>{event.action}</b>
+            {event.tool_id && <code>{event.tool_id}</code>}
+            {event.allowed === false && (
+              <span className="wf-badge">{event.denial_code ?? "denied"}</span>
+            )}
+            <small>{event.summary}</small>
+            <details className="wf-proof">
+              <summary>Event digest</summary>
+              <code>{event.digest}</code>
+              {event.request_digest && <code>request {event.request_digest}</code>}
+              {event.output_digest && <code>output {event.output_digest}</code>}
+            </details>
+            <small>
+              #{event.seq} · {event.actor}
+              {event.occurred_at ? " · " + when(event.occurred_at) : ""}
+            </small>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+function MissionPanel({ runId, query }: { runId: string; query: string }) {
+  const [tick, reload] = useState(0);
+  const [list, setList] = useState<{ data?: Mission[]; error?: string }>();
+  const [openId, open] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const c = new AbortController();
+    call<{ items: Mission[] }>(
+      "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
+      "GET", undefined, undefined, c.signal
+    )
+      .then(data => {
+        if (!c.signal.aborted) setList({ data: data.items });
+      })
+      .catch(e => {
+        if (!c.signal.aborted) setList({ error: e.message });
+      });
+    return () => c.abort();
+  }, [runId, query, tick]);
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const mission = await call<Mission>(
+        "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
+        "POST", undefined, crypto.randomUUID()
+      );
+      open(mission.id);
+      reload(n => n + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section>
+      <h2>Agent missions</h2>
+      <p>
+        A bounded, deterministic inspection of this admission. Mission status is
+        separate from the run outcome: a successful agent report does not execute
+        code, evaluate QA or verify trust.
+      </p>
+      <button onClick={start} disabled={busy}>
+        {busy ? "Inspecting…" : "Run admission inspection"}
+      </button>
+      {error && <Alert>{error}</Alert>}
+      {!list ? (
+        <p role="status">Loading missions…</p>
+      ) : list.error ? (
+        <Alert>{list.error}</Alert>
+      ) : !list.data?.length ? (
+        <Empty>No agent mission has run on this attempt.</Empty>
+      ) : (
+        list.data.map(mission => (
+          <div key={mission.id}>
+            <div className="wf-row">
+              <ShieldCheck size={16} />
+              <div>
+                <b>{mission.mission_type}</b>
+                <span className="wf-badge">
+                  {MISSION_STATES[mission.status] ?? mission.status}
+                </span>
+                {mission.failure_code && (
+                  <span className="wf-badge">{mission.failure_code}</span>
+                )}
+                <small>
+                  {mission.profile.profile_id}@{mission.profile.version}
+                  {mission.created_at ? " · " + when(mission.created_at) : ""}
+                </small>
+              </div>
+              <button
+                onClick={() => open(openId === mission.id ? undefined : mission.id)}
+              >
+                {openId === mission.id ? "Hide" : "Inspect"}
+              </button>
+            </div>
+            {openId === mission.id && (
+              <>
+                <h3>Tasks</h3>
+                {mission.tasks.map(task => (
+                  <div className="wf-row" key={task.task_id}>
+                    <ChevronRight size={16} />
+                    <div>
+                      <b>{task.task_id}</b>
+                      <span className="wf-badge">
+                        {MISSION_STATES[task.status] ?? task.status}
+                      </span>
+                      {task.failure_code && (
+                        <span className="wf-badge">{task.failure_code}</span>
+                      )}
+                      <small>
+                        {task.started_at ? when(task.started_at) : "not started"}
+                        {task.finished_at ? " → " + when(task.finished_at) : ""}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+                <h3>Budget and usage</h3>
+                <div className="wf-outcomes">
+                  {MISSION_USAGE.map(([field, label]) => (
+                    <div key={field}>
+                      {label}
+                      <strong>{missionMetric(mission.usage[field])}</strong>
+                    </div>
+                  ))}
+                  {MISSION_UNMEASURED.map(([field, label]) => (
+                    <div key={field}>
+                      {label}
+                      <strong>{missionMetric(mission.usage[field])}</strong>
+                    </div>
+                  ))}
+                </div>
+                <small>
+                  CPU, memory and disk are reported as unavailable: this
+                  development runtime does not measure them. Inference is not
+                  permitted for this profile.
+                </small>
+                <h3>Evidence</h3>
+                <div className="wf-source">
+                  <b>Classification</b>
+                  <span className="wf-badge">
+                    {mission.evidence.classification ?? "None"}
+                  </span>
+                  <small>Media type</small>
+                  <code>{mission.evidence.media_type ?? "Unavailable"}</code>
+                  <small>Digest</small>
+                  <code>{mission.evidence.digest ?? "Unavailable"}</code>
+                  <small>Size</small>
+                  <code>{mission.evidence.size ?? "Unavailable"}</code>
+                </div>
+                <h3>Activity</h3>
+                <MissionActivityList missionId={mission.id} query={query} />
+              </>
+            )}
+          </div>
+        ))
+      )}
+    </section>
   );
 }
 function Runs({
@@ -967,20 +1297,22 @@ function Runs({
               <b>
                 {states[run.state] ?? run.state} · Attempt {run.attempt_number}
               </b>
-              <p>
-                Protocol status only. Application execution and isolation are
-                unverified.
-              </p>
-              <p>
-                Execution: {run.summary_json?.execution ?? "unconfirmed"} · QA:{" "}
-                {run.summary_json?.qa ?? "unknown"} · Trust:{" "}
-                {run.summary_json?.trust ?? "unknown"}
-              </p>
+              <div className="wf-outcomes">
+                <div>Execution<strong>{run.state === "ready" ? "Queued" : run.summary_json?.execution ?? "Unconfirmed"}</strong></div>
+                <div>QA<strong>{run.summary_json?.qa ?? "Not evaluated"}</strong></div>
+                <div>Trust<strong>Unverified</strong></div>
+                <div>Receipt<strong>Unavailable</strong></div>
+              </div>
+              <p>{run.state === "ready" ? "Waiting for a runner to claim this attempt. No test result is available for it." : "Protocol status only. Application execution and isolation are unverified."}</p>
+              <RecordExport run={run} project={project} ctx={ctx} query={query}
+                offset={/^[0-9]{1,9}$/.test(params.get("offset") ?? "") ? params.get("offset")! : "0"} />
+              <h2>Protocol events</h2>
               {run.events.map(e => (
                 <div className="wf-row" key={e.id}>
                   <Clock3 size={16} />
                   <div>
                     <b>{e.kind}</b>
+                    <details className="wf-proof"><summary>Event digest</summary><code>{e.digest}</code></details>
                     <small>
                       Attempt {short(e.attempt_id)} · {e.actor}
                     </small>
@@ -988,6 +1320,7 @@ function Runs({
                   <time>{when(e.occurred_at)}</time>
                 </div>
               ))}
+              <MissionPanel runId={run.id} query={query} />
             </>
           )}
         </Load>
@@ -1031,7 +1364,7 @@ function Runs({
                     {rows.map(r => (
                       <tr key={r.id}>
                         <td>
-                          <Link href={link + "&run=" + r.id}>
+                          <Link href={link + "&run=" + r.id + "&offset=" + offset}>
                             {short(r.id)}
                           </Link>
                         </td>

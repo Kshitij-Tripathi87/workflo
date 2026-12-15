@@ -7,13 +7,61 @@ import {
   AgenticMissionV1Schema,
   AgenticRoleSchema,
   AgentPlanV1Schema,
-  AgentProfileV1Schema
+  AgentProfileV1Schema,
+  AgentProfileRegistryV1Schema,
+  validateAgentPlanAgainstMission
 } from "../src/agentic";
 
 const digest = (hex: string) => "sha256:" + hex.repeat(64);
 const createdAt = "2026-11-21T08:00:00.000Z";
 
 describe("agentic contract mirror", () => {
+  it("binds mission profiles to their Python-authority content digest", () => {
+    const profile = AgentProfileV1Schema.parse({
+      profile_id: "explorer", version: "1.0.0", role: "explorer",
+      runtime_bundle_digest: digest("a"), entrypoint: "agent/main.py",
+      task_types: ["repository_qa"], input_schema_digest: digest("b"),
+      output_schema_digest: digest("c"), budget: {},
+      created_by: { user_id: "user_1", organization_id: "org_1" },
+      created_at: createdAt
+    });
+    // Computed by AgentProfileV1.digest() in the authoritative Python schema.
+    const ref = {
+      profile_id: profile.profile_id, version: profile.version,
+      profile_digest: "sha256:725dcbc060b14bbaf961065fad4eaae6cb81d7d4e80f64180f0eb503c11011c1"
+    };
+    const registry = AgentProfileRegistryV1Schema.parse({
+      registry_id: "registry_1", organization_id: "org_1", version: "1.0.0",
+      profiles: [profile], created_by: profile.created_by, created_at: createdAt
+    });
+    const mission = AgenticMissionV1Schema.parse({
+      mission_id: "mission_1", organization_id: "org_1", project_id: "project_1",
+      run_id: "run_1", source_commit: "abcdef0", policy_digest: digest("a"),
+      registry_digest: digest("b"), task_type: "repository_qa",
+      objective: "Check the repository.", profiles: [ref], budget: {},
+      idempotency_key: "mission-idem-0001", created_by: profile.created_by,
+      created_at: createdAt
+    });
+    const plan = AgentPlanV1Schema.parse({
+      plan_id: "plan_1", mission_id: mission.mission_id, organization_id: "org_1",
+      project_id: "project_1", run_id: "run_1", attempt_id: "attempt_1",
+      source_commit: mission.source_commit, policy_digest: mission.policy_digest,
+      registry_digest: mission.registry_digest, compiler_version: "1.0.0",
+      created_at: createdAt, tasks: [{
+        task_id: "task_1", task_type: mission.task_type, role: profile.role,
+        profile: ref, output_schema_digest: profile.output_schema_digest,
+        budget: {}, idempotency_key: "task-idem-0001"
+      }]
+    });
+    expect(() => validateAgentPlanAgainstMission(mission, plan, registry, digest("b"))).not.toThrow();
+    expect(() => validateAgentPlanAgainstMission(mission, plan, {
+      ...registry, profiles: [{ ...profile, entrypoint: "agent/changed.py" }]
+    }, digest("b"))).toThrow("absent or revoked");
+    expect(() => validateAgentPlanAgainstMission(mission, plan, {
+      ...registry, revoked_profile_digests: [ref.profile_digest]
+    }, digest("b"))).toThrow("absent or revoked");
+  });
+
   it("keeps the role and action vocabularies explicit", () => {
     expect(AgenticRoleSchema.options).toEqual([
       "mission_supervisor", "ingestor", "executor", "explorer", "test_designer",

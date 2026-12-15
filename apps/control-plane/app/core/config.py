@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # Receipt transparency log (append-only Merkle tree). Empty = disabled.
     # Production: ship this file to WORM object storage (S3 Object Lock).
     transparency_log_path: str = ""
+    # Private directory for bounded DEVELOPMENT_ONLY agent mission evidence.
+    # Empty = ~/.local/state/workflo-agent-evidence (local development).
+    agent_evidence_dir: str = ""
     # Durable dispatch (Product Engineering Brief §8, Phase 2): every run is
     # admitted with a transactional outbox row (dispatch intent committed in
     # the SAME transaction as the run), one RunAttempt per sandbox execution,

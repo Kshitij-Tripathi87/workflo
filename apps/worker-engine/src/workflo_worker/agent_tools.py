@@ -49,7 +49,9 @@ MAX_LOG_LINES = 200
 MAX_LOG_BYTES = 16 * 1024                # 16 KB
 MAX_LISTED_FILES = 500
 MAX_LIST_DEPTH = 3
-MAX_READ_FILE_BYTES = 16 * 1024          # 16 KB
+MAX_READ_FILE_BYTES = 16 * 1024          # 16 KB preview cap
+MAX_HASH_FILE_BYTES = 8 * 1024 * 1024    # hard cap for read_file hashing
+HASH_CHUNK_BYTES = 64 * 1024             # bounded incremental hash reads
 HTTP_TIMEOUT_SECONDS = 5
 # AG-3 (adversarial suite): request-side caps. The response caps above
 # bound what the app can push INTO the agent; these bound what the agent
@@ -79,6 +81,23 @@ class ToolError(Exception):
         self.reason = reason
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Revalidate every redirect hop against the same URL allowlist.
+
+    urllib follows redirects by default; without this handler a permitted
+    initial URL could redirect to an unchecked destination. Every hop must
+    pass ``_validate_http_url`` (scheme, host suffix, userinfo, length)
+    before the redirected request is sent.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_http_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_DEFAULT_OPENER = urllib.request.build_opener(_SafeRedirectHandler())
+
+
 class ToolGateway:
     """Allowlist-enforced, fully-recorded tool access for the agent.
 
@@ -92,7 +111,7 @@ class ToolGateway:
                  opener=None):
         self.records_path = Path(records_path)
         self._app_log_path = Path(app_log_path) if app_log_path else Path("/workspace/app.log")
-        self._opener = opener or urllib.request.urlopen
+        self._opener = opener or _DEFAULT_OPENER.open
         self._seq = 0
         self.tool_calls = 0
         self.denied_attempts = 0
@@ -188,6 +207,8 @@ class ToolGateway:
                 raw = resp.read(MAX_HTTP_BODY_BYTES)
                 content_sha = hashlib.sha256(raw).hexdigest()
                 body_truncated = len(raw) == MAX_HTTP_BODY_BYTES
+        except ToolDenied:
+            raise
         except urllib.error.HTTPError as e:
             # An HTTP error response IS a successful observation of the app
             return {
@@ -223,6 +244,8 @@ class ToolGateway:
 
     def _list_files(self, args: dict) -> dict:
         root = Path(str(args.get("path", "/workspace/repo")))
+        if not root.is_absolute():
+            raise ToolDenied("list_files", "absolute path required")
         resolved = Path(os.path.realpath(str(root)))
         if not _path_allowed(resolved):
             raise ToolDenied("list_files", f"path outside approved roots: {root}")
@@ -246,18 +269,33 @@ class ToolGateway:
         path_arg = str(args.get("path", ""))
         if not path_arg:
             raise ToolError("read_file", "path required")
+        if not Path(path_arg).is_absolute():
+            raise ToolDenied("read_file", "absolute path required")
         resolved = Path(os.path.realpath(path_arg))
         if not _path_allowed(resolved):
             raise ToolDenied("read_file", f"path outside approved roots: {path_arg}")
         if not resolved.is_file():
             return {"ok": True, "note": "not a file", "path": path_arg}
-        raw = resolved.read_bytes()[:MAX_READ_FILE_BYTES]
+        size = resolved.stat().st_size
+        if size > MAX_HASH_FILE_BYTES:
+            raise ToolError(
+                "read_file", f"file exceeds {MAX_HASH_FILE_BYTES} bytes"
+            )
+        # One bounded pass: keep the preview prefix and hash the whole file
+        # incrementally. Never materialize the entire file in memory.
+        digest = hashlib.sha256()
+        preview = b""
+        with resolved.open("rb") as handle:
+            while chunk := handle.read(HASH_CHUNK_BYTES):
+                if len(preview) < MAX_READ_FILE_BYTES:
+                    preview += chunk[: MAX_READ_FILE_BYTES - len(preview)]
+                digest.update(chunk)
         return {
             "ok": True,
             "path": path_arg,
-            "size": resolved.stat().st_size,
-            "content_preview": raw.decode("utf-8", "replace")[:512],
-            "content_sha256": hashlib.sha256(resolved.read_bytes()).hexdigest(),
+            "size": size,
+            "content_preview": preview.decode("utf-8", "replace")[:512],
+            "content_sha256": digest.hexdigest(),
         }
 
     # -- recording ----------------------------------------------------------

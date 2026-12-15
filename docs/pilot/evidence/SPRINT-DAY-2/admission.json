@@ -1,0 +1,29 @@
+{
+  "format": "workflo.admission.v1",
+  "run_id": "b0559ac3-bb7e-486a-8364-e9d2eb035041",
+  "project_id": "752731fc-e04f-403c-a0f4-a1b09828823a",
+  "commit": "e5e2c066733bf6330654ebbf9cd6ebd294e9045d",
+  "policy": {
+    "pool": "b2a9a4b0-d62d-4ec8-88ba-42f627c61b90",
+    "image": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "profile": "python-pytest@1.0.0",
+    "repository": "Kshitij-Tripathi87/workflo",
+    "queue_limit": 12,
+    "schema_version": "2",
+    "timeout_seconds": 120
+  },
+  "policy_digest": "sha256:378bf5928a6e5e9766669d5d87005cbf9f4d4f63f4794edfd4e2a6e216c4ce98",
+  "attempt_id": "5b2ee129-44fb-4f22-92ca-d1b5e1a314dd",
+  "attempt_number": 1,
+  "state": "ready",
+  "events": [
+    {
+      "kind": "admitted",
+      "attempt_id": "5b2ee129-44fb-4f22-92ca-d1b5e1a314dd",
+      "digest": "sha256:364ddac27334acc0754ed5c3891fcc7c282e54dce9176162e66f45e946aae082",
+      "occurred_at": "2026-12-13T04:01:25.078240+00:00"
+    }
+  ],
+  "receipt": null,
+  "trust": "unverified"
+}

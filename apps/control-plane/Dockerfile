@@ -7,11 +7,15 @@ COPY apps/control-plane/app/ ./app/
 COPY apps/control-plane/db/ ./db/
 COPY packages/ ./packages/
 COPY apps/sandbox-executor/ ./apps/sandbox-executor/
+COPY workflo-ai-integration/ ./workflo-ai-integration/
+COPY apps/worker-engine/ ./apps/worker-engine/
 RUN pip install --no-cache-dir ./packages/workflo-schema \
     && pip install --no-cache-dir ./packages/workflo-utils \
     && pip install --no-cache-dir ./packages/sandbox-isolation \
     && pip install --no-cache-dir ./packages/cortex-auth \
     && pip install --no-cache-dir ./packages/probe-engine \
+    && pip install --no-cache-dir ./workflo-ai-integration \
+    && pip install --no-cache-dir ./apps/worker-engine \
     && pip install --no-cache-dir ./apps/sandbox-executor \
     && pip install --no-cache-dir ".[postgres]"
 

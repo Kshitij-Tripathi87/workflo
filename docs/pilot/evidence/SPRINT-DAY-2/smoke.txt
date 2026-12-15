@@ -1,0 +1,5 @@
+PASS browser sign-in and protected session cookie
+PASS authenticated workspace identity
+PASS project API identity and rendered name
+PASS confirmed logout and reload
+PASS revoked cookie denied workspace access
