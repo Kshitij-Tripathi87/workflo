@@ -104,3 +104,6 @@ workflo-ai-integration/serving/model-artifacts.json
 
 # Training run outputs (checkpoints, intermediate adapters)
 workflo-ai-integration/train/out/
+
+# Local Next.js preview export
+/apps/dashboard/out/

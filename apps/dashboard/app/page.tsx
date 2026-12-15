@@ -1,4 +1,7 @@
+import PreviewConsole from "./PreviewConsole";
+
 export default function Home() {
+  if (process.env.WORKFLO_PREVIEW === "1") return <PreviewConsole />;
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24">
       <h1 className="text-4xl font-bold text-workflo-600">Workflo</h1>
