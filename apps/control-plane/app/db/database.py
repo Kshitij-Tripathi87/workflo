@@ -65,6 +65,21 @@ async def set_tenant_context(session: AsyncSession, project_id: str | None) -> N
 # if a required table has no policy and the effective behavior is not the intended
 # tenant contract.
 _PRODUCTION_RLS_POLICIES = {
+    ("organization_memberships", "roster_read"),
+    ("organization_memberships", "roster_write"),
+    ("organization_memberships", "roster_remove"),
+    ("project_memberships", "project_grants"),
+    ("projects", "workspace_visible"),
+    ("projects", "workspace_create"),
+    ("workspace_invitations", "invitation_read"),
+    ("workspace_invitations", "invitation_create"),
+    ("workspace_invitations", "invitation_delete"),
+    ("workspace_audit", "activity_read"),
+    ("workspace_audit", "activity_append"),
+    ("users", "own_account"),
+    ("organizations", "org_read"),
+    ("organizations", "org_create"),
+    ("organizations", "org_delete"),
     ("projects", "tenant_isolation_projects"),
     ("api_keys", "tenant_isolation_api_keys"),
     ("api_keys", "api_key_auth_lookup"),
@@ -136,14 +151,15 @@ async def verify_production_database() -> dict:
             "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
             "WHERE n.nspname = current_schema() AND c.relkind = 'r' "
             "AND c.relname IN "
-            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events')"
+            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations')"
         ))
         table_rows = {
             str(row[0]): (bool(row[1]), bool(row[2]), str(row[3]))
             for row in table_result.all()
         }
         required_tables = {
-            "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events"
+            "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events",
+            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations'
         }
         missing_tables = sorted(required_tables - set(table_rows))
         invalid_tables = sorted(

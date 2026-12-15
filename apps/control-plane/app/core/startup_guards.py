@@ -59,6 +59,12 @@ def production_config_errors(settings: Settings) -> list[str]:
         return []
 
     errors: list[str] = []
+    from app.services.oauth_token_service import keys
+
+    try:
+        keys(settings)
+    except ValueError:
+        errors.append("TOKEN_LOOKUP_KEYS requires distinct versioned keys")
 
     # 1. Token signing key must not be the shipped placeholder or weak.
     secret = str(getattr(settings, "jwt_secret", "") or "").strip()

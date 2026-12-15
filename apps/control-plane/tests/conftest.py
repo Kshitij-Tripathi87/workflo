@@ -135,3 +135,16 @@ def _no_real_executor(monkeypatch):
     )
     monkeypatch.setattr("workflo_executor.SandboxExecutor", fake)
     yield
+
+
+@pytest.fixture(autouse=True)
+def token_test_material(monkeypatch):
+    import secrets
+    from app.core.config import settings
+    from app.core import envelope
+
+    monkeypatch.setattr(settings, "token_lookup_keys", "1:" + secrets.token_hex(32))
+    monkeypatch.setattr(settings, "master_kek_hex", secrets.token_hex(32))
+    envelope.reset_provider()
+    yield
+    envelope.reset_provider()

@@ -44,7 +44,7 @@ async def test_real_postgres_forced_rls_and_api_key_auth(monkeypatch):
         db_check = await database.verify_production_database()
         assert db_check["status"] == "verified"
         assert db_check["runtime_role"] == "workflo_runtime"
-        assert db_check["rls_policies"] == 8
+        assert db_check["rls_policies"] == 24
 
         # Create two tenants as the normal, non-owner runtime role. The app
         # must bind the target project before writing under FORCE RLS.

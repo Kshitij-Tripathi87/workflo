@@ -109,34 +109,19 @@ async def verify_bearer_token(
             detail="Invalid or expired access token",
         )
 
-    from app.core import envelope
+    from app.services.oauth_token_service import lookup
+    from app.core.crypto import utc_now
 
-    # Stored hashes may be envelope-encrypted under the token's org DEK —
-    # reveal before the PBKDF2 comparison (legacy plaintext verifies as-is).
-    #
-    # The candidate set is scoped by the ``sub`` claim of the ALREADY-VERIFIED
-    # token, and revoked rows are excluded in SQL. Scanning every token row and
-    # running PBKDF2 (100k iterations) against each made one request cost
-    # O(all tokens in the system): a caller holding a single valid token could
-    # pin the CPU on demand, and the work multiplied across every tenant even
-    # though only the caller's own rows can ever match.
-    stmt = select(OAuthToken).where(
-        OAuthToken.user_id == str(subject),
-        OAuthToken.revoked_at.is_(None),
-    )
-    records = (await db.execute(stmt)).scalars().all()
-    record = None
-    for t in records:
-        stored_access = await envelope.reveal(db, t.organization_id, t.access_token_hash)
-        if verify_token(raw_token, stored_access):
-            record = t
-            break
-    if not record:
+    record = await lookup(db, "access", raw_token, subject=str(subject))
+    if (not record or record.user_id != str(subject) or record.revoked_at
+            or record.access_token_expires_at <= utc_now()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
         )
 
+    from app.services.oauth_token_service import identity_context
+    await identity_context(db, record.user_id)
     user = await db.get(User, record.user_id)
     if not user:
         raise HTTPException(

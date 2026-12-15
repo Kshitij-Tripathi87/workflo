@@ -15,16 +15,18 @@ OAuth 2.0 Device Authorization Grant (RFC 8628) endpoints:
 - POST /v1/auth/token/revoke       — Revoke token
 """
 
+from uuid import uuid4
 from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from pydantic import BaseModel
+from app.services import oauth_token_service as lifecycle
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.database import get_db
+from app.db.database import get_db, set_tenant_context
 from app.core.config import settings
 from app.core.startup_guards import is_production
 from app.db.models import (
@@ -41,10 +43,8 @@ from app.core import envelope
 from app.core.crypto import (
     hash_api_key,
     hash_password,
-    hash_token,
     sign_access_token,
     verify_password,
-    verify_token,
     generate_device_code,
     generate_user_code,
     generate_refresh_token,
@@ -186,6 +186,7 @@ def build_access_token_claims(
         "workspace_name": workspace.name if workspace else None,
         "scopes": scopes,
         "iss": "cortex-control-plane",
+        "jti": str(uuid4()),
         "iat": int(utc_now().timestamp()),
     }
 
@@ -196,10 +197,14 @@ async def resolve_user_workspace(db: AsyncSession, user: User) -> Project:
     Falls back to the shared demo project only if the user has no own
     project (e.g. rows created before per-user projects existed).
     """
+    await lifecycle.identity_context(db, user.id)
     if user.project_id:
+        await set_tenant_context(db, user.project_id)
         project = await db.get(Project, user.project_id)
         if project:
             return project
+    if db.get_bind().dialect.name == "postgresql":
+        raise HTTPException(403, "Personal workspace unavailable")
     return await get_or_create_demo_project(db)
 
 
@@ -319,7 +324,7 @@ async def poll_device_token(
         )
 
     # Look up device code
-    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code)
+    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code).with_for_update()
     result = await db.execute(stmt)
     dc = result.scalar_one_or_none()
 
@@ -383,6 +388,7 @@ async def poll_device_token(
                 "error_description": "Device code was not approved by an authenticated user",
             },
         )
+    await lifecycle.identity_context(db, dc.user_id)
     user = await db.get(User, dc.user_id)
     if not user:
         raise HTTPException(
@@ -408,8 +414,7 @@ async def poll_device_token(
         organization_id=org.id if org else None,
         workspace_id=project.id,
         scopes=dc.scopes,
-        access_token_hash=await envelope.protect(db, org.id if org else None, hash_token(access_token)),
-        refresh_token_hash=await envelope.protect(db, org.id if org else None, hash_token(refresh_token)),
+        **await lifecycle.credentials(db, user.org_id, access_token, refresh_token),
         access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
         refresh_token_expires_at=refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS),
     )
@@ -448,20 +453,7 @@ async def refresh_token(
             },
         )
 
-    # Look up token by refresh token hash
-    stmt = select(OAuthToken)
-    result = await db.execute(stmt)
-    tokens = result.scalars().all()
-
-    # Find matching token (verify against stored hashes — sealed hashes
-    # are revealed under the token's org DEK first)
-    matched_token: Optional[OAuthToken] = None
-    for t in tokens:
-        stored_refresh = await envelope.reveal(db, t.organization_id, t.refresh_token_hash)
-        if t.client_id == client_id and verify_token(refresh_token, stored_refresh):
-            matched_token = t
-            break
-
+    matched_token = await lifecycle.rotate(db, refresh_token, client_id)
     if not matched_token:
         raise HTTPException(
             status_code=400,
@@ -507,6 +499,7 @@ async def refresh_token(
         new_scopes = matched_token.scopes
 
     # Rotate tokens (RFC 6749 recommends rotating refresh tokens)
+    await lifecycle.identity_context(db, matched_token.user_id)
     user = await db.get(User, matched_token.user_id)
     if not user:
         raise HTTPException(
@@ -535,8 +528,7 @@ async def refresh_token(
         organization_id=user.org_id,
         workspace_id=workspace.id,
         scopes=new_scopes,
-        access_token_hash=await envelope.protect(db, user.org_id, hash_token(new_access_token)),
-        refresh_token_hash=await envelope.protect(db, user.org_id, hash_token(new_refresh_token)),
+        **await lifecycle.credentials(db, user.org_id, new_access_token, new_refresh_token, matched_token.family_id),
         access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
         refresh_token_expires_at=refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS),
     )
@@ -560,28 +552,7 @@ async def revoke_token(
     db: AsyncSession = Depends(get_db),
 ):
     """Revoke an access or refresh token (RFC 7009)."""
-    # Find token by hash
-    stmt = select(OAuthToken)
-    result = await db.execute(stmt)
-    tokens = result.scalars().all()
-
-    revoked = False
-    for t in tokens:
-        if t.client_id != client_id:
-            continue
-        stored_refresh = await envelope.reveal(db, t.organization_id, t.refresh_token_hash)
-        stored_access = await envelope.reveal(db, t.organization_id, t.access_token_hash)
-        if token_type_hint in (None, "refresh_token") and verify_token(token, stored_refresh):
-            t.revoked_at = utc_now()
-            revoked = True
-        elif token_type_hint in (None, "access_token") and verify_token(token, stored_access):
-            t.revoked_at = utc_now()
-            revoked = True
-
-    if revoked:
-        await db.commit()
-
-    # Per RFC 7009, always return 200 with success even if token not found
+    revoked = await lifecycle.revoke(db, token, client_id, token_type_hint)
     return RevokeTokenResponse(revoked=revoked)
 
 
@@ -617,6 +588,11 @@ async def signup(
     roll the new user back with it.
     """
     # Check if user already exists
+    if db.get_bind().dialect.name == "postgresql":
+        if not settings.rls_enabled or envelope.availability_error(settings):
+            raise HTTPException(503, "Shared authentication is unavailable")
+        lifecycle.keys()
+    await lifecycle.identity_context(db, email=email)
     stmt = select(User).where(User.email == email)
     existing = (await db.execute(stmt)).scalar_one_or_none()
     if existing:
@@ -645,15 +621,24 @@ async def signup(
 
     # Per-user project ownership: the user's own workspace project, bound
     # to their identity. Everything this user runs lands in their project.
-    project = Project(org_id=org.id, name=f"Workspace for {email}")
+    pid = str(uuid4())
+    await set_tenant_context(db, pid)
+    project = Project(id=pid, org_id=org.id, name=f"Workspace for {email}")
     db.add(project)
     await db.flush()
     user.project_id = project.id
+    if db.get_bind().dialect.name == "postgresql":
+        from app.api.v1.workspaces import enroll_owner
+
+        await db.flush()
+        await enroll_owner(db, user.id, org.id)
     await db.commit()
 
     # Ensure the shared demo project + demo API key exist (idempotent)
-    await get_or_create_demo_project(db)
-    api_key = await get_or_create_demo_key(db)
+    api_key = None
+    if settings.enable_demo_token and not is_production(settings) and db.get_bind().dialect.name == "sqlite":
+        await get_or_create_demo_project(db)
+        api_key = await get_or_create_demo_key(db)
 
     await record_event(
         action="auth.signup",
@@ -698,6 +683,7 @@ async def login(
         )
 
     # Find user by email
+    await lifecycle.identity_context(db, email=email)
     stmt = select(User).where(User.email == email)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
@@ -735,7 +721,7 @@ async def login(
             user, org, project, "workflo_cli",
             ["openid", "profile", "offline_access",
              "workflo:runs:create", "workflo:runs:read",
-             "workflo:receipts:read", "workflo:projects:read"],
+             "workflo:receipts:read", "workflo:projects:read", "workflo:workspace"],
         )
     )
     refresh_token = generate_refresh_token()
@@ -747,9 +733,8 @@ async def login(
         workspace_id=project.id,
         scopes=["openid", "profile", "offline_access",
                 "workflo:runs:create", "workflo:runs:read",
-                "workflo:receipts:read", "workflo:projects:read"],
-        access_token_hash=await envelope.protect(db, org.id if org else None, hash_token(access_token)),
-        refresh_token_hash=await envelope.protect(db, org.id if org else None, hash_token(refresh_token)),
+                "workflo:receipts:read", "workflo:projects:read", "workflo:workspace"],
+        **await lifecycle.credentials(db, user.org_id, access_token, refresh_token),
         access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
         refresh_token_expires_at=refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS),
     )
@@ -775,5 +760,5 @@ async def login(
         refresh_token=refresh_token,
         scope=" ".join(["openid", "profile", "offline_access",
                        "workflo:runs:create", "workflo:runs:read",
-                       "workflo:receipts:read", "workflo:projects:read"]),
+                       "workflo:receipts:read", "workflo:projects:read", "workflo:workspace"]),
     )

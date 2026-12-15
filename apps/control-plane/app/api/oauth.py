@@ -17,6 +17,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from app.services import oauth_token_service as lifecycle
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,14 +34,12 @@ from app.api.v1.auth import (
     generate_refresh_token,
     generate_user_code,
     get_client_config,
-    hash_token,
     parse_scopes,
     refresh_token_expiry,
     resolve_user_workspace,
     sign_access_token,
     token_expiry,
     utc_now,
-    verify_token,
 )
 from app.core.crypto import utc_now as _utc_now
 from app.core.rate_limit import check_credential_rate_limit
@@ -174,7 +173,7 @@ async def _handle_device_code_grant(
     if not device_code:
         return _error("invalid_request", "device_code required")
 
-    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code)
+    stmt = select(DeviceCode).where(DeviceCode.device_code == device_code).with_for_update()
     result = await db.execute(stmt)
     dc = result.scalar_one_or_none()
 
@@ -191,6 +190,7 @@ async def _handle_device_code_grant(
     # requires an authenticated browser session). No bound user => no tokens.
     if not dc.user_id:
         return _error("invalid_grant", "Device code was not approved by an authenticated user")
+    await lifecycle.identity_context(db, dc.user_id)
     user = await db.get(User, dc.user_id)
     if not user:
         return _error("invalid_grant", "Approving user no longer exists")
@@ -209,8 +209,7 @@ async def _handle_device_code_grant(
         organization_id=org.id if org else None,
         workspace_id=project.id,
         scopes=dc.scopes,
-        access_token_hash=hash_token(access_token),
-        refresh_token_hash=hash_token(refresh_token_str),
+        **await lifecycle.credentials(db, user.org_id, access_token, refresh_token_str),
         access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
         refresh_token_expires_at=refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS),
     )
@@ -239,16 +238,7 @@ async def _handle_refresh_grant(
     if not refresh_token:
         return _error("invalid_request", "refresh_token required")
 
-    stmt = select(OAuthToken)
-    result = await db.execute(stmt)
-    tokens = result.scalars().all()
-
-    matched_token: Optional[OAuthToken] = None
-    for t in tokens:
-        if t.client_id == client_id and verify_token(refresh_token, t.refresh_token_hash):
-            matched_token = t
-            break
-
+    matched_token = await lifecycle.rotate(db, refresh_token, client_id)
     if not matched_token:
         return _error("invalid_grant", "Invalid refresh token")
     if matched_token.revoked_at:
@@ -256,6 +246,7 @@ async def _handle_refresh_grant(
     if utc_now() > matched_token.refresh_token_expires_at:
         return _error("invalid_grant", "Refresh token has expired")
 
+    await lifecycle.identity_context(db, matched_token.user_id)
     matched_token_user = await db.get(User, matched_token.user_id)
     if not matched_token_user:
         return _error("invalid_grant", "Token's user no longer exists")
@@ -288,8 +279,7 @@ async def _handle_refresh_grant(
         organization_id=matched_token_user.org_id,
         workspace_id=workspace.id,
         scopes=new_scopes,
-        access_token_hash=hash_token(new_access_token),
-        refresh_token_hash=hash_token(new_refresh_token),
+        **await lifecycle.credentials(db, matched_token_user.org_id, new_access_token, new_refresh_token, matched_token.family_id),
         access_token_expires_at=token_expiry(ACCESS_TOKEN_EXPIRY_MINUTES),
         refresh_token_expires_at=refresh_token_expiry(REFRESH_TOKEN_EXPIRY_DAYS),
     )
@@ -322,22 +312,5 @@ async def oauth_revoke(
         return limited
     get_client_config(client_id)
 
-    stmt = select(OAuthToken)
-    result = await db.execute(stmt)
-    tokens = result.scalars().all()
-
-    revoked = False
-    for t in tokens:
-        if t.client_id != client_id:
-            continue
-        if token_type_hint in (None, "refresh_token") and verify_token(token, t.refresh_token_hash):
-            t.revoked_at = utc_now()
-            revoked = True
-        elif token_type_hint in (None, "access_token") and verify_token(token, t.access_token_hash):
-            t.revoked_at = utc_now()
-            revoked = True
-
-    if revoked:
-        await db.commit()
-
+    revoked = await lifecycle.revoke(db, token, client_id, token_type_hint)
     return {"revoked": revoked}
