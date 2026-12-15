@@ -36,7 +36,7 @@ describe("product lifecycle", () => {
 
 describe("run outcome v1", () => {
   it("has the same fields and vocabularies as the Python export", () => {
-    const { shape } = RunOutcomeV1Schema.innerType();
+    const { shape } = RunOutcomeV1Schema;
     expect(Object.keys(shape).sort()).toEqual(
       Object.keys(outcome.properties).sort()
     );
