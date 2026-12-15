@@ -39,7 +39,7 @@ export const SandboxSpecSchema = z.object({
   roBinds: z.array(z.string().min(1)).default([]),
 
   /** Complete environment for the workload (host env is cleared). */
-  env: z.record(z.string()).default({}),
+  env: z.record(z.string(), z.string()).default({}),
 
   network: NetworkPolicySchema.default("deny"),
   resources: ResourceLimitsSchema,

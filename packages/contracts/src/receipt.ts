@@ -34,7 +34,7 @@ export const ReceiptV4Schema = z.object({
   mission: z.string(),
   run_report: z.object({
     lifecycle: z.string(),
-    tests: z.record(z.unknown()),
+    tests: z.record(z.string(), z.unknown()),
     findings: z.array(z.unknown())
   }).strict(),
   agent_activity: z.array(z.unknown()),
@@ -42,9 +42,9 @@ export const ReceiptV4Schema = z.object({
     ledger_root: z.string()
   }).strict(),
   sandbox: z.object({
-    isolation_attestation: z.record(z.unknown()),
-    teardown_proof: z.record(z.unknown()),
-    canary_check: z.record(z.unknown())
+    isolation_attestation: z.record(z.string(), z.unknown()),
+    teardown_proof: z.record(z.string(), z.unknown()),
+    canary_check: z.record(z.string(), z.unknown())
   }).strict(),
   inference_provenance: InferenceProvenanceSchema,
   transparency: TransparencyProofSchema
