@@ -39,6 +39,19 @@ export interface DispatchCompletion {
   generation: number;
   sequence: number;
   qa: "pass" | "fail" | "inconclusive";
+  source_digest: string;
+  image_digest: string;
+  report_digest: string;
+  receipt_digest: string;
+  pytest_exit_code: number;
+  pytest_timed_out: boolean;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  duration_ms: number;
+  test_results: DispatchTestCaseResult[];
+  test_results_truncated: boolean;
 }
 
 export interface DispatchEnroll {
@@ -119,6 +132,12 @@ export interface DispatchStop {
   generation: number;
   terminated: true;
   torn_down: true;
+}
+
+export interface DispatchTestCaseResult {
+  nodeid: string;
+  status: "passed" | "failed" | "skipped" | "error";
+  duration_ms: number;
 }
 
 export interface DispatchWire {

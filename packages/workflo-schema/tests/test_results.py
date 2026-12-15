@@ -1,7 +1,7 @@
 """Tests for result models."""
 import json
 from datetime import datetime
-from workflo_schema import TestResult, RunSummary, Finding
+from workflo_schema import TestResult, TestCaseResult, RunSummary, Finding
 
 
 class TestFindingModel:
@@ -138,3 +138,79 @@ class TestRunSummary:
         assert reloaded.skipped == 1
         assert reloaded.duration_seconds == 42.0
         assert reloaded.pass_rate_pct == 90.0
+
+class TestCaseResultContract:
+    def test_serializes_only_bounded_outcome_fields(self):
+        result = TestCaseResult(
+            nodeid="tests/test_api.py::test_login",
+            status="failed",
+            duration_ms=125,
+        )
+        assert result.model_dump(mode="json") == {
+            "nodeid": "tests/test_api.py::test_login",
+            "status": "failed",
+            "duration_ms": 125,
+        }
+
+    def test_rejects_unknown_status_and_negative_duration(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            TestCaseResult(
+                nodeid="tests/test_api.py::test_login",
+                status="pending",
+                duration_ms=10,
+            )
+        with pytest.raises(ValidationError):
+            TestCaseResult(
+                nodeid="tests/test_api.py::test_login",
+                status="passed",
+                duration_ms=-1,
+            )
+
+    def test_run_summary_rejects_more_than_250_case_details(self):
+        import pytest
+        from pydantic import ValidationError
+
+        cases = [
+            {
+                "nodeid": f"tests/test_many.py::test_{index}",
+                "status": "passed",
+                "duration_ms": 1,
+            }
+            for index in range(251)
+        ]
+        with pytest.raises(ValidationError):
+            RunSummary(test_results=cases)
+
+
+    def test_rejects_unredacted_parameter_values_at_contract_boundary(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="redacted"):
+            TestCaseResult(
+                nodeid="tests/test_login.py::test_password[customer-secret]",
+                status="failed",
+                duration_ms=10,
+            )
+
+    def test_accepts_redacted_parameter_placeholder(self):
+        result = TestCaseResult(
+            nodeid="tests/test_login.py::test_password[parameters]",
+            status="failed",
+            duration_ms=10,
+        )
+        assert result.nodeid.endswith("[parameters]")
+
+    def test_rejects_control_characters_in_node_id(self):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="control characters"):
+            TestCaseResult(
+                nodeid="tests/test_login.py::test_password\nsecret",
+                status="failed",
+                duration_ms=10,
+            )

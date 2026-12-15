@@ -1,6 +1,7 @@
 """Derive B wire shapes from Pydantic. Validation remains with the server."""
 
 import argparse
+import difflib
 import json
 from pathlib import Path
 
@@ -27,7 +28,18 @@ def render():
         fields = []
         ts.append(f"export interface Dispatch{name} {{")
         for key, prop in schema["properties"].items():
-            if "$ref" in prop:
+            if prop.get("type") == "array":
+                item = prop["items"]
+                if "$ref" in item:
+                    item_gt = item_tt = "Dispatch" + item["$ref"].split("/")[-1]
+                else:
+                    item_gt, item_tt = {
+                        "string": ("string", "string"),
+                        "integer": ("int64", "number"),
+                        "boolean": ("bool", "boolean"),
+                    }[item["type"]]
+                gt, tt = "[]" + item_gt, item_tt + "[]"
+            elif "$ref" in prop:
                 gt = tt = "Dispatch" + prop["$ref"].split("/")[-1]
             else:
                 gt, tt = {
@@ -74,8 +86,18 @@ if __name__ == "__main__":
     for path, data in render().items():
         output = ROOT / path
         if args.check:
-            if not output.is_file() or output.read_text() != data:
-                raise SystemExit(f"Stale dispatch contract {path}")
+            current = output.read_text() if output.is_file() else ""
+            if current != data:
+                print(f"Stale dispatch contract {path}")
+                diff = difflib.unified_diff(
+                    current.splitlines(),
+                    data.splitlines(),
+                    fromfile=path,
+                    tofile=f"{path} (generated)",
+                    lineterm="",
+                )
+                print("\\n".join(diff))
+                raise SystemExit(1)
         else:
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(data)

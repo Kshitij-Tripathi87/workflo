@@ -129,6 +129,37 @@ def production_config_errors(settings: Settings) -> list[str]:
             "duplicate runs. Set REQUIRE_IDEMPOTENCY_KEY=true."
         )
 
+    # 6. Runner assignments are privileged execution instructions. Every
+    # claim response must be signed by a dedicated Ed25519 key so a runner
+    # can authenticate the exact immutable assignment before acting on it.
+    assignment_key_id = str(
+        getattr(settings, "runner_assignment_signing_key_id", "") or ""
+    ).strip()
+    assignment_private = str(
+        getattr(settings, "runner_assignment_signing_private_key_hex", "") or ""
+    ).strip().lower()
+    assignment_reserved = {
+        settings.master_kek_hex.lower(),
+        settings.jwt_secret.lower(),
+        settings.jwt_secret.encode("utf-8").hex(),
+        settings.login_proxy_key_hex.lower(),
+    }
+    assignment_reserved.update(
+        item.partition(":")[2].lower()
+        for item in settings.token_lookup_keys.split(",")
+    )
+    if (
+        not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", assignment_key_id)
+        or not re.fullmatch(r"[a-f0-9]{64}", assignment_private)
+        or len(set(assignment_private)) == 1
+        or assignment_private in assignment_reserved
+    ):
+        errors.append(
+            "RUNNER_ASSIGNMENT_SIGNING_KEY_ID and "
+            "RUNNER_ASSIGNMENT_SIGNING_PRIVATE_KEY_HEX require a valid key id "
+            "and a distinct 32-byte Ed25519 private key"
+        )
+
     # The API owns attribution and Redis. Session keys stay on the dashboard.
     try:
         peers = [ip_address(p.strip()) for p in settings.login_proxy_peers.split(",")]

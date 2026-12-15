@@ -216,7 +216,7 @@ def journey(browser, folder, *, restart=None):
             expect(row.get_by_text(value, exact=True)).to_be_visible()
     expect(panel.get_by_text("Not measured", exact=True).first).to_be_visible()
     expect(b.get_by_text("DEVELOPMENT_ONLY", exact=True)).to_be_visible()
-    expect(b.get_by_text("sha256:", exact=False).first).to_be_visible()
+    expect(b.locator(".wf-source").filter(has_text="DEVELOPMENT_ONLY").get_by_text("sha256:", exact=False)).to_be_visible()
     for event in (
         "mission.created",
         "task.started",
@@ -295,6 +295,11 @@ def journey(browser, folder, *, restart=None):
         "PASS changed commit, changed policy digest, missing event and false trust rejected"
     )
     a.goto(ORIGIN + "/projects" + query)
+    check_denial = None
+    if os.getenv("WORKFLO_TEST_SHARED_CLI") == "1":
+        from shared_qa_journey import compare_clients
+
+        check_denial = compare_clients(b, dev, record, query, mission, ORIGIN, CERT, request)
     a.get_by_text("Revoke", exact=True).click()
     expect(a.get_by_text("Grant", exact=True)).to_be_visible()
     assert request(
@@ -303,6 +308,9 @@ def journey(browser, folder, *, restart=None):
     assert request(
         b, {"method": "GET", "path": "/v2/missions/" + mission["id"] + query}
     )[0] in (403, 404)
+    if check_denial:
+        check_denial()
+        print("PASS CLI access denied after project grant removal")
     print("PASS revoked project access blocks run detail and mission detail")
 
 
