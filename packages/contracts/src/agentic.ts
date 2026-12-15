@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/);
 const digestSchema = z.string().regex(/^sha256:[0-9a-f]{64}$/);
@@ -401,6 +403,38 @@ export const AgentArtifactRefV1Schema = z.object({
   created_at: timestampSchema
 }).strict();
 
+function canonicalProfileJson(value: unknown): string {
+  if (typeof value === "string" && Array.from(value).some((char) =>
+    char.length === 1 && char.charCodeAt(0) >= 0xd800 && char.charCodeAt(0) <= 0xdfff
+  )) {
+    throw new Error("Profile contains invalid Unicode");
+  }
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number" && Number.isSafeInteger(value)) {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonicalProfileJson).join(",") + "]";
+  }
+  if (typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) => {
+      if (Array.from(key).some((char) => char.charCodeAt(0) > 0x7f)) {
+        throw new Error("Profile keys must be ASCII");
+      }
+      return JSON.stringify(key) + ":" + canonicalProfileJson(object[key]);
+    }).join(",") + "}";
+  }
+  throw new Error("Profile contains a non-canonical value");
+}
+
+function profileDigest(profile: z.infer<typeof AgentProfileV1Schema>): string {
+  return "sha256:" + bytesToHex(sha256(utf8ToBytes(canonicalProfileJson(profile))));
+}
+
+/** Validate profile content digests using the canonical Python contract's encoding. */
 export function validateAgentPlanAgainstMission(
   mission: z.infer<typeof AgenticMissionV1Schema>,
   plan: z.infer<typeof AgentPlanV1Schema>,
@@ -436,7 +470,7 @@ export function validateAgentPlanAgainstMission(
   for (const ref of mission.profiles) {
     const key = ref.profile_id + "|" + ref.version;
     const match = registered.get(key);
-    if (!match || match.profile_digest !== ref.profile_digest || revoked.has(ref.profile_digest)) {
+    if (!match || revoked.has(ref.profile_digest) || profileDigest(match) !== ref.profile_digest) {
       throw new Error(`Mission profile ${ref.profile_id}@${ref.version} is absent or revoked`);
     }
   }
