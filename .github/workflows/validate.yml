@@ -42,8 +42,10 @@ jobs:
           pip install -e "./packages/sandbox-runtime"
           pip install -e "./apps/sandbox-executor"
           pip install -e "./supervisor"
+          pip install -e "./apps/worker-engine"
           pip install -e "./packages/cortex-auth[dev]"
           pip install -e "./apps/control-plane[dev]"
+          pip install -e "./worker"
           pip install -e "./apps/workflo-cli[dev]"
           pip install -e "./apps/validation-cli[dev]"
 
@@ -82,7 +84,7 @@ jobs:
 
       - name: Upload SARIF to GitHub Code Scanning
         if: always() && hashFiles('reports/validation_report.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: ./reports/validation_report.sarif
           category: validate-phase2

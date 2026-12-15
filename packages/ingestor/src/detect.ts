@@ -22,10 +22,10 @@ export interface ProjectProfile {
 }
 
 const NODE_PACKAGE_JSON = z.object({
-  scripts: z.record(z.string()).optional(),
+  scripts: z.record(z.string(), z.string()).optional(),
   packageManager: z.string().optional(),
-  dependencies: z.record(z.string()).optional(),
-  devDependencies: z.record(z.string()).optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  devDependencies: z.record(z.string(), z.string()).optional(),
 }).passthrough();
 
 async function exists(p: string): Promise<boolean> {
