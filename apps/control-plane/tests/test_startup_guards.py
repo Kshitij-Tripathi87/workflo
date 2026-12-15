@@ -32,6 +32,9 @@ def _production_settings(**overrides) -> Settings:
     """Settings object in a fully *valid* production posture, then overridden."""
     base: dict = {
         "environment": "production",
+        "login_proxy_peers": "192.0.2.9",
+        "login_proxy_key_hex": "a1" * 32,
+        "redis_url": "rediss://quota.internal:6379/0",
         "token_lookup_keys": "1:" + "c5" * 32,
         "jwt_secret": VALID_SECRET,
         "rls_enabled": True,
@@ -181,6 +184,9 @@ def test_app_starts_in_valid_production(monkeypatch):
     monkeypatch.setattr(settings, "require_idempotency_key", True)
     envelope.reset_provider()
 
+    valid = _production_settings()
+    for field in ("login_proxy_peers", "login_proxy_key_hex", "redis_url"):
+        monkeypatch.setattr(settings, field, getattr(valid, field))
     assert create_app() is not None
 
 
@@ -190,3 +196,54 @@ def test_guard_does_not_leak_the_secret_value(monkeypatch):
     with pytest.raises(ProductionConfigError) as excinfo:
         enforce_production_config(_production_settings(jwt_secret=weak))
     assert weak not in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("login_proxy_peers", ""),
+        ("login_proxy_peers", "*"),
+        ("login_proxy_peers", "192.0.2.5,0.0.0.0"),
+        ("login_proxy_peers", "192.0.2.1/24"),
+        ("login_proxy_key_hex", ""),
+        ("login_proxy_key_hex", "0"*64),
+        ("login_proxy_key_hex", "c5"*32),
+        ("redis_url", ""),
+        ("redis_url", "redis://public.example"),
+        ("redis_url", "rediss://example.invalid?ssl_cert_reqs=none"),
+        ("redis_url", "rediss://example.invalid:bad"),
+    ],
+)
+def test_c7_startup_requires_shared_boundary(field, value):
+    with pytest.raises(ProductionConfigError) as error:
+        enforce_production_config(_production_settings(**{field:value}))
+    assert field.upper() in str(error.value)
+    if len(value)>12:
+        assert value not in str(error.value)
+
+
+def test_redis_failure_is_fatal(monkeypatch):
+    from app.core import rate_limit
+    monkeypatch.setattr(rate_limit, "get_rate_limiter", lambda: rate_limit.InMemoryRateLimiter())
+    with pytest.raises(RuntimeError, match="Shared login quota unavailable"):
+        rate_limit.verify_shared_limiter()
+
+
+def test_login_unavailable_without_quota(client,monkeypatch):
+    from app.api.v1 import auth
+
+    def unavailable(_):
+        raise ConnectionError("sensitive connection string")
+
+    monkeypatch.setattr(auth, "_check_login_rate_limit", unavailable)
+    result=client.post("/v1/auth/login",data={"email":"user@example.invalid","password":"fake"})
+    assert result.status_code==503 and "sensitive" not in result.text
+
+
+def test_redis_tls_verifies_hostname():
+    from app.core.rate_limit import RedisRateLimiter
+
+    limiter = RedisRateLimiter("rediss://quota.invalid:6379/0")
+    options = limiter._client.connection_pool.connection_kwargs
+    assert options["ssl_check_hostname"] is True
+    assert options["ssl_cert_reqs"] == "required"

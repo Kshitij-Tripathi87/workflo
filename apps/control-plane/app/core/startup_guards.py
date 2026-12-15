@@ -23,6 +23,10 @@ of serving traffic with a downgraded posture.
 
 from __future__ import annotations
 
+import re
+from ipaddress import ip_address
+from urllib.parse import urlsplit
+
 from app.core.config import Settings
 
 # The placeholder shipped in config.py. Its presence in production means the
@@ -124,6 +128,34 @@ def production_config_errors(settings: Settings) -> list[str]:
             "without an Idempotency-Key, so client retries can create "
             "duplicate runs. Set REQUIRE_IDEMPOTENCY_KEY=true."
         )
+
+    # The API owns attribution and Redis. Session keys stay on the dashboard.
+    try:
+        peers = [ip_address(p.strip()) for p in settings.login_proxy_peers.split(",")]
+        if "%" in settings.login_proxy_peers or any(
+            ip.is_unspecified or ip.is_multicast for ip in peers
+        ):
+            raise ValueError
+    except ValueError:
+        errors.append("LOGIN_PROXY_PEERS requires exact unicast addresses")
+
+    proxy = settings.login_proxy_key_hex
+    reserved = {settings.master_kek_hex.lower(), settings.jwt_secret.lower(),
+                settings.jwt_secret.encode().hex()}
+    reserved.update(item.partition(":")[2].lower() for item in settings.token_lookup_keys.split(","))
+    if not re.fullmatch("[a-f0-9]{64}", proxy) or len(set(proxy)) == 1 or proxy in reserved:
+        errors.append("LOGIN_PROXY_KEY_HEX requires a distinct 32-byte key")
+
+    # Always require a shared backend. A replica cannot infer fleet size.
+    try:
+        url = urlsplit(settings.redis_url)
+        local = url.hostname in {"127.0.0.1", "::1"}
+        if (not settings.redis_url.startswith(("redis://","rediss://")) or not url.hostname or url.port == 0 or url.query or url.fragment
+            or not re.fullmatch(r"/?[0-9]*", url.path)
+            or not (url.scheme == "rediss" or (local and url.scheme == "redis"))):
+            raise ValueError
+    except ValueError:
+        errors.append("REDIS_URL requires shared Redis with TLS outside loopback")
 
     return errors
 
