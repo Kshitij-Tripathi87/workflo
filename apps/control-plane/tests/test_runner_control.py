@@ -963,9 +963,9 @@ async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
     assert stale.value.response.status_code == 409
 
 
-async def test_runner_serve_does_not_start_cancelled_claim(workspace, monkeypatch):
+async def test_runner_serve_delivers_cancelled_claim_for_host_cleanup(workspace, monkeypatch):
     w = workspace
-    runner, _ = await w.runner()
+    runner, host = await w.runner()
     (await w.submit()).raise_for_status()
     a = await runner.claim()
     stop = asyncio.Event()
@@ -982,13 +982,25 @@ async def test_runner_serve_does_not_start_cancelled_claim(workspace, monkeypatc
             stop.set()
         return claim
 
-    async def forbidden(_):
-        pytest.fail("cancelled assignment reached the handler")
+    handled = []
+
+    async def cleanup_only(assignment, lease):
+        assert assignment.lease_id == a.lease_id
+        assert lease.cancelled
+        assert lease.sequence == 1
+        handled.append(assignment.attempt_id)
+        assert (await host.acknowledge_teardown(assignment))["cancelled"]
 
     monkeypatch.setattr(runner, "claim", cancelled_claim)
     await runner.serve(
-        forbidden, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
+        cleanup_only, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
     )
+    assert handled == [a.attempt_id]
+    detail = (
+        await w.api.get(f"/v2/runs/{a.run_id}", params=w.query, headers=w.dev)
+    ).json()
+    assert detail["status"] == "cancelled"
+    assert not detail["cancel_pending"]
 
 
 async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
