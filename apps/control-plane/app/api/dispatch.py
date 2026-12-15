@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import text
@@ -822,3 +822,48 @@ async def teardown(attempt: UUID, body: Stop, runner=RUNNER, db: AsyncSession = 
         answer = summary
     await db.commit()
     return answer
+
+
+@router.get("/projects/{project}/policy")
+async def read_policy(project: UUID, org: UUID, uid: str = USER, db: AsyncSession = DB):
+    await scope(db, uid, org, project, "projects.read")
+    return await one(
+        db,
+        "SELECT digest,policy FROM runner_policies WHERE project_id=wf_dispatch_project()",
+    )
+
+
+@router.get("/runs")
+async def history(
+    org: UUID,
+    project: UUID,
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0, le=2147483647),
+    uid: str = USER,
+    db: AsyncSession = DB,
+):
+    await scope(db, uid, org, project, "projects.read")
+    rows = (
+        (
+            await db.execute(
+                text("""
+        SELECT r.id,r.status,r.started_at AT TIME ZONE 'UTC' AS started_at,
+               r.spec_json->'request'->>'commit' AS commit,
+               latest.attempt_id,latest.attempt_number,latest.state
+        FROM test_runs r JOIN LATERAL (
+            SELECT a.id AS attempt_id,a.attempt_number,o.state
+            FROM run_attempts a JOIN dispatch_outbox o ON o.attempt_id=a.id
+            WHERE a.run_id=r.id AND o.run_id=r.id AND o.event_type='runner.dispatch'
+              AND o.project_id=r.project_id AND a.project_id=r.project_id
+            ORDER BY a.attempt_number DESC LIMIT 1
+        ) latest ON true
+        WHERE r.project_id=wf_dispatch_project()
+        ORDER BY r.started_at DESC,r.id DESC LIMIT :take OFFSET :skip
+    """),
+                {"take": limit + 1, "skip": offset},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return {"items": rows[:limit], "has_more": len(rows) > limit}

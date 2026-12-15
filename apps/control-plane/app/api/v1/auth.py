@@ -557,6 +557,7 @@ async def revoke_token(
 
 
 # ---- Rate limiting for login (per-IP; shared module, test-resettable) ----
+from app.core.login_peer import login_peer
 from app.core.rate_limit import check_login_rate_limit as _check_login_rate_limit_raw
 
 
@@ -674,8 +675,8 @@ async def login(
     On success returns tokens + user info; on failure returns
     a generic ``Invalid credentials`` message (no email enum).
     """
-    # Rate limit check (simple in-memory, per-IP)
-    client_host = request.client.host if request.client else "127.0.0.1"
+    # Resolve trusted dashboard attribution before applying the existing quota.
+    client_host = login_peer(request, email, password)
     if not _check_login_rate_limit(client_host):
         raise HTTPException(
             status_code=429,

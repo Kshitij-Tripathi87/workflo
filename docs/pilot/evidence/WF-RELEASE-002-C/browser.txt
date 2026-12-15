@@ -1,0 +1,7 @@
+PASS protected entry, opaque cookie, storage, origin and path checks
+PASS inbox, membership switch, project grant
+PASS real policy, admission, timeline, history, mobile width
+PASS delayed history discarded after workspace switch
+PASS stale account write rejection and session loss
+PASS direct route denial, grant removal, audit, logout
+PASS seven direct routes

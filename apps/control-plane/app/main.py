@@ -435,4 +435,4 @@ if __name__ == "__main__":
     import uvicorn
     # Dev-only entrypoint: bind loopback. Containers use the Dockerfile CMD
     # (uvicorn --host 0.0.0.0) and production uses enforce_production_config.
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, proxy_headers=False, reload=True)

@@ -1,0 +1,51 @@
+LOCAL_INTEGRATION on Linux x86_64, working directory wf002c. Transcript only.
+Dedicated pgserver 16.2 data directory /tmp/wfpgC. Never use shared data.
+Both cluster LOGIN roles are NOSUPERUSER NOBYPASSRLS.
+Each run below uses a separate shell from the clean repository root.
+The build auto-edits two generated settings files. The recorded restore only
+applies to those tool-generated changes in the isolated worktree.
+
+Backend at 2eb0935129202bf7560460a7e665d9db20dca880 (same backend through f260c7a2fa3c0e453d30e900b03e817b6b581862)
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55433/wfc WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55433/wfc
+pg_ctl -D /tmp/wfpgC -l /tmp/wfpgC/log -o "-k '' -h 127.0.0.1 -p 55433" start
+trap 'pg_ctl -D /tmp/wfpgC stop' EXIT
+dropdb --if-exists wfc
+createdb -O wf_owner wfc
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+python -m pytest -q -rs --tb=short --junitxml=/tmp/csuite.xml >/tmp/csuite 2>&1
+
+Frontend at f260c7a2fa3c0e453d30e900b03e817b6b581862
+cd apps/dashboard
+set -e
+npm run lint >/tmp/clint 2>&1
+node_modules/.bin/tsc --noEmit --incremental false >/tmp/ctype 2>&1
+NEXT_TELEMETRY_DISABLED=1 npm run build >/tmp/cbuild 2>&1
+git restore -- next-env.d.ts tsconfig.json
+
+Checks at f260c7a2fa3c0e453d30e900b03e817b6b581862
+ruff check apps/control-plane/{app/api/{dispatch,v1/workspaces},tests/test_runner_control}.py apps/dashboard/tests/workspace_browser.py
+git diff --check 29bf7bc HEAD
+
+Browser at f260c7a2fa3c0e453d30e900b03e817b6b581862. Ephemeral test-only values generated in-process shell.
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55433/wfc WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55433/wfc
+pg_ctl -D /tmp/wfpgC -l /tmp/wfpgC/log -o "-k '' -h 127.0.0.1 -p 55433" start
+trap 'pg_ctl -D /tmp/wfpgC stop' EXIT
+dropdb --if-exists wfc
+createdb -O wf_owner wfc
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+MASTER_KEK_HEX=$(openssl rand -hex 32) TOKEN_LOOKUP_KEYS=1:$(openssl rand -hex 32) DATABASE_URL=$WORKFLO_TEST_POSTGRES_URL RLS_ENABLED=true python -m uvicorn app.main:app --lifespan off --host 127.0.0.1 --port 8225 --no-access-log >/tmp/capi 2>&1 & cp_pid=$!
+cd ../dashboard
+WORKFLO_DASHBOARD_ORIGIN=http://127.0.0.1:3225 WORKFLO_CONTROL_ORIGIN=http://127.0.0.1:8225 node_modules/.bin/next start -H 127.0.0.1 -p 3225 >/tmp/cnext 2>&1 & ui_pid=$!
+trap 'kill "$cp_pid" "$ui_pid"; wait || true; pg_ctl -D /tmp/wfpgC stop' EXIT
+sleep 4
+CHROMIUM=/tmp/chromium python -u tests/workspace_browser.py >/tmp/cflow 2>&1

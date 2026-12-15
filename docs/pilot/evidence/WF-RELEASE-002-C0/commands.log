@@ -1,0 +1,22 @@
+Repository root, isolated disposable database only. Initialized a fresh local cluster in /tmp/wfpgC using pgserver.
+set -eu
+export PATH=$HOME/.local/lib/python3.12/site-packages/pgserver/pginstall/bin:$PATH PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres PGDATABASE=postgres
+export PYTHONPATH=$PWD/worker/src:$PWD/packages/workflo-schema/src:$PWD/packages/workflo-utils/src:$PWD/packages/sandbox-isolation/src:$PWD/apps/sandbox-executor/src:$PWD/apps/control-plane
+cd apps/control-plane
+export WORKFLO_TEST_OWNER_DSN=postgresql+asyncpg://wf_owner@127.0.0.1:55433/wfc WORKFLO_TEST_POSTGRES_URL=postgresql+asyncpg://workflo_runtime@127.0.0.1:55433/wfc
+pg_ctl -D /tmp/wfpgC -l /tmp/wfpgC/log -o "-k '' -h 127.0.0.1 -p 55433" start
+trap 'pg_ctl -D /tmp/wfpgC stop' EXIT
+dropdb --if-exists wfc
+createdb -O wf_owner wfc
+DATABASE_URL=$WORKFLO_TEST_OWNER_DSN python -m app.db.bootstrap_schema
+psql -v ON_ERROR_STOP=1 -U wf_owner -d wfc -c 'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflo_runtime; REVOKE ALL ON token_cutover,workflo_migrations FROM workflo_runtime;'
+python -m pytest -q -rs --tb=short --junitxml=/tmp/ca.xml >/tmp/ca 2>&1
+
+Dashboard checks from apps/dashboard with existing installed dependencies
+npm run lint >/tmp/c0lint 2>&1 && node_modules/.bin/tsc --noEmit --incremental false >/tmp/c0type 2>&1 && NEXT_TELEMETRY_DISABLED=1 npm run build >/tmp/c0build 2>&1
+
+Browser audit from repository root
+apps/dashboard/node_modules/.bin/next start apps/dashboard -H 127.0.0.1 -p 3225 >/tmp/c0srv 2>&1 & pid=$!
+trap 'kill $pid' EXIT
+sleep 2
+CHROMIUM=/tmp/chromium python docs/pilot/evidence/WF-RELEASE-002-C0/navigation.py
