@@ -7,13 +7,13 @@ an admitted run: it must never change the parent run's Execution, QA, Trust or
 Receipt dimensions.
 """
 
+import asyncio
 from uuid import uuid4
 
 import pytest
+from app.api.dispatch import bind
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
-from app.api.dispatch import bind
 from test_postgres_oauth_token_lifecycle import (  # noqa: F401
     account,
     api,
@@ -120,7 +120,9 @@ async def test_mission_idempotent_replay_and_conflict(workspace, monkeypatch, tm
     assert short.status_code == 422
 
 
-async def test_mission_reads_and_cross_workspace_denial(workspace, monkeypatch, tmp_path):
+async def test_mission_reads_and_cross_workspace_denial(
+    workspace, monkeypatch, tmp_path
+):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "agent_evidence_dir", str(tmp_path))
@@ -258,3 +260,166 @@ async def test_activity_append_only_invisible_cross_project_and_durable(
             assert row[1].startswith("sha256:")
     finally:
         await restart.dispose()
+
+
+async def test_concurrent_mission_replay(workspace, monkeypatch, tmp_path):
+    from app.core.config import settings
+    from app.services import agent_mission_service as service
+
+    monkeypatch.setattr(settings, "agent_evidence_dir", str(tmp_path))
+    original = service.run_in_threadpool
+    calls = 0
+
+    async def slow_inspection(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.25)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(service, "run_in_threadpool", slow_inspection)
+    w = workspace
+    replies = await asyncio.gather(*(_mission(w, "parallel-key") for _ in range(5)))
+    assert [r.status_code for r in replies] == [201] * 5
+    assert calls == 1
+    first = replies[0].json()
+    assert first["status"] == "completed"
+    assert all(r.json() == first for r in replies)
+    activity = await w.api.get(
+        f"/v2/missions/{first['id']}/activity",
+        params={"org": w.org, "project": w.pid},
+        headers=w.dev,
+    )
+    assert [e["action"] for e in activity.json()["items"]] == [
+        "mission.created",
+        "task.started",
+        "tool.executed",
+        "mission.finished",
+    ]
+
+
+@pytest.mark.parametrize("fault", ["interrupted", "storage"])
+async def test_mission_retry_after_interruption(
+    workspace, monkeypatch, tmp_path, fault
+):
+    from app.core.config import settings
+    from app.services import agent_mission_service as service
+
+    monkeypatch.setattr(settings, "agent_evidence_dir", str(tmp_path))
+    key = "retry-mission"
+
+    entered = asyncio.Event()
+
+    async def interrupt(*args, **kwargs):
+        entered.set()
+        await asyncio.Event().wait()
+
+    def unavailable(*args):
+        raise OSError("private storage path")
+
+    with monkeypatch.context() as patch:
+        if fault == "interrupted":
+            patch.setattr(service, "run_in_threadpool", interrupt)
+            pending = asyncio.create_task(_mission(workspace, key))
+            try:
+                await asyncio.wait_for(entered.wait(), timeout=10)
+            finally:
+                pending.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await pending
+        else:
+            patch.setattr(service.os, "replace", unavailable)
+            failed = await _mission(workspace, key)
+            assert failed.status_code == 503
+            assert failed.json()["detail"]["code"] == "EVIDENCE_UNAVAILABLE"
+            assert "private storage path" not in failed.text
+            assert not list((tmp_path / "missions").iterdir())
+
+    retry = await asyncio.wait_for(_mission(workspace, key), timeout=10)
+    assert retry.status_code == 201
+    assert retry.json()["status"] == "completed"
+    files = list((tmp_path / "missions").iterdir())
+    assert len(files) == 1
+    assert files[0].name == retry.json()["id"] + ".json"
+    assert files[0].stat().st_mode & 0o077 == 0
+
+
+async def test_twelve_accounts_two_tenants_mission_permissions(
+    api, monkeypatch, tmp_path  # noqa: F811
+):
+    """Real auth and PostgreSQL. ASGI peer addresses are synthetic."""
+    import httpx
+    from app.core.config import settings
+    from app.main import create_app
+
+    monkeypatch.setattr(settings, "agent_evidence_dir", str(tmp_path))
+    app = create_app()
+    groups = []
+    for tenant in range(2):
+        w = await Workspace().prepare(api)
+        await _admitted(w)
+        members = [("owner", w.owner), ("developer", w.dev)]
+        root = "/v1/workspaces/" + w.org
+        for i, role in enumerate(("admin", "lead", "reviewer", "developer")):
+            transport = httpx.ASGITransport(
+                app=app, client=(f"192.0.2.{1 + tenant * 4 + i}", 443)
+            )
+            async with httpx.AsyncClient(
+                transport=transport, base_url="https://control.test"
+            ) as client:
+                user, headers, _ = await account(client)
+            uid = user["user_id"]
+            invitation = await api.post(
+                root + "/invitations",
+                headers=w.owner,
+                json={"role": role, "user_id": uid},
+            )
+            invitation.raise_for_status()
+            accept = await api.post(
+                "/v1/workspaces/invitations/" + invitation.json()["id"] + "/accept",
+                headers=headers,
+            )
+            accept.raise_for_status()
+            if role != "admin":
+                grant = await api.put(
+                    f"{root}/projects/{w.pid}/members/{uid}", headers=w.owner
+                )
+                grant.raise_for_status()
+            members.append((role, headers))
+
+        created = await _mission(w, "shared-across-tenants")
+        assert created.status_code == 201
+        groups.append((w, members, created.json()["id"]))
+
+    assert groups[0][2] != groups[1][2]
+
+    async def check(index, role, headers):
+        w, _, own = groups[index]
+        other, _, foreign = groups[1 - index]
+        response = await api.post(
+            f"/v2/runs/{w.run_id}/missions",
+            params=w.query,
+            headers={**headers, "Idempotency-Key": "shared-across-tenants"},
+        )
+        if role == "developer":
+            assert response.status_code == 201
+            assert response.json()["id"] == own
+        else:
+            assert response.status_code == 403
+        for suffix in ("", "/activity"):
+            local = await api.get(
+                f"/v2/missions/{own}{suffix}", params=w.query, headers=headers
+            )
+            assert local.status_code == 200
+            for scope in (w.query, other.query):
+                denied = await api.get(
+                    f"/v2/missions/{foreign}{suffix}", params=scope, headers=headers
+                )
+                assert denied.status_code in (403, 404)
+
+    await asyncio.gather(
+        *(
+            check(index, role, headers)
+            for index, (_, members, _) in enumerate(groups)
+            for role, headers in members
+        )
+    )

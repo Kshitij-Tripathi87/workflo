@@ -1,6 +1,8 @@
 """Launcher refusal checks never start a server or use developer data."""
 
 import socket
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,3 +59,25 @@ class LocalSafety(unittest.TestCase):
         ):
             app.main(False)
         self.assertFalse((self.state / "keys.json").exists())
+
+
+class MissionRuntime(unittest.TestCase):
+    def test_launcher_imports_registry_from_checkout(self):
+        env = dict(app.ENV)
+        env["PYTHONNOUSERSITE"] = "1"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "from workflo_worker.mission.registry import build_builtin_registry; "
+                    "from uuid import uuid4; assert build_builtin_registry(str(uuid4())).digest()"
+                ),
+            ],
+            cwd=app.CP,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)

@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="0" tests="47" time="1.151" timestamp="2026-12-14T12:35:56.502342+05:30">
+    <testcase classname=".LocalSafety" name="test_environment" time="0.002" />
+    <testcase classname=".LocalSafety" name="test_missing_cluster" time="0.002" />
+    <testcase classname=".LocalSafety" name="test_missing_key" time="0.001" />
+    <testcase classname=".LocalSafety" name="test_permissions" time="0.001" />
+    <testcase classname=".LocalSafety" name="test_port_in_use" time="0.002" />
+    <testcase classname=".MissionRuntime" name="test_launcher_imports_registry_from_checkout" time="0.524" />
+    <testcase classname="tests.test_mission.TestRegistry" name="test_exactly_one_approved_profile" time="0.003" />
+    <testcase classname="tests.test_mission.TestRegistry" name="test_registry_digest_is_stable" time="0.001" />
+    <testcase classname="tests.test_mission.TestRegistry" name="test_registry_digest_binds_organization" time="0.001" />
+    <testcase classname="tests.test_mission.TestRegistry" name="test_revoked_profile_is_rejected" time="0.001" />
+    <testcase classname="tests.test_mission.TestRegistry" name="test_unknown_task_type_is_rejected" time="0.001" />
+    <testcase classname="tests.test_mission.TestCompiler" name="test_repeated_compilation_yields_same_plan_digest" time="0.002" />
+    <testcase classname="tests.test_mission.TestCompiler" name="test_plan_binds_exact_run_attempt_commit_and_registry" time="0.001" />
+    <testcase classname="tests.test_mission.TestCompiler" name="test_short_or_uppercase_commit_is_rejected" time="0.000" />
+    <testcase classname="tests.test_mission.TestCompiler" name="test_mission_type_is_fixed" time="0.001" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_effective_budget_is_per_field_minimum" time="0.000" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_tool_attempts_and_denials_count" time="0.000" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_deadline_is_enforced_before_side_effects" time="0.000" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_output_and_log_caps" time="0.000" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_inference_is_impossible" time="0.000" />
+    <testcase classname="tests.test_mission.TestBudget" name="test_unavailable_measures_are_reported_as_unavailable" time="0.000" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_valid_grant_authorizes" time="0.002" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_expired_and_not_yet_valid" time="0.002" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_wrong_execution_binding_is_rejected" time="0.001" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_ungranted_tool_is_rejected" time="0.001" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_unsigned_grant_requires_local_mode" time="0.001" />
+    <testcase classname="tests.test_mission.TestGrants" name="test_nonce_replay_is_rejected" time="0.001" />
+    <testcase classname="tests.test_mission.TestGateway" name="test_arguments_are_strict" time="0.000" />
+    <testcase classname="tests.test_mission.TestGateway" name="test_malformed_arguments_are_denied_and_recorded_once" time="0.003" />
+    <testcase classname="tests.test_mission.TestGateway" name="test_allowed_call_has_monotonic_sequence" time="0.002" />
+    <testcase classname="tests.test_mission.TestGateway" name="test_ungranted_tool_denied_and_counts_against_budget" time="0.002" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_consistent_record" time="0.003" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_inconsistent_records_are_rejected[case-1]" time="0.001" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_inconsistent_records_are_rejected[case-2]" time="0.000" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_inconsistent_records_are_rejected[case-3]" time="0.000" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_inconsistent_records_are_rejected[case-4]" time="0.000" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_inconsistent_records_are_rejected[case-5]" time="0.001" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_extra_claim_fields_are_rejected" time="0.000" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_projection_is_bounded_and_fixed_shape" time="0.001" />
+    <testcase classname="tests.test_mission.TestAdmissionTask" name="test_tampered_projection_through_tool_is_rejected" time="0.004" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_completed_mission_produces_bounded_evidence" time="0.004" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_mission_does_not_touch_run_outcome_dimensions" time="0.003" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_cancellation_prevents_work" time="0.001" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_replayed_mission_is_blocked" time="0.004" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_deadline_exhaustion_is_timed_out" time="0.002" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_grant_binding_failure_is_blocked" time="0.003" />
+    <testcase classname="tests.test_mission.TestSupervisor" name="test_full_mission_is_deterministic" time="0.006" />
+  </testsuite>
+</testsuites>
