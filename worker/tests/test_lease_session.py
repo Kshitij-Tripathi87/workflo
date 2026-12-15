@@ -10,7 +10,6 @@ from uuid import uuid4
 import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from workflo_schema.contracts.canonical import digest_of
 from workflo_schema.contracts.dispatch import Admission, Assignment, Policy
 from workflo_worker_host.control import (
@@ -20,7 +19,6 @@ from workflo_worker_host.control import (
     LeaseSession,
     LeaseUnavailable,
 )
-
 
 IMAGE = "sha256:" + "a" * 64
 REPOSITORY = "example/finance"
@@ -100,9 +98,16 @@ def test_lease_session_renews_while_serializing_progress_and_artifacts():
         assignment = assigned()
         client = client_for(assignment)
         observed: list[tuple[str, int]] = []
+        two_heartbeats = asyncio.Event()
+        heartbeat_count = 0
 
         async def request(path, body, key=None):
+            nonlocal heartbeat_count
             observed.append((path, body["sequence"]))
+            if path.endswith("/heartbeat"):
+                heartbeat_count += 1
+                if heartbeat_count >= 2:
+                    two_heartbeats.set()
             await asyncio.sleep(0.002)
             return ok_response()
 
@@ -114,12 +119,12 @@ def test_lease_session_renews_while_serializing_progress_and_artifacts():
                 session.record_progress(IMAGE),
                 session.record_artifact("sha256:" + "c" * 64),
             )
-            await asyncio.sleep(0.045)
+            await asyncio.wait_for(two_heartbeats.wait(), timeout=1)
         finally:
             await session.close()
 
         sequences = [sequence for _, sequence in observed]
-        assert len(sequences) >= 5
+        assert len(sequences) >= 4
         assert sequences == list(range(2, 2 + len(sequences)))
         assert sum(path.endswith("/heartbeat") for path, _ in observed) >= 2
         assert any(path.endswith("/events") for path, _ in observed)
@@ -152,6 +157,46 @@ def test_background_heartbeat_observes_cancellation_and_blocks_more_work():
 
         assert session.cancelled
         assert not session.lost
+
+    asyncio.run(scenario())
+
+
+def test_preflight_cancellation_reaches_assignment_handler():
+    async def scenario():
+        assignment = assigned()
+        client = client_for(assignment)
+        stop = asyncio.Event()
+        handled = asyncio.Event()
+        observed = {}
+
+        async def claim():
+            return assignment
+
+        async def preflight(_assignment, **_kwargs):
+            return None
+
+        async def handle(received, lease):
+            observed["assignment"] = received
+            observed["cancelled"] = lease.cancelled
+            observed["shutdown_event"] = lease.shutdown_event
+            handled.set()
+            stop.set()
+
+        client.claim = claim  # type: ignore[method-assign]
+        client.preflight = preflight  # type: ignore[method-assign]
+        await client.serve(
+            handle,
+            stop,
+            org_id=assignment.org_id,
+            policy_digest=assignment.request.policy_digest,
+        )
+
+        assert handled.is_set()
+        assert observed == {
+            "assignment": assignment,
+            "cancelled": True,
+            "shutdown_event": stop,
+        }
 
     asyncio.run(scenario())
 
@@ -215,9 +260,7 @@ def test_completion_stops_renewal_and_fences_later_messages():
 
         assert result["teardown_required"] is True
         assert session.completed
-        assert observed == [
-            (f"/v2/attempts/{assignment.attempt_id}/complete", 2)
-        ]
+        assert observed == [(f"/v2/attempts/{assignment.attempt_id}/complete", 2)]
         with pytest.raises(LeaseUnavailable):
             await session.heartbeat()
 

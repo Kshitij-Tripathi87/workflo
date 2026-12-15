@@ -102,3 +102,7 @@ python scripts/qualify_shared_runner.py \
 The command prints its idempotency key before submission. Preserve that key and pass it back with `--idempotency-key <UUID>` if the submission response is ambiguous; this safely recovers the same admission rather than creating a second run. Use `--expect-qa fail` for a deliberately failing, pinned fixture revision and `--expect-qa inconclusive` for a zero-test/timeout fixture. The command verifies the persisted source/image/report/receipt digests, host teardown acknowledgement, separate execution/QA/trust outcomes, and exact API-versus-Python-CLI run-detail parity. It exits nonzero if any gate is missing.
 
 A successful result proves only the selected development Docker journey. It must still report `trust=unknown` and `strict_production_qualified=false`. It does not replace a browser walkthrough, a real Firecracker/KVM run, independent offline receipt verification, or the production release gates.
+
+## Lifecycle blocker follow-up · 15 December 2026
+
+PR #140's shutdown propagation, event-loop-blocking source staging, timeout-boundary, and completion-fixture findings have focused regression coverage and implementation changes. The local synthetic tests pass; Linux CI and independent review remain pending. Do not start live-run qualification until the P1 shutdown and source-heartbeat fixes pass Linux CI. See the [lifecycle fix evidence report](evidence/SHARED-QA-LIFECYCLE-20261215/REPORT.md) for exact commands, counts and environment limits.

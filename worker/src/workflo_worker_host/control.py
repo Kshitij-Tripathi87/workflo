@@ -5,11 +5,10 @@ import base64
 import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from uuid import uuid4
-
 from workflo_schema.contracts.canonical import canonical_bytes, digest_of, sha256_digest
 from workflo_schema.contracts.dispatch import (
     ASSIGNMENT_KEY_ID_HEADER,
@@ -137,7 +136,9 @@ class ControlClient:
                 assignment_signature_message(key_id, assignment),
             )
         except (InvalidSignature, ValueError):
-            raise ValueError("Runner assignment signature verification failed") from None
+            raise ValueError(
+                "Runner assignment signature verification failed"
+            ) from None
 
         if (
             str(assignment.runner_id) != self.runner_id
@@ -160,7 +161,9 @@ class ControlClient:
             or admission.profile != policy.profile
             or admission.policy_digest != digest_of(policy.model_dump(mode="json"))
         ):
-            raise ValueError("Assignment does not match the admitted project and policy")
+            raise ValueError(
+                "Assignment does not match the admitted project and policy"
+            )
         return assignment
 
     async def preflight(self, assignment, *, org_id, policy_digest):
@@ -210,13 +213,16 @@ class ControlClient:
             checked = await self.preflight(
                 assignment, org_id=org_id, policy_digest=policy_digest
             )
-            if checked is None or stop.is_set():
-                continue
-
-            lease = LeaseSession(self, checked)
+            lease_assignment = checked or assignment
+            lease = LeaseSession(self, lease_assignment, shutdown_event=stop)
+            if checked is None:
+                # Preflight consumes the cancellation signal before a lease
+                # session exists. Hand it to the handler so the independent
+                # host identity can acknowledge that no workload was started.
+                lease.cancelled_event.set()
             await lease.start()
             try:
-                await handle(checked, lease)
+                await handle(lease_assignment, lease)
             finally:
                 await lease.close()
 
@@ -247,6 +253,7 @@ class LeaseSession:
         assignment: Assignment,
         *,
         heartbeat_interval_seconds: float | None = None,
+        shutdown_event: asyncio.Event | None = None,
     ):
         self.client = client
         self.assignment = assignment
@@ -255,6 +262,7 @@ class LeaseSession:
         self._interval = float(
             heartbeat_interval_seconds or assignment.heartbeat_seconds
         )
+        self.shutdown_event = shutdown_event
         if self._interval <= 0:
             raise ValueError("heartbeat interval must be positive")
         self._lock = asyncio.Lock()
@@ -284,6 +292,10 @@ class LeaseSession:
     @property
     def completed(self) -> bool:
         return self.completed_event.is_set()
+
+    @property
+    def shutdown_requested(self) -> bool:
+        return self.shutdown_event is not None and self.shutdown_event.is_set()
 
     def _ensure_usable(self) -> None:
         if self.cancelled:
@@ -320,13 +332,17 @@ class LeaseSession:
             sequence = self._sequence + 1
             sequenced = body.model_copy(update={"sequence": sequence})
             try:
-                response = await self.client.request(path, sequenced.model_dump(mode="json"))
+                response = await self.client.request(
+                    path, sequenced.model_dump(mode="json")
+                )
                 response.raise_for_status()
                 data = response.json()
             except Exception:
                 self.lost_event.set()
                 self._stop.set()
-                raise LeaseLost("runner lease request was rejected or unconfirmed") from None
+                raise LeaseLost(
+                    "runner lease request was rejected or unconfirmed"
+                ) from None
 
             if not isinstance(data, dict):
                 self.lost_event.set()
@@ -338,9 +354,8 @@ class LeaseSession:
                 self._stop.set()
                 raise LeaseCancelled("the control plane requested run cancellation")
 
-            if (
-                data.get("cancel_requested") is not False
-                or not isinstance(data.get("lease_expires_at"), str)
+            if data.get("cancel_requested") is not False or not isinstance(
+                data.get("lease_expires_at"), str
             ):
                 self.lost_event.set()
                 self._stop.set()
@@ -350,7 +365,11 @@ class LeaseSession:
                 expires = datetime.fromisoformat(data["lease_expires_at"])
             except ValueError:
                 expires = None
-            if expires is None or expires.tzinfo is None or expires <= datetime.now(UTC):
+            if (
+                expires is None
+                or expires.tzinfo is None
+                or expires <= datetime.now(UTC)
+            ):
                 self.lost_event.set()
                 self._stop.set()
                 raise LeaseLost("control plane returned an invalid lease expiry")
@@ -463,7 +482,7 @@ class LeaseSession:
             try:
                 await asyncio.wait_for(self._stop.wait(), timeout=self._interval)
                 return
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
             try:
                 await self.heartbeat()

@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from contextlib import contextmanager
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from workflo_schema.contracts.canonical import digest_of
-from workflo_schema.contracts.dispatch import Admission, Assignment, Policy
+from workflo_schema.contracts.dispatch import Admission, Assignment, Completion, Policy
 from workflo_schema.results import TestCaseResult
-
-from workflo_worker_host.control import LeaseCancelled
+from workflo_worker_host.control import ControlClient, LeaseSession
 from workflo_worker_host.pytest_handler import DockerPytestHandler, RunnerPolicyError
-
 
 IMAGE = "sha256:" + "a" * 64
 SOURCE = "sha256:" + "b" * 64
@@ -40,6 +39,7 @@ class FakeLease:
 
         self.cancelled_event = asyncio.Event()
         self.lost_event = asyncio.Event()
+        self.shutdown_event = asyncio.Event()
         if cancelled:
             self.cancelled_event.set()
         if lost:
@@ -61,12 +61,24 @@ class FakeLease:
     def completed(self):
         return self.completed_event.is_set()
 
+    @property
+    def shutdown_requested(self):
+        return self.shutdown_event.is_set()
+
     async def record_artifact(self, digest):
         self.artifacts.append(digest)
         return {"accepted": True}
 
     async def complete(self, qa, **fields):
-        self.completion = {"qa": qa, **fields}
+        validated = Completion(
+            schema_version="2",
+            lease_id=uuid4(),
+            generation=1,
+            sequence=2,
+            qa=qa,
+            **fields,
+        )
+        self.completion = validated.model_dump(mode="json")
         self.completed_event.set()
         return {"teardown_required": True}
 
@@ -149,7 +161,9 @@ class FakeReceipt:
 
 
 class FakeRun:
-    def __init__(self, report: FakeReport, *, success=True, cancelled=False, removed=True):
+    def __init__(
+        self, report: FakeReport, *, success=True, cancelled=False, removed=True
+    ):
         self.report = report
         self.success = success
         self.cancelled = cancelled
@@ -260,9 +274,12 @@ def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tm
             status="passed",
             duration_ms=25,
         )
-        result = FakeRun(
-            FakeReport(test_results=[case_result], test_results_truncated=True)
+        second_case_result = TestCaseResult(
+            nodeid="tests/test_example.py::test_second_path",
+            status="passed",
+            duration_ms=30,
         )
+        result = FakeRun(FakeReport(test_results=[case_result, second_case_result]))
         handler, host, observed, factory_calls, scratch = make_handler(
             tmp_path, assignment, result
         )
@@ -271,8 +288,14 @@ def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tm
         await handler(assignment, lease)
 
         assert observed["spec"].run_spec["workflo_run_id"] == str(assignment.run_id)
-        assert observed["spec"].run_spec["workflo_source_commit"] == assignment.request.commit
-        assert observed["spec"].run_spec["workflo_policy_digest"] == assignment.request.policy_digest
+        assert (
+            observed["spec"].run_spec["workflo_source_commit"]
+            == assignment.request.commit
+        )
+        assert (
+            observed["spec"].run_spec["workflo_policy_digest"]
+            == assignment.request.policy_digest
+        )
         assert observed["spec"].timeout_seconds == 120
         assert factory_calls == [{"worker_image": IMAGE, "tmpfs_size_mb": 512}]
         assert lease.completion["qa"] == "pass"
@@ -286,9 +309,14 @@ def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tm
                 "nodeid": "tests/test_example.py::test_happy_path",
                 "status": "passed",
                 "duration_ms": 25,
-            }
+            },
+            {
+                "nodeid": "tests/test_example.py::test_second_path",
+                "status": "passed",
+                "duration_ms": 30,
+            },
         ]
-        assert lease.completion["test_results_truncated"] is True
+        assert lease.completion["test_results_truncated"] is False
         assert lease.completion["source_digest"] == SOURCE
         assert lease.completion["image_digest"] == IMAGE
         assert len(lease.artifacts) == 3
@@ -296,6 +324,172 @@ def test_development_handler_persists_pass_and_acks_only_after_source_cleanup(tm
         assert not list(scratch.glob("staged-source"))
 
     asyncio.run(scenario())
+
+
+def test_handler_keeps_heartbeats_live_while_source_is_staged(tmp_path):
+    async def scenario():
+        assignment, _ = assignment_pair()
+        case_results = [
+            TestCaseResult(
+                nodeid=f"tests/test_example.py::test_{index}",
+                status="passed",
+                duration_ms=1,
+            )
+            for index in (1, 2)
+        ]
+        result = FakeRun(FakeReport(test_results=case_results))
+        source_started = threading.Event()
+        source_finished = threading.Event()
+        heartbeat_during_source = threading.Event()
+        observed = {"heartbeats_during_source": 0}
+
+        @contextmanager
+        def slow_stager(_assignment, *, scratch, **_kwargs):
+            source_started.set()
+            if not heartbeat_during_source.wait(timeout=1):
+                raise AssertionError("lease heartbeat stalled during source staging")
+            source_finished.set()
+            scratch.mkdir(parents=True, exist_ok=True)
+            staged = scratch / "staged-source"
+            staged.mkdir()
+            try:
+                yield staged, FakeSnapshot()
+            finally:
+                import shutil
+
+                shutil.rmtree(staged, ignore_errors=True)
+
+        handler, _, _, _, _ = make_handler(
+            tmp_path, assignment, result, source_stager=slow_stager
+        )
+        client = ControlClient(
+            SimpleNamespace(base_url=SimpleNamespace(scheme="https")),
+            assignment.runner_id,
+            assignment.project_id,
+            None,
+        )
+
+        async def request(path, _body, key=None):
+            if (
+                path.endswith("/heartbeat")
+                and source_started.is_set()
+                and not source_finished.is_set()
+            ):
+                observed["heartbeats_during_source"] += 1
+                heartbeat_during_source.set()
+            return SimpleNamespace(
+                raise_for_status=lambda: None,
+                json=lambda: {
+                    "cancel_requested": False,
+                    "teardown_required": path.endswith("/complete"),
+                    "lease_expires_at": "2099-01-01T00:00:00+00:00",
+                },
+            )
+
+        client.request = request
+        lease = LeaseSession(client, assignment, heartbeat_interval_seconds=0.01)
+        await lease.start()
+        try:
+            await handler(assignment, lease)
+        finally:
+            await lease.close()
+        assert observed["heartbeats_during_source"] >= 1
+
+    asyncio.run(scenario())
+
+
+def test_runner_shutdown_cancels_execution_and_waits_for_cleanup(tmp_path):
+    async def scenario():
+        assignment, _ = assignment_pair()
+        result = FakeRun(
+            FakeReport(
+                test_results=[
+                    TestCaseResult(
+                        nodeid=f"tests/test_example.py::test_{index}",
+                        status="passed",
+                        duration_ms=1,
+                    )
+                    for index in (1, 2)
+                ]
+            )
+        )
+        handler, host, observed, _, _ = make_handler(tmp_path, assignment, result)
+        started = threading.Event()
+        cleaned = threading.Event()
+        request_paths = []
+
+        class BlockingExecutor:
+            def run(self, spec, cancel_event):
+                observed["spec"] = spec
+                observed["cancel_event"] = cancel_event
+                started.set()
+                deadline = time.monotonic() + 2
+                while not cancel_event.wait(0.005):
+                    if time.monotonic() >= deadline:
+                        raise AssertionError("executor did not receive runner shutdown")
+                cleaned.set()
+                result.cancelled = True
+                return result
+
+        handler.executor_factory = lambda **_kwargs: BlockingExecutor()
+        stop = asyncio.Event()
+        client = ControlClient(
+            SimpleNamespace(base_url=SimpleNamespace(scheme="https")),
+            assignment.runner_id,
+            assignment.project_id,
+            None,
+        )
+
+        async def request(path, _body, key=None):
+            request_paths.append(path)
+            return SimpleNamespace(
+                raise_for_status=lambda: None,
+                json=lambda: {
+                    "cancel_requested": False,
+                    "teardown_required": path.endswith("/fail"),
+                    "lease_expires_at": "2099-01-01T00:00:00+00:00",
+                },
+            )
+
+        async def claim():
+            return assignment
+
+        async def preflight(_assignment, **_kwargs):
+            return assignment
+
+        client.request = request
+        client.claim = claim
+        client.preflight = preflight
+        serving = asyncio.create_task(
+            client.serve(
+                handler,
+                stop,
+                org_id=assignment.org_id,
+                policy_digest=assignment.request.policy_digest,
+            )
+        )
+        assert await asyncio.to_thread(started.wait, 1)
+        stop.set()
+        await asyncio.wait_for(serving, timeout=2)
+        assert cleaned.is_set()
+        assert observed["cancel_event"].is_set()
+        assert any(path.endswith("/fail") for path in request_paths)
+        assert host.acks == [assignment.attempt_id]
+
+    asyncio.run(scenario())
+
+
+def test_dispatch_policy_rejects_timeout_below_sandbox_minimum():
+    with pytest.raises(ValueError):
+        Policy(
+            schema_version="2",
+            repository=REPO,
+            profile="python-pytest@1.0.0",
+            image=IMAGE,
+            pool=uuid4(),
+            queue_limit=10,
+            timeout_seconds=5,
+        )
 
 
 def test_development_handler_classifies_real_pytest_failure_as_qa_fail(tmp_path):
@@ -320,7 +514,9 @@ def test_development_handler_never_passes_zero_tests_or_timeout(tmp_path):
     async def scenario():
         empty_assignment, _ = assignment_pair()
         empty = FakeRun(
-            FakeReport(exit_code=5, total=0, passed=0, failed=0, collection_error="no tests"),
+            FakeReport(
+                exit_code=5, total=0, passed=0, failed=0, collection_error="no tests"
+            ),
             success=False,
         )
         handler, host, _, _, _ = make_handler(tmp_path, empty_assignment, empty)
@@ -331,8 +527,14 @@ def test_development_handler_never_passes_zero_tests_or_timeout(tmp_path):
 
         timeout_assignment, _ = assignment_pair()
         timeout = FakeRun(
-            FakeReport(exit_code=-1, total=1, passed=0, failed=0, timed_out=True,
-                       collection_error="pytest timeout"),
+            FakeReport(
+                exit_code=-1,
+                total=1,
+                passed=0,
+                failed=0,
+                timed_out=True,
+                collection_error="pytest timeout",
+            ),
             success=False,
         )
         handler2, host2, _, _, _ = make_handler(tmp_path, timeout_assignment, timeout)
@@ -395,12 +597,14 @@ def test_handler_refuses_policy_mismatch_without_running_executor(tmp_path):
     async def scenario():
         assignment, _ = assignment_pair()
         result = FakeRun(FakeReport())
-        handler, host, _, factory_calls, _ = make_handler(
-            tmp_path, assignment, result
-        )
+        handler, host, _, factory_calls, _ = make_handler(tmp_path, assignment, result)
         lease = FakeLease()
         assignment = assignment.model_copy(
-            update={"policy": assignment.policy.model_copy(update={"image": "sha256:" + "d" * 64})}
+            update={
+                "policy": assignment.policy.model_copy(
+                    update={"image": "sha256:" + "d" * 64}
+                )
+            }
         )
 
         await handler(assignment, lease)
@@ -419,7 +623,9 @@ def test_handler_does_not_ack_when_teardown_cannot_be_verified(tmp_path):
         handler, host, _, _, _ = make_handler(tmp_path, assignment, result)
         lease = FakeLease()
 
-        with pytest.raises(RuntimeError, match="teardown could not be independently confirmed"):
+        with pytest.raises(
+            RuntimeError, match="teardown could not be independently confirmed"
+        ):
             await handler(assignment, lease)
 
         assert lease.completion is None
