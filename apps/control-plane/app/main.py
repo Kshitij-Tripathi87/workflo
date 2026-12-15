@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dispatch import router as dispatch_router
 from app.api.v1.health import router as health_router
 from app.api.v1.runs import router as runs_router
 from app.api.v1.keys import router as keys_router
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         return response
 
+    app.include_router(dispatch_router)
     app.include_router(health_router, prefix="/v1", tags=["health"])
     app.include_router(runs_router, prefix="/v1", tags=["runs"])
     app.include_router(keys_router, prefix="/v1", tags=["keys"])

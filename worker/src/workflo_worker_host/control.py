@@ -1,0 +1,89 @@
+"""Pull control client. Host teardown credentials never belong to this process."""
+
+import base64
+import time
+from uuid import uuid4
+
+from workflo_schema.contracts.canonical import canonical_bytes, sha256_digest
+from workflo_schema.contracts.dispatch import Assignment, Proof
+
+
+def encode(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=")
+
+
+class ControlClient:
+    """Use an HTTPS client with a pinned deployment origin, no redirects and no ambient auth."""
+
+    def __init__(self, http, runner_id, project_id, signing_key):
+        if http.base_url.scheme != "https":
+            raise ValueError("Runner transport requires HTTPS")
+        self.http = http
+        self.runner_id = str(runner_id)
+        self.project_id = str(project_id)
+        self.key = signing_key
+
+    def signed(self, path, body, key=None):
+        method = "GET" if body is None else "POST"
+        data = b"" if body is None else canonical_bytes(body)
+        key = key or uuid4().hex
+        now = int(time.time())
+        proof = Proof(
+            aud="workflo-control-v2",
+            sub=self.runner_id,
+            project=self.project_id,
+            request_key=key,
+            method=method,
+            path=path,
+            digest=sha256_digest(data),
+            jti=uuid4().hex,
+            iat=now,
+            exp=now + 30,
+        )
+        message = (
+            encode(b'{"alg":"EdDSA","typ":"JWT"}')
+            + b"."
+            + encode(canonical_bytes(proof.model_dump()))
+        )
+        signature = encode(self.key.sign(message))
+        if not path.startswith("/v2/") or "?" in path or "#" in path:
+            raise ValueError("Expected a control path")
+        return self.http.build_request(
+            method,
+            path,
+            content=data,
+            headers={
+                "Idempotency-Key": key,
+                "Content-Type": "application/json",
+                "Authorization": "Runner " + (message + b"." + signature).decode(),
+            },
+        )
+
+    async def request(self, path, body, key=None):
+        return await self.http.send(
+            self.signed(path, body, key), follow_redirects=False, auth=None
+        )
+
+    async def claim(self, key=None):
+        response = await self.request("/v2/runner/claims", {"schema_version": "2"}, key)
+        if response.status_code == 204:
+            return None
+        response.raise_for_status()
+        assignment = Assignment.model_validate(response.json())
+        if (
+            str(assignment.runner_id) != self.runner_id
+            or str(assignment.project_id) != self.project_id
+        ):
+            raise ValueError("Assignment principal mismatch")
+        return assignment
+
+    async def serve(self, handle, stop):
+        """One slot. The trusted controller supplies a bounded handler, never a shell command."""
+        import asyncio
+
+        while not stop.is_set():
+            assignment = await self.claim()
+            if assignment is None:
+                await asyncio.sleep(1)
+                continue
+            await handle(assignment)

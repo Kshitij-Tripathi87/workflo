@@ -1,0 +1,683 @@
+{
+  "$defs": {
+    "Admission": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "policy_digest": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Policy Digest",
+          "type": "string"
+        },
+        "pool": {
+          "format": "uuid",
+          "title": "Pool",
+          "type": "string"
+        },
+        "profile": {
+          "const": "python-pytest@1.0.0",
+          "title": "Profile",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "repository",
+        "commit",
+        "policy_digest",
+        "profile",
+        "pool"
+      ],
+      "title": "Admission",
+      "type": "object"
+    },
+    "Admitted": {
+      "properties": {
+        "attempt_id": {
+          "format": "uuid",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "state": {
+          "const": "ADMITTED",
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "attempt_id",
+        "state"
+      ],
+      "title": "Admitted",
+      "type": "object"
+    },
+    "Assignment": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "format": "uuid",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "expires_at": {
+          "title": "Expires At",
+          "type": "string"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "heartbeat_seconds": {
+          "const": 15,
+          "title": "Heartbeat Seconds",
+          "type": "integer"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "nonce": {
+          "title": "Nonce",
+          "type": "string"
+        },
+        "org_id": {
+          "format": "uuid",
+          "title": "Org Id",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/Policy"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/Admission"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "runner_id": {
+          "format": "uuid",
+          "title": "Runner Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "strict_eligible": {
+          "const": false,
+          "title": "Strict Eligible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "runner_id",
+        "project_id",
+        "org_id",
+        "run_id",
+        "attempt_id",
+        "lease_id",
+        "generation",
+        "expires_at",
+        "heartbeat_seconds",
+        "nonce",
+        "request",
+        "policy",
+        "strict_eligible"
+      ],
+      "title": "Assignment",
+      "type": "object"
+    },
+    "Completion": {
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "qa": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive"
+          ],
+          "title": "Qa",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "lease_id",
+        "generation",
+        "sequence",
+        "qa"
+      ],
+      "title": "Completion",
+      "type": "object"
+    },
+    "Enroll": {
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Image",
+          "type": "string"
+        },
+        "profile": {
+          "const": "python-pytest@1.0.0",
+          "title": "Profile",
+          "type": "string"
+        },
+        "public_key": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Public Key",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "token": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "token",
+        "public_key",
+        "image",
+        "profile"
+      ],
+      "title": "Enroll",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "network_interrupted",
+            "worker_unavailable",
+            "policy_denied",
+            "invalid_source"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "lease_id",
+        "generation",
+        "sequence",
+        "reason"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "Lease": {
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "lease_id",
+        "generation",
+        "sequence"
+      ],
+      "title": "Lease",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "generation": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "progress",
+            "artifact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "lease_id",
+        "generation",
+        "sequence",
+        "kind",
+        "digest"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "Policy": {
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Image",
+          "type": "string"
+        },
+        "pool": {
+          "format": "uuid",
+          "title": "Pool",
+          "type": "string"
+        },
+        "profile": {
+          "const": "python-pytest@1.0.0",
+          "title": "Profile",
+          "type": "string"
+        },
+        "queue_limit": {
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Queue Limit",
+          "type": "integer"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "maximum": 900,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "repository",
+        "profile",
+        "image",
+        "pool",
+        "queue_limit",
+        "timeout_seconds"
+      ],
+      "title": "Policy",
+      "type": "object"
+    },
+    "Problem": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "code"
+      ],
+      "title": "Problem",
+      "type": "object"
+    },
+    "Proof": {
+      "additionalProperties": false,
+      "properties": {
+        "aud": {
+          "const": "workflo-control-v2",
+          "title": "Aud",
+          "type": "string"
+        },
+        "digest": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "exp": {
+          "title": "Exp",
+          "type": "integer"
+        },
+        "iat": {
+          "title": "Iat",
+          "type": "integer"
+        },
+        "jti": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Jti",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "POST",
+            "GET"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 200,
+          "title": "Path",
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 36,
+          "title": "Project",
+          "type": "string"
+        },
+        "request_key": {
+          "maxLength": 96,
+          "title": "Request Key",
+          "type": "string"
+        },
+        "sub": {
+          "maxLength": 36,
+          "title": "Sub",
+          "type": "string"
+        }
+      },
+      "required": [
+        "aud",
+        "sub",
+        "project",
+        "method",
+        "path",
+        "digest",
+        "request_key",
+        "jti",
+        "iat",
+        "exp"
+      ],
+      "title": "Proof",
+      "type": "object"
+    },
+    "Register": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Capacity",
+          "type": "integer"
+        },
+        "host_key": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Host Key",
+          "type": "string"
+        },
+        "pool": {
+          "format": "uuid",
+          "title": "Pool",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "pool",
+        "host_key",
+        "capacity"
+      ],
+      "title": "Register",
+      "type": "object"
+    },
+    "Rotate": {
+      "additionalProperties": false,
+      "properties": {
+        "public_key": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Public Key",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "public_key"
+      ],
+      "title": "Rotate",
+      "type": "object"
+    },
+    "Stop": {
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "lease_id": {
+          "format": "uuid",
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "terminated": {
+          "const": true,
+          "title": "Terminated",
+          "type": "boolean"
+        },
+        "torn_down": {
+          "const": true,
+          "title": "Torn Down",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "lease_id",
+        "generation",
+        "terminated",
+        "torn_down"
+      ],
+      "title": "Stop",
+      "type": "object"
+    },
+    "Wire": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "title": "Wire",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Admission"
+    },
+    {
+      "$ref": "#/$defs/Admitted"
+    },
+    {
+      "$ref": "#/$defs/Assignment"
+    },
+    {
+      "$ref": "#/$defs/Completion"
+    },
+    {
+      "$ref": "#/$defs/Enroll"
+    },
+    {
+      "$ref": "#/$defs/Failure"
+    },
+    {
+      "$ref": "#/$defs/Lease"
+    },
+    {
+      "$ref": "#/$defs/Observation"
+    },
+    {
+      "$ref": "#/$defs/Policy"
+    },
+    {
+      "$ref": "#/$defs/Problem"
+    },
+    {
+      "$ref": "#/$defs/Proof"
+    },
+    {
+      "$ref": "#/$defs/Register"
+    },
+    {
+      "$ref": "#/$defs/Rotate"
+    },
+    {
+      "$ref": "#/$defs/Stop"
+    },
+    {
+      "$ref": "#/$defs/Wire"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+"""B: control-only messages. No source bytes, guest commands or trusted outcomes."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
+PublicKey = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+Repository = Annotated[
+    str,
+    Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"),
+]
+
+
+class Wire(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    schema_version: Literal["2"]
+
+
+class Policy(Wire):
+    repository: Repository
+    profile: Literal["python-pytest@1.0.0"]
+    image: Digest
+    pool: UUID
+    queue_limit: int = Field(strict=True, ge=1, le=500)
+    timeout_seconds: int = Field(strict=True, ge=1, le=900)
+
+
+class Admission(Wire):
+    project_id: UUID
+    repository: Repository
+    commit: str = Field(pattern=r"^[0-9a-f]{40}$")
+    policy_digest: Digest
+    profile: Literal["python-pytest@1.0.0"]
+    pool: UUID
+
+
+class Register(Wire):
+    pool: UUID
+    host_key: PublicKey
+    capacity: int = Field(strict=True, ge=1, le=8)
+
+
+class Enroll(Wire):
+    token: str = Field(pattern=r"^[0-9a-f]{64}$", repr=False)
+    public_key: PublicKey
+    image: Digest
+    profile: Literal["python-pytest@1.0.0"]
+
+
+class Rotate(Wire):
+    public_key: PublicKey
+
+
+class Proof(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    aud: Literal["workflo-control-v2"]
+    sub: str = Field(max_length=36)
+    project: str = Field(max_length=36)
+    method: Literal["POST", "GET"]
+    path: str = Field(max_length=200)
+    digest: Digest
+    request_key: str = Field(max_length=96)
+    jti: str = Field(pattern=r"^[0-9a-f]{32}$")
+    iat: int
+    exp: int
+
+
+class Lease(Wire):
+    lease_id: UUID
+    generation: int = Field(strict=True, ge=1, le=3)
+    sequence: int = Field(strict=True, ge=1, le=2147483647)
+
+
+class Observation(Lease):
+    kind: Literal["progress", "artifact"]
+    digest: Digest
+
+
+class Completion(Lease):
+    qa: Literal["pass", "fail", "inconclusive"]
+
+
+class Failure(Lease):
+    reason: Literal[
+        "network_interrupted", "worker_unavailable", "policy_denied", "invalid_source"
+    ]
+
+
+class Stop(Wire):
+    lease_id: UUID
+    generation: int = Field(strict=True, ge=1, le=3)
+    terminated: Literal[True]
+    torn_down: Literal[True]
+
+
+class Assignment(Wire):
+    runner_id: UUID
+    project_id: UUID
+    org_id: UUID
+    run_id: UUID
+    attempt_id: UUID
+    lease_id: UUID
+    generation: int
+    expires_at: str
+    heartbeat_seconds: Literal[15]
+    nonce: str
+    request: Admission
+    policy: Policy
+    strict_eligible: Literal[False]
+
+
+class Admitted(BaseModel):
+    run_id: UUID
+    attempt_id: UUID
+    state: Literal["ADMITTED"]
+
+
+class Problem(Wire):
+    code: str
