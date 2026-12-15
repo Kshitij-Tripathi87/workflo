@@ -18,6 +18,7 @@ Usage:
 
 from __future__ import annotations
 
+import threading
 from typing import Optional, Protocol, runtime_checkable
 
 from workflo_executor.docker_runner import (
@@ -84,9 +85,16 @@ class DockerContainerRuntime:
         start_container(container_id, timeout_seconds=timeout_seconds)
 
     def wait(
-        self, container_id: str, timeout_seconds: int = 600
+        self,
+        container_id: str,
+        timeout_seconds: int = 600,
+        cancel_event: threading.Event | None = None,
     ) -> ContainerResult:
-        return wait_container(container_id, timeout_seconds=timeout_seconds)
+        return wait_container(
+            container_id,
+            timeout_seconds=timeout_seconds,
+            cancel_event=cancel_event,
+        )
 
     def kill(self, container_id: str) -> None:
         kill_container(container_id)

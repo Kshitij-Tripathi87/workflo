@@ -65,7 +65,33 @@ type Detail = Omit<Run, "started_at"> & {
     occurred_at: string;
     attempt_id: string;
   }[];
-  summary_json?: { cancelled?: boolean; execution?: string; qa?: string; trust?: string };
+  summary_json?: {
+    cancelled?: boolean;
+    execution?: string;
+    qa?: string;
+    trust?: string;
+    pytest?: {
+      exit_code: number;
+      timed_out: boolean;
+      total: number;
+      passed: number;
+      failed: number;
+      skipped: number;
+      duration_ms: number;
+      test_results?: {
+        nodeid: string;
+        status: "passed" | "failed" | "skipped" | "error";
+        duration_ms: number;
+      }[];
+      test_results_truncated?: boolean;
+    };
+    evidence?: {
+      source_digest: string;
+      image_digest: string;
+      report_digest: string;
+      receipt_digest: string;
+    };
+  };
 };
 type MissionTask = {
   task_id: string;
@@ -1344,9 +1370,58 @@ function Runs({
                 <div>Execution<strong>{run.state === "ready" ? "Queued" : run.state === "withdrawn" ? "Withdrawn" : run.summary_json?.cancelled ? "Cancelled" : run.summary_json?.execution ?? "Unconfirmed"}</strong></div>
                 <div>QA<strong>{run.summary_json?.qa ?? "Not evaluated"}</strong></div>
                 <div>Trust<strong>Unverified</strong></div>
-                <div>Receipt<strong>Unavailable</strong></div>
+                <div>Receipt<strong>{run.summary_json?.evidence?.receipt_digest ? "Digest recorded · Unverified" : "Unavailable"}</strong></div>
               </div>
-              <p>{run.state === "ready" ? "Waiting for a runner to claim this attempt. No test result is available for it." : "Protocol status only. Application execution and isolation are unverified."}</p>
+              {run.summary_json?.pytest && (
+                <details className="wf-proof">
+                  <summary>Pytest result</summary>
+                  <p>
+                    {run.summary_json.pytest.total < 0
+                      ? "Test counts unavailable"
+                      : `${run.summary_json.pytest.total} collected · ${run.summary_json.pytest.passed} passed · ${run.summary_json.pytest.failed} failed · ${run.summary_json.pytest.skipped} skipped`}
+                  </p>
+                  <p>
+                    Pytest exit code: {run.summary_json.pytest.exit_code < 0 ? "Unknown" : run.summary_json.pytest.exit_code}
+                    {" · "}
+                    {run.summary_json.pytest.timed_out ? "Timed out" : "No pytest timeout"}
+                    {" · "}
+                    {run.summary_json.pytest.duration_ms < 0 ? "Duration unavailable" : `${run.summary_json.pytest.duration_ms} ms`}
+                  </p>
+                </details>
+              )}
+              {run.summary_json?.pytest?.test_results?.length ? (
+                <details className="wf-proof">
+                  <summary>
+                    Individual test results ({run.summary_json.pytest.test_results.length})
+                  </summary>
+                  {run.summary_json.pytest.test_results.map((item, index) => (
+                    <div className="wf-row" key={item.nodeid + ":" + index}>
+                      <div>
+                        <b>{item.status}</b>
+                        <small><code>{item.nodeid}</code></small>
+                      </div>
+                      <time>{item.duration_ms} ms</time>
+                    </div>
+                  ))}
+                  {run.summary_json.pytest.test_results_truncated && (
+                    <p>Showing the first 250 test results. Aggregate counts include all collected tests.</p>
+                  )}
+                </details>
+              ) : null}
+              {run.summary_json?.evidence && (
+                <details className="wf-proof">
+                  <summary>Evidence digests · not independently trusted</summary>
+                  <p>Source <code>{run.summary_json.evidence.source_digest || "Unavailable"}</code></p>
+                  <p>Image <code>{run.summary_json.evidence.image_digest || "Unavailable"}</code></p>
+                  <p>Report <code>{run.summary_json.evidence.report_digest || "Unavailable"}</code></p>
+                  <p>Receipt <code>{run.summary_json.evidence.receipt_digest || "Unavailable"}</code></p>
+                </details>
+              )}
+              <p>{run.state === "ready"
+                ? "Waiting for a runner to claim this attempt. No test result is available for it."
+                : run.summary_json?.pytest
+                  ? "Application tests executed in the development runner. Strict guest isolation and receipt trust remain unverified."
+                  : "Protocol status only. Application execution and isolation are unverified."}</p>
               <RecordExport run={run} project={project} ctx={ctx} query={query}
                 offset={/^[0-9]{1,9}$/.test(params.get("offset") ?? "") ? params.get("offset")! : "0"} />
               <h2>Protocol events</h2>

@@ -18,7 +18,9 @@ for the 90% of runs that don't need them.
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -183,6 +185,8 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         exec_env["PYTHONPATH"] = os.pathsep.join(entries)
 
     proc = None
+    pytest_timed_out = False
+    pytest_start_error: Optional[str] = None
     try:
         proc = subprocess.run(
             cmd,
@@ -194,13 +198,19 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         )
         streamer.log(proc.stdout[-2000:] if proc.stdout else "(no stdout)")
         if proc.returncode != 0 and proc.stderr:
-            streamer.log(f"[STDERR]\n{proc.stderr[-2000:]}")
+            streamer.log("[STDERR] " + proc.stderr[-2000:])
     except FileNotFoundError:
-        streamer.log("pytest not found in PATH")
+        pytest_start_error = "pytest executable is missing from the worker image"
+        streamer.log(pytest_start_error)
     except subprocess.TimeoutExpired:
+        pytest_timed_out = True
         streamer.log("Test run timed out")
 
     summary = _parse_results(results_path)
+    summary.pytest_exit_code = proc.returncode if proc is not None else None
+    summary.pytest_timed_out = pytest_timed_out
+    if pytest_start_error:
+        summary.collection_error = pytest_start_error
 
     # A requested model tier must never silently degrade to surface tests.
     # Record the model failure as a collection error so the host marks the run
@@ -213,7 +223,9 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
     # nothing collected. In both latter cases the repo's tests never really
     # ran — say so instead of reporting a clean 0/0.
     pytest_error: Optional[str] = None
-    if proc is not None and proc.returncode >= 2:
+    if pytest_timed_out:
+        pytest_error = "pytest exceeded its configured execution timeout"
+    elif proc is not None and proc.returncode >= 2:
         pytest_error = f"pytest exited {proc.returncode} (collection/internal error)"
     elif proc is not None and proc.returncode != 0 and summary.total == 0:
         pytest_error = f"pytest exited {proc.returncode} with 0 tests collected"
@@ -260,9 +272,15 @@ def execute_run(spec_dict: dict, streamer: ResultStreamer) -> RunSummary:
         "failed": summary.failed,
         "skipped": summary.skipped,
         "duration_seconds": summary.duration_seconds,
+        "pytest_exit_code": summary.pytest_exit_code,
+        "pytest_timed_out": summary.pytest_timed_out,
         "soc2_controls_covered": summary.soc2_controls,
         "collection_error": summary.collection_error,
         "findings": summary.findings,
+        "test_results": [
+            result.model_dump(mode="json") for result in summary.test_results
+        ],
+        "test_results_truncated": summary.test_results_truncated,
     }
     streamer.log(f"WORKFLO_REPORT: {json.dumps(report_data)}")
 
@@ -715,6 +733,47 @@ def _parse_results(results_path: Path) -> RunSummary:
         return RunSummary()
 
     summary_data = data.get("summary", {})
+    raw_tests = data.get("tests", [])
+    test_results = []
+    if isinstance(raw_tests, list):
+        for item in raw_tests[:250]:
+            if not isinstance(item, dict):
+                continue
+            nodeid = item.get("nodeid")
+            outcome = item.get("outcome")
+            if (
+                not isinstance(nodeid, str)
+                or not nodeid.strip()
+                or len(nodeid) > 512
+                or any(ord(char) < 32 or ord(char) == 127 for char in nodeid)
+                or not isinstance(outcome, str)
+            ):
+                continue
+            # Parameter IDs can contain credentials or customer data. Keep
+            # the test identity while replacing every dynamic value.
+            nodeid = re.sub(r"\[[^\]]*\]", "[parameters]", nodeid)
+            status = (
+                outcome
+                if outcome in {"passed", "failed", "skipped"}
+                else "error"
+            )
+            duration = item.get("duration", 0.0)
+            if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+                duration = 0.0
+            try:
+                duration_value = float(duration)
+            except (OverflowError, ValueError):
+                duration_value = 0.0
+            if not math.isfinite(duration_value) or duration_value < 0:
+                duration_value = 0.0
+            duration_ms = min(3_600_000, int(duration_value * 1000))
+            test_results.append(
+                {
+                    "nodeid": nodeid,
+                    "status": status,
+                    "duration_ms": duration_ms,
+                }
+            )
     return RunSummary(
         total=summary_data.get("total", 0),
         passed=summary_data.get("passed", 0),
@@ -722,4 +781,12 @@ def _parse_results(results_path: Path) -> RunSummary:
         skipped=summary_data.get("skipped", 0),
         deselected=summary_data.get("deselected", 0),
         duration_seconds=data.get("duration", 0.0),
+        test_results=test_results,
+        test_results_truncated=(
+            isinstance(raw_tests, list)
+            and (
+                len(raw_tests) > 250
+                or len(test_results) < min(len(raw_tests), 250)
+            )
+        ),
     )

@@ -14,7 +14,7 @@ from workflo_schema.run_spec import (
     TestTargets,
     ArtifactsConfig,
 )
-from workflo_schema.results import TestResult, RunSummary, Finding
+from workflo_schema.results import TestResult, TestCaseResult, RunSummary, Finding
 from workflo_schema.auth import Organization, Project, ApiKey
 from workflo_schema.sandbox import (
     SandboxSpec,
@@ -52,6 +52,7 @@ __all__ = [
     "TestTargets",
     "ArtifactsConfig",
     "TestResult",
+    "TestCaseResult",
     "RunSummary",
     "Finding",
     "Organization",

@@ -1,8 +1,9 @@
 """Test result and run summary models — produced by the Worker, stored by the Backend."""
 
+import re
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, Field
+from typing import Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Finding(BaseModel):
@@ -61,6 +62,28 @@ class TestResult(BaseModel):
     timestamp: Optional[datetime] = None
 
 
+class TestCaseResult(BaseModel):
+    """Bounded, source-free pytest case outcome suitable for shared run summaries."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    nodeid: str = Field(min_length=1, max_length=512)
+    status: Literal["passed", "failed", "skipped", "error"]
+    duration_ms: int = Field(strict=True, ge=0, le=3_600_000)
+
+    @field_validator("nodeid")
+    @classmethod
+    def reject_unredacted_parameter_values(cls, value: str) -> str:
+        if not value.strip() or any(
+            ord(char) < 32 or ord(char) == 127 for char in value
+        ):
+            raise ValueError("pytest node ID is empty or contains control characters")
+        without_placeholders = value.replace("[parameters]", "")
+        if "[" in without_placeholders or "]" in without_placeholders:
+            raise ValueError("pytest parameter values must be redacted before persistence")
+        return value
+
+
 class RunSummary(BaseModel):
     total: int = 0
     passed: int = 0
@@ -69,8 +92,18 @@ class RunSummary(BaseModel):
     deselected: int = 0
     positive_controls_passed: int = 0
     duration_seconds: float = 0.0
+    pytest_exit_code: Optional[int] = Field(
+        default=None,
+        description="Exit status returned by pytest; distinct from the worker/container process exit status.",
+    )
+    pytest_timed_out: bool = Field(
+        default=False,
+        description="True when pytest exceeded its own configured execution timeout.",
+    )
     soc2_controls: list[str] = Field(default_factory=list)
     findings: list[dict] = Field(default_factory=list)
+    test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
+    test_results_truncated: bool = False
     collection_error: Optional[str] = Field(
         default=None,
         description="Present when pytest exited abnormally (collection error, "

@@ -12,6 +12,7 @@ import httpx
 import pytest
 import uvicorn
 from app.api.dispatch import bind
+from app.core.config import settings
 from app.db import database
 from app.main import create_app
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -20,11 +21,20 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_postgres_oauth_token_lifecycle import account, pytestmark, url  # noqa: F401
 from test_postgres_oauth_token_lifecycle import api as postgres_api  # noqa: F401
 from workflo_schema.contracts.canonical import digest_of
+from workflo_schema.contracts.dispatch import (
+    ASSIGNMENT_KEY_ID_HEADER,
+    ASSIGNMENT_SIGNATURE_HEADER,
+    Assignment,
+    assignment_signature_message,
+)
 from workflo_worker_host.control import ControlClient
 
 WIRE = {"schema_version": "2"}
 IMAGE = "sha256:" + "a" * 64
 PROFILE = "python-pytest@1.0.0"
+ASSIGNMENT_KEY_ID = "workflo-test-assignment-v1"
+ASSIGNMENT_PRIVATE_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+ASSIGNMENT_PUBLIC_KEY = ASSIGNMENT_PRIVATE_KEY.public_key()
 
 
 def trace(label, details):
@@ -130,13 +140,29 @@ class Workspace:
 
         (await enroll()).raise_for_status()
         assert (await enroll()).status_code == 401
-        return ControlClient(self.api, rid, self.pid, runner), ControlClient(
-            self.api, rid, self.pid, host
+        assignment_keys = {ASSIGNMENT_KEY_ID: ASSIGNMENT_PUBLIC_KEY}
+        return (
+            ControlClient(
+                self.api, rid, self.pid, runner,
+                assignment_public_keys=assignment_keys,
+            ),
+            ControlClient(
+                self.api, rid, self.pid, host,
+                assignment_public_keys=assignment_keys,
+            ),
         )
 
 
 @pytest.fixture
-async def workspace(postgres_api):  # noqa: F811
+async def workspace(postgres_api, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(
+        settings, "runner_assignment_signing_key_id", ASSIGNMENT_KEY_ID
+    )
+    monkeypatch.setattr(
+        settings,
+        "runner_assignment_signing_private_key_hex",
+        bytes(range(32)).hex(),
+    )
     return await Workspace().prepare(postgres_api)
 
 
@@ -290,9 +316,16 @@ def message(assignment, sequence=1, **extra):
 
 
 async def ack(host, assignment):
-    payload = message(assignment, terminated=True, torn_down=True)
-    del payload["sequence"]
-    return await host.request(path(assignment, "teardown"), payload)
+    try:
+        payload = await host.acknowledge_teardown(assignment)
+    except httpx.HTTPStatusError as exc:
+        # Negative proof/ownership cases must remain assertable by status code.
+        return exc.response
+    return httpx.Response(
+        200,
+        json=payload,
+        request=httpx.Request("POST", "https://control.test"),
+    )
 
 
 async def stale(client, job):
@@ -300,7 +333,7 @@ async def stale(client, job):
         ("heartbeat", {}),
         ("events", {"kind": "progress", "digest": IMAGE}),
         ("artifacts", {"kind": "artifact", "digest": IMAGE}),
-        ("complete", {"qa": "pass"}),
+        ("complete", {"qa": "inconclusive"}),
         ("fail", {"reason": "network_interrupted"}),
     ):
         result = await client.request(path(job, op), message(job, **extra))
@@ -397,6 +430,103 @@ async def test_recovery_fencing_and_outcomes(workspace):
     assert await first.claim() is None
 
 
+async def test_completion_qa_summary_and_evidence_are_visible_after_teardown(workspace):
+    w = workspace
+    runner, host = await w.runner()
+    admitted = await w.submit()
+    admitted.raise_for_status()
+    assignment = await runner.claim()
+    assignment = await runner.preflight(
+        assignment,
+        org_id=w.org,
+        policy_digest=w.spec["policy_digest"],
+    )
+
+    result = await runner.request(
+        path(assignment, "complete"),
+        message(
+            assignment,
+            sequence=2,
+            qa="pass",
+            source_digest="sha256:" + "b" * 64,
+            image_digest=IMAGE,
+            report_digest="sha256:" + "c" * 64,
+            receipt_digest="sha256:" + "d" * 64,
+            pytest_exit_code=0,
+            pytest_timed_out=False,
+            total=3,
+            passed=3,
+            failed=0,
+            skipped=0,
+            duration_ms=1250,
+            test_results=[
+                {
+                    "nodeid": "tests/test_policy.py::test_allows_pinned_policy",
+                    "status": "passed",
+                    "duration_ms": 18,
+                },
+                {
+                    "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
+                    "status": "passed",
+                    "duration_ms": 42,
+                },
+                {
+                    "nodeid": "tests/test_policy.py::test_result_is_recorded",
+                    "status": "passed",
+                    "duration_ms": 35,
+                },
+            ],
+            test_results_truncated=False,
+        ),
+    )
+    assert result.status_code == 200
+    assert result.json()["teardown_required"] is True
+    await host.acknowledge_teardown(assignment)
+
+    detail = (
+        await w.api.get(
+            f"/v2/runs/{assignment.run_id}",
+            headers=w.dev,
+            params=w.query,
+        )
+    ).json()
+    assert detail["status"] == "completed"
+    assert detail["summary_json"]["qa"] == "pass"
+    assert detail["summary_json"]["pytest"] == {
+        "exit_code": 0,
+        "timed_out": False,
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "duration_ms": 1250,
+        "test_results": [
+            {
+                "nodeid": "tests/test_policy.py::test_allows_pinned_policy",
+                "status": "passed",
+                "duration_ms": 18,
+            },
+            {
+                "nodeid": "tests/test_policy.py::test_rejects_policy_drift",
+                "status": "passed",
+                "duration_ms": 42,
+            },
+            {
+                "nodeid": "tests/test_policy.py::test_result_is_recorded",
+                "status": "passed",
+                "duration_ms": 35,
+            },
+        ],
+        "test_results_truncated": False,
+    }
+    assert detail["summary_json"]["evidence"] == {
+        "source_digest": "sha256:" + "b" * 64,
+        "image_digest": IMAGE,
+        "report_digest": "sha256:" + "c" * 64,
+        "receipt_digest": "sha256:" + "d" * 64,
+    }
+
+
 async def test_cancel_waits_for_host(workspace):
     w = workspace
     r, h = await w.runner()
@@ -421,7 +551,7 @@ async def test_cancel_waits_for_host(workspace):
         "cancel_requested"
     ]
     assert (
-        await r.request(path(a, "complete"), message(a, qa="pass"))
+        await r.request(path(a, "complete"), message(a, qa="inconclusive"))
     ).status_code == 409
     assert (await ack(h, a)).json()["cancelled"]
     final = await read()
@@ -680,7 +810,19 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
     valid = (await runner.claim()).model_dump(mode="json")
 
     async def reply(*args, **kwargs):
-        return httpx.Response(200, json=payload, request=httpx.Request("POST", "https://control.test"))
+        assignment = Assignment.model_validate(payload)
+        signature = ASSIGNMENT_PRIVATE_KEY.sign(
+            assignment_signature_message(ASSIGNMENT_KEY_ID, assignment)
+        ).hex()
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: ASSIGNMENT_KEY_ID,
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
 
     monkeypatch.setattr(runner, "request", reply)
     for section, field, value in [
@@ -704,6 +846,104 @@ async def test_claim_rejects_invalid_assignment_before_handler(workspace, monkey
             await runner.claim()
 
 
+async def test_claim_fails_closed_when_assignment_signer_missing(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    monkeypatch.setattr(settings, "runner_assignment_signing_private_key_hex", "")
+
+    response = await runner.request(
+        "/v2/runner/claims", WIRE, key="missing-assignment-signer"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "ASSIGNMENT_SIGNING_UNAVAILABLE"
+
+    # The failed response must not strand an unsigned lease in the outbox.
+    monkeypatch.setattr(
+        settings,
+        "runner_assignment_signing_private_key_hex",
+        bytes(range(32)).hex(),
+    )
+    assignment = await runner.claim(key="missing-assignment-signer")
+    assert assignment is not None
+
+
+async def test_assignment_signature_rejects_body_tampering(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
+    signature = ASSIGNMENT_PRIVATE_KEY.sign(
+        assignment_signature_message(ASSIGNMENT_KEY_ID, original)
+    ).hex()
+    payload["policy"]["image"] = "sha256:" + "b" * 64
+
+    async def tampered_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: ASSIGNMENT_KEY_ID,
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", tampered_reply)
+    with pytest.raises(ValueError, match="signature verification failed"):
+        await runner.claim()
+
+
+async def test_assignment_signature_required_and_key_id_pinned(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
+
+    async def unsigned_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json=payload,
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", unsigned_reply)
+    with pytest.raises(ValueError, match="Missing or unknown"):
+        await runner.claim()
+
+
+async def test_assignment_signature_rejects_unpinned_key_id(workspace, monkeypatch):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    original = await runner.claim()
+    payload = original.model_dump(mode="json")
+    signature = ASSIGNMENT_PRIVATE_KEY.sign(
+        assignment_signature_message(ASSIGNMENT_KEY_ID, original)
+    ).hex()
+
+    async def wrong_key_id_reply(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                ASSIGNMENT_KEY_ID_HEADER: "untrusted-assignment-key",
+                ASSIGNMENT_SIGNATURE_HEADER: signature,
+            },
+            request=httpx.Request("POST", "https://control.test"),
+        )
+
+    monkeypatch.setattr(runner, "request", wrong_key_id_reply)
+    with pytest.raises(ValueError, match="Missing or unknown"):
+        await runner.claim()
+
+
+async def test_claim_replay_returns_a_validly_signed_same_assignment(workspace):
+    runner, _ = await workspace.runner()
+    await workspace.submit()
+    first = await runner.claim(key="replayed-claim")
+    replay = await runner.claim(key="replayed-claim")
+    assert first.model_dump(mode="json") == replay.model_dump(mode="json")
+
+
 async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
     w = workspace
     runner, _ = await w.runner()
@@ -723,9 +963,9 @@ async def test_runner_handoff_checks_local_pins_and_live_sequence(workspace):
     assert stale.value.response.status_code == 409
 
 
-async def test_runner_serve_does_not_start_cancelled_claim(workspace, monkeypatch):
+async def test_runner_serve_delivers_cancelled_claim_for_host_cleanup(workspace, monkeypatch):
     w = workspace
-    runner, _ = await w.runner()
+    runner, host = await w.runner()
     (await w.submit()).raise_for_status()
     a = await runner.claim()
     stop = asyncio.Event()
@@ -742,13 +982,25 @@ async def test_runner_serve_does_not_start_cancelled_claim(workspace, monkeypatc
             stop.set()
         return claim
 
-    async def forbidden(_):
-        pytest.fail("cancelled assignment reached the handler")
+    handled = []
+
+    async def cleanup_only(assignment, lease):
+        assert assignment.lease_id == a.lease_id
+        assert lease.cancelled
+        assert lease.sequence == 1
+        handled.append(assignment.attempt_id)
+        assert (await host.acknowledge_teardown(assignment))["cancelled"]
 
     monkeypatch.setattr(runner, "claim", cancelled_claim)
     await runner.serve(
-        forbidden, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
+        cleanup_only, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
     )
+    assert handled == [a.attempt_id]
+    detail = (
+        await w.api.get(f"/v2/runs/{a.run_id}", params=w.query, headers=w.dev)
+    ).json()
+    assert detail["status"] == "cancelled"
+    assert not detail["cancel_pending"]
 
 
 async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
@@ -757,10 +1009,12 @@ async def test_runner_serve_starts_handler_after_first_heartbeat(workspace):
     admitted = (await w.submit()).json()
     stop = asyncio.Event()
 
-    async def handle(a):
+    async def handle(a, lease):
         assert str(a.run_id) == admitted["run_id"]
-        beat = await runner.request(path(a, "heartbeat"), message(a, sequence=2))
-        beat.raise_for_status()
+        assert lease.sequence == 1
+        beat = await lease.heartbeat()
+        assert beat["cancel_requested"] is False
+        assert lease.sequence == 2
         stop.set()
 
     async with asyncio.timeout(10):
@@ -808,8 +1062,9 @@ async def test_src_002_008_012_claim_stages_exact_git_revision(workspace, tmp_pa
     (repo / "untracked").touch()
     stop = asyncio.Event()
 
-    async def inspect(a):
+    async def inspect(a, lease):
         assert str(a.run_id) == admission.json()["run_id"]
+        assert lease.sequence == 1
         with stage_assigned_source(
             a,
             repository="example/finance",

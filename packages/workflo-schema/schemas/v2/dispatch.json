@@ -166,16 +166,55 @@
     "Completion": {
       "additionalProperties": false,
       "properties": {
+        "duration_ms": {
+          "default": -1,
+          "maximum": 3600000,
+          "minimum": -1,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "failed": {
+          "default": -1,
+          "maximum": 100000000,
+          "minimum": -1,
+          "title": "Failed",
+          "type": "integer"
+        },
         "generation": {
           "maximum": 3,
           "minimum": 1,
           "title": "Generation",
           "type": "integer"
         },
+        "image_digest": {
+          "default": "",
+          "pattern": "^(?:|sha256:[a-f0-9]{64})$",
+          "title": "Image Digest",
+          "type": "string"
+        },
         "lease_id": {
           "format": "uuid",
           "title": "Lease Id",
           "type": "string"
+        },
+        "passed": {
+          "default": -1,
+          "maximum": 100000000,
+          "minimum": -1,
+          "title": "Passed",
+          "type": "integer"
+        },
+        "pytest_exit_code": {
+          "default": -1,
+          "maximum": 255,
+          "minimum": -1,
+          "title": "Pytest Exit Code",
+          "type": "integer"
+        },
+        "pytest_timed_out": {
+          "default": false,
+          "title": "Pytest Timed Out",
+          "type": "boolean"
         },
         "qa": {
           "enum": [
@@ -184,6 +223,18 @@
             "inconclusive"
           ],
           "title": "Qa",
+          "type": "string"
+        },
+        "receipt_digest": {
+          "default": "",
+          "pattern": "^(?:|sha256:[a-f0-9]{64})$",
+          "title": "Receipt Digest",
+          "type": "string"
+        },
+        "report_digest": {
+          "default": "",
+          "pattern": "^(?:|sha256:[a-f0-9]{64})$",
+          "title": "Report Digest",
           "type": "string"
         },
         "schema_version": {
@@ -195,6 +246,39 @@
           "maximum": 2147483647,
           "minimum": 1,
           "title": "Sequence",
+          "type": "integer"
+        },
+        "skipped": {
+          "default": -1,
+          "maximum": 100000000,
+          "minimum": -1,
+          "title": "Skipped",
+          "type": "integer"
+        },
+        "source_digest": {
+          "default": "",
+          "pattern": "^(?:|sha256:[a-f0-9]{64})$",
+          "title": "Source Digest",
+          "type": "string"
+        },
+        "test_results": {
+          "items": {
+            "$ref": "#/$defs/TestCaseResult"
+          },
+          "maxItems": 250,
+          "title": "Test Results",
+          "type": "array"
+        },
+        "test_results_truncated": {
+          "default": false,
+          "title": "Test Results Truncated",
+          "type": "boolean"
+        },
+        "total": {
+          "default": -1,
+          "maximum": 100000000,
+          "minimum": -1,
+          "title": "Total",
           "type": "integer"
         }
       },
@@ -414,7 +498,7 @@
         },
         "timeout_seconds": {
           "maximum": 900,
-          "minimum": 1,
+          "minimum": 10,
           "title": "Timeout Seconds",
           "type": "integer"
         }
@@ -616,6 +700,41 @@
       "title": "Stop",
       "type": "object"
     },
+    "TestCaseResult": {
+      "additionalProperties": false,
+      "description": "Bounded, source-free pytest case outcome suitable for shared run summaries.",
+      "properties": {
+        "duration_ms": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "nodeid": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Nodeid",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodeid",
+        "status",
+        "duration_ms"
+      ],
+      "title": "TestCaseResult",
+      "type": "object"
+    },
     "Wire": {
       "additionalProperties": false,
       "properties": {
@@ -675,6 +794,9 @@
     },
     {
       "$ref": "#/$defs/Stop"
+    },
+    {
+      "$ref": "#/$defs/TestCaseResult"
     },
     {
       "$ref": "#/$defs/Wire"

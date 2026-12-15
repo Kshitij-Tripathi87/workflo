@@ -44,6 +44,8 @@ def _production_settings(**overrides) -> Settings:
         # dispatcher loop and requires client idempotency keys.
         "dispatcher_enabled": True,
         "require_idempotency_key": True,
+        "runner_assignment_signing_key_id": "workflo-test-assignment-v1",
+        "runner_assignment_signing_private_key_hex": bytes(range(32)).hex(),
     }
     base.update(overrides)
     return Settings(**base)
@@ -134,6 +136,32 @@ def test_unsupported_kek_provider_fails_closed():
     assert "credential encryption is unavailable" in errors[0]
 
 
+def test_runner_assignment_signing_key_required():
+    errors = production_config_errors(
+        _production_settings(
+            runner_assignment_signing_key_id="",
+            runner_assignment_signing_private_key_hex="",
+        )
+    )
+    assert any("RUNNER_ASSIGNMENT_SIGNING_KEY_ID" in error for error in errors)
+
+
+def test_runner_assignment_signing_key_id_has_strict_format():
+    errors = production_config_errors(
+        _production_settings(runner_assignment_signing_key_id="bad key id")
+    )
+    assert any("RUNNER_ASSIGNMENT_SIGNING_KEY_ID" in error for error in errors)
+
+
+def test_runner_assignment_signing_key_must_be_distinct():
+    errors = production_config_errors(
+        _production_settings(
+            runner_assignment_signing_private_key_hex="a1" * 32,
+        )
+    )
+    assert any("RUNNER_ASSIGNMENT_SIGNING_KEY_ID" in error for error in errors)
+
+
 def test_all_three_problems_are_reported_together():
     """Operators fix the deployment in one pass, not one restart per variable."""
     errors = production_config_errors(
@@ -182,6 +210,12 @@ def test_app_starts_in_valid_production(monkeypatch):
     # Durable dispatch posture (brief §8/§9).
     monkeypatch.setattr(settings, "dispatcher_enabled", True)
     monkeypatch.setattr(settings, "require_idempotency_key", True)
+    monkeypatch.setattr(
+        settings, "runner_assignment_signing_key_id", "workflo-test-assignment-v1"
+    )
+    monkeypatch.setattr(
+        settings, "runner_assignment_signing_private_key_hex", bytes(range(32)).hex()
+    )
     envelope.reset_provider()
 
     valid = _production_settings()

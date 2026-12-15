@@ -12,6 +12,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from workflo_schema.inference import InferenceProvenance
+from workflo_schema.results import TestCaseResult
 
 # Receipt protocol versions — the deliberate compatibility boundary.
 #
@@ -207,6 +208,14 @@ class RunReport(BaseModel):
     failed: int = 0
     skipped: int = 0
     duration_seconds: float = 0.0
+    pytest_exit_code: Optional[int] = Field(
+        default=None,
+        description="Exit status returned by pytest; distinct from the worker/container process exit status.",
+    )
+    pytest_timed_out: bool = Field(
+        default=False,
+        description="True when pytest exceeded its own configured execution timeout.",
+    )
     soc2_controls_covered: list[str] = Field(default_factory=list)
     collection_error: Optional[str] = Field(
         default=None,
@@ -218,6 +227,8 @@ class RunReport(BaseModel):
         default_factory=list,
         description="Structured findings — test name + status + assertion. Never source code.",
     )
+    test_results: list[TestCaseResult] = Field(default_factory=list, max_length=250)
+    test_results_truncated: bool = False
 
 
 class WebProbeResult(BaseModel):

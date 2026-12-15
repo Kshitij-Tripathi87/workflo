@@ -6,7 +6,9 @@ Start from draft #131 at `5d40f7cc3b822db8101bf6d0ffa3d100ef0433bb` on the isola
 
 **1A — Bind the run.** In `packages/workflo-schema/src/workflo_schema/contracts/dispatch.py` retain Admission, Policy, Assignment, Lease and Stop. Extend the existing protocol additively with a bounded result carrying source and image digests, profile, exit code, counts, execution times and evidence references (kind, SHA-256, byte count, media type). Correlate through project, run, attempt, generation and lease. Persist derived results under the existing run. Require validated report data before awarding a QA pass to an execution. Treat older protocol summaries as unverified. Update `packages/workflo-schema/scripts/export_dispatch.py` and corresponding consumer types together. Preserve v1 and legacy v2 responses.
 
-**1B — Reject bad assignments.** In `worker/src/workflo_worker_host/control.py`, validate principal, timezone-aware expiry, generation, nonzero SHA and agreement between admission and policy before handoff. Recompute the policy digest. This first change checks internal consistency. The next change must compare image, pool and profile with enrolled local configuration, verify assignment authenticity against an approved key, and revalidate the live lease before starting work. Keep the host teardown credential outside the runner process. In `apps/control-plane/app/api/dispatch.py`, retain signed request checks, replay protection and fencing. Test tampering, stale assignment replay, wrong pool/image, revocation and renewal during work.
+**1B — Reject bad assignments.** In `worker/src/workflo_worker_host/control.py`, validate principal, timezone-aware expiry, generation, nonzero SHA and agreement between admission and policy before handoff. Recompute the policy digest. Compare image, pool, profile, organization and project with independently configured local pins. The control plane signs the canonical Assignment body with a dedicated Ed25519 key; `X-Workflo-Assignment-Key-Id` and `X-Workflo-Assignment-Signature` bind that exact body. The runner must have the matching public key pinned locally and verify the signature before using any assignment field. Idempotent claim replay must return a freshly authenticated response. Production startup refuses an absent, malformed or reused signing key. Keep the host teardown credential outside the runner process. In `apps/control-plane/app/api/dispatch.py`, retain signed request checks, replay protection and fencing. Lease renewal during source acquisition and execution, sequence serialization and key rotation remain separate acceptance tasks.
+
+**Assignment signer configuration.** Generate a dedicated Ed25519 keypair for the control-plane claim signer. Set `RUNNER_ASSIGNMENT_SIGNING_KEY_ID` and `RUNNER_ASSIGNMENT_SIGNING_PRIVATE_KEY_HEX` only in the control-plane secret manager. Provision the corresponding public key and identical key ID in the authorized runner's local trust configuration; do not retrieve the public key dynamically from the assignment being verified. The private key must not reuse JWT, KEK, login-proxy, API-token or receipt-signing material. Missing signer configuration returns `503 ASSIGNMENT_SIGNING_UNAVAILABLE`; it never downgrades to an unsigned assignment. Key overlap/rotation and KMS/HSM custody remain release requirements.
 
 **1C — Start real services.** Use `apps/control-plane/Dockerfile`, `apps/worker-engine/Dockerfile` and the real health and migration checks in `scripts/local_workflo.py`. Add `scripts/qualify_shared_runner.py` with a private temporary environment and isolated databases on the authorized development host. It must start PostgreSQL, dedicated dashboard sessions, authenticated Redis, migration bootstrap, restricted runtime API, dashboard and one enrolled runner. Require production startup checks, /v1/health, a matching claim, two heartbeats at 15-second intervals within the 60-second lease, graceful drain and shutdown. Record image IDs, versions, migration inventory and redacted claim/renewal times. Never use a shared database or delete existing volumes.
 
@@ -79,4 +81,28 @@ Tested implementation `937743e91e0224c1c0bd64b0866124194ecd2f03` on Linux x86_64
 | `python -m pytest -q apps/worker-engine/tests/test_mission.py apps/worker-engine/tests/test_agent_tools.py --tb=short` | 0 | 57 | 0 | 0 |
 | `python -m pytest -q apps/sandbox-executor/tests --tb=short` | 0 | 55 | 0 | 0 |
 
-The baseline accepted the expired response. The regression now rejects twelve mutations of a PostgreSQL-backed assignment. Runner and host messages are simulated. Pytest reported dependency warnings. Docker image startup and real assignment/execution are BLOCKED pending an authorized host. KVM device absent. The proposed scenario drivers and CLI group above are future tasks.
+The baseline accepted the expired response. The regression now rejects twelve mutations of a PostgreSQL-backed assignment. Runner and host messages are simulated. Pytest reported dependency warnings. Docker image startup and real assignment/execution are BLOCKED pending an authorized host. KVM device absent. The `scripts/qualify_shared_runner.py` command now drives one real, owner-authorized development run through the enrolled runner and checks API/Python CLI parity. The broader six-client-scenario harness and browser-driven QA run remain outstanding.
+
+
+## Live shared-run qualification command
+
+After the owner/admin has configured the project policy, enrolled the development runner, and started `workflo-dev-docker-runner` on the authorized Linux host, qualify one actual run from the repository root. Install the Workflo Python CLI in the qualification environment and provide a user access token through the environment; never put a token in shell arguments or evidence files.
+
+```bash
+export WORKFLO_SHARED_TOKEN='<user access token>'
+python scripts/qualify_shared_runner.py \
+  --origin https://<control-plane-origin> \
+  --org <ORG_UUID> \
+  --project <PROJECT_UUID> \
+  --commit <FULL_40_CHARACTER_COMMIT_SHA> \
+  --expect-qa pass \
+  --authorize-execution
+```
+
+The command prints its idempotency key before submission. Preserve that key and pass it back with `--idempotency-key <UUID>` if the submission response is ambiguous; this safely recovers the same admission rather than creating a second run. Use `--expect-qa fail` for a deliberately failing, pinned fixture revision and `--expect-qa inconclusive` for a zero-test/timeout fixture. The command verifies the persisted source/image/report/receipt digests, host teardown acknowledgement, separate execution/QA/trust outcomes, and exact API-versus-Python-CLI run-detail parity. It exits nonzero if any gate is missing.
+
+A successful result proves only the selected development Docker journey. It must still report `trust=unknown` and `strict_production_qualified=false`. It does not replace a browser walkthrough, a real Firecracker/KVM run, independent offline receipt verification, or the production release gates.
+
+## Lifecycle blocker follow-up · 15 December 2026
+
+PR #140's shutdown propagation, event-loop-blocking source staging, timeout-boundary, and completion-fixture findings have focused regression coverage and implementation changes. The local synthetic tests pass; Linux CI and independent review remain pending. Do not start live-run qualification until the P1 shutdown and source-heartbeat fixes pass Linux CI. See the [lifecycle fix evidence report](evidence/SHARED-QA-LIFECYCLE-20261215/REPORT.md) for exact commands, counts and environment limits.

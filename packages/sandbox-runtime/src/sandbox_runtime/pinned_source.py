@@ -47,13 +47,21 @@ def _excluded(path: str) -> bool:
     )
 
 
-def materialize_pinned_source(repo: Path, commit: str, dest: Path) -> LocalSnapshot:
+def materialize_pinned_source(
+    repo: Path,
+    commit: str,
+    dest: Path,
+    *,
+    cancel_event: threading.Event | None = None,
+) -> LocalSnapshot:
     """Read tracked blobs, never a checkout, smudge filter, hook or remote fetch.
 
     The local object database is a developer-controlled input. Ignore Git
     environment overrides and replacement refs; never copy .git into the guest.
     """
     validate_revision(commit)
+    if cancel_event is not None and cancel_event.is_set():
+        raise SourceRejected("source acquisition cancelled")
     env = {
         key: value for key, value in os.environ.items() if not key.startswith("GIT_")
     }
@@ -81,20 +89,45 @@ def materialize_pinned_source(repo: Path, commit: str, dest: Path) -> LocalSnaps
             stdin=subprocess.DEVNULL,
         ) as process:
             timer = threading.Timer(min(remaining, 30), process.kill)
+            watcher_stop = threading.Event()
+
+            def stop_on_cancel() -> None:
+                if cancel_event is None:
+                    return
+                while not watcher_stop.wait(0.05):
+                    if cancel_event.is_set():
+                        try:
+                            process.kill()
+                        except OSError:
+                            pass
+                        return
+
+            watcher = threading.Thread(
+                target=stop_on_cancel,
+                name="workflo-source-cancel",
+                daemon=True,
+            )
             timer.start()
+            watcher.start()
             try:
                 assert process.stdout is not None
                 data = process.stdout.read(limit + 1)
+                if cancel_event is not None and cancel_event.is_set():
+                    raise SourceRejected("source acquisition cancelled")
                 if len(data) > limit:
                     process.kill()
                     raise SourceRejected("Git output exceeds source size limit")
                 if process.wait():
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise SourceRejected("source acquisition cancelled")
                     raise SourceRejected(
                         f"could not read pinned Git revision ({args[0]}); fetch or verify it locally first"
                     )
                 return data
             finally:
                 timer.cancel()
+                watcher_stop.set()
+                watcher.join(timeout=1)
                 timer.join()
 
     # Git normally walks up to a parent worktree if the configured root is missing.
@@ -108,6 +141,8 @@ def materialize_pinned_source(repo: Path, commit: str, dest: Path) -> LocalSnaps
     files = []
     bytes_total = 0
     for record in listing.split(b"\0")[:-1]:
+        if cancel_event is not None and cancel_event.is_set():
+            raise SourceRejected("source acquisition cancelled")
         header, path_raw = record.split(b"\t", 1)
         mode, kind, oid, size = header.decode("ascii").split()
         path = validate_source_path(path_raw.decode("utf-8"))
@@ -130,6 +165,8 @@ def materialize_pinned_source(repo: Path, commit: str, dest: Path) -> LocalSnaps
     try:
         manifest = []
         for path, mode, oid, size in sorted(files):
+            if cancel_event is not None and cancel_event.is_set():
+                raise SourceRejected("source acquisition cancelled")
             data = git("cat-file", "blob", oid, limit=size)
             if data.startswith(
                 (
@@ -166,6 +203,7 @@ def stage_assigned_source(
     root: Path,
     scratch: Path,
     policy_digest: str,
+    cancel_event: threading.Event | None = None,
 ) -> Iterator[tuple[Path, LocalSnapshot]]:
     """Stage a preflighted development claim from one host-configured local root.
 
@@ -173,6 +211,8 @@ def stage_assigned_source(
     Never turn the repository string from the wire into a path or a remote.
     """
     request = assignment.request
+    if cancel_event is not None and cancel_event.is_set():
+        raise SourceRejected("source acquisition cancelled")
     if (
         not root.is_absolute()
         or root.is_symlink()
@@ -192,7 +232,11 @@ def stage_assigned_source(
         raise SourceRejected("source lease expired")
     with TemporaryDirectory(prefix="wf-source-", dir=scratch) as workspace:
         dest = Path(workspace) / "repo"
-        snapshot = materialize_pinned_source(root, request.commit, dest)
+        snapshot = materialize_pinned_source(
+            root, request.commit, dest, cancel_event=cancel_event
+        )
+        if cancel_event is not None and cancel_event.is_set():
+            raise SourceRejected("source acquisition cancelled")
         if expiry <= datetime.now(UTC):
             raise SourceRejected("source lease expired during acquisition")
         yield dest, snapshot
