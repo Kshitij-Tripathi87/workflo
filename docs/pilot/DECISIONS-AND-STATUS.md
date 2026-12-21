@@ -368,3 +368,45 @@ This is not production security, KVM, M1 or release acceptance. P3 is not comple
 P3.5 must expose BL-02, whose P5.7 implementation remains blocked by C2 plus
 specific written C3 authorization and independent review. P2/C2 reconciliation,
 scans/SBOMs, scripts/provenance and compatible-mode cgroup follow-ups remain open.
+
+## Documentation integration note — not an owner decision (2026-12-21)
+
+Recorded at the owner's request during integration of three externally
+prepared documents into this tree at baseline
+`c3c8441cd913269363d3a966f160391edabce831`. This entry records facts about
+the tree; it is **not** a PILOT decision, acceptance, or authorisation,
+and it changes no gate status.
+
+- Integrated docs: `docs/product/WORKFLO-PRODUCT-ARCHITECTURE-RUN-GUIDE.md`,
+  `docs/architecture/WORKFLO-WORKFLOWS-AGENT-FLOWS-AND-AUTOMATIONS.md`,
+  `docs/business/FINAL-PLAN-CUSTOMERS-SECURITY-AND-SCALE.md`, each carrying
+  an integration note marking corrections made against HEAD.
+- **Agents catalogue corrected.** The four stage names used in earlier
+  external mockups (Test Runner, Security Prober, Isolation Canary,
+  Receipt Signer) are retired. The governed catalogue is six closeout
+  responsibilities of one deterministic runtime; only the Admission
+  Inspector (`admission-inspector@1.0.0`) is an implemented profile. The
+  production dashboard has no Agents screen by design (mission panel in
+  Runs detail only). The preview console's AI & Agents page was aligned.
+- **Writer authority stated once.** `AGENTS.md` under PILOT-007 remains the
+  sole authoritative staffing statement (Codex CLI sole production
+  writer; ChatGPT (GPT-6) review-only). Older staffing documents are
+  historical and banner-marked superseded.
+- **Status clarification.** Sprint Day 3 is evidenced in-tree
+  (`evidence/SPRINT-DAY-3/`, 14 December, LOCAL_INTEGRATION_TESTED), with
+  follow-on packets 14–15 December. **Days 4–6 of the closeout and any
+  19 December release-candidate decision are not recorded in this
+  repository**; that outcome is unknown here and is not inferred. This log
+  (last entry PILOT-013, 2 December) is stale relative to the evidence
+  folders and should be brought current by the owner/implementer under the
+  normal process.
+- **ToolGateway defects closed.** Redirect revalidation and bounded
+  incremental file hashing are implemented in `agent_tools.py` at HEAD;
+  independent security review of the boundary remains outstanding.
+- **Draft Gate 1 contract prepared:**
+  `docs/pilot/contracts/GATE-1-REAL-RUN-LOOP-CONTRACT.md` (DRAFT,
+  NOT_STARTED; owner decisions D1–D5 open). Drafting it authorises no
+  implementation.
+- Unchanged: production **NO-GO**; Gate B Firecracker/KVM not passed;
+  `P4_ACCEPTANCE.md` Gates 4–5 (real-model acceptance) unproven at HEAD,
+  Gates 1–3 proven only at `bdf686e`; deep/aggressive tiers not accepted.

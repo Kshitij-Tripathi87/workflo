@@ -645,6 +645,39 @@ function Console() {
                 calls. The checker validates every selected file regardless of
                 order.
               </p>
+              <h3>Governed agent roles</h3>
+              <p>
+                One deterministic runtime, not a fleet of agents. Only the
+                Admission Inspector is an implemented profile today; the
+                production dashboard shows missions only inside Runs detail,
+                with no standalone Agents screen.
+              </p>
+              <ul>
+                <li>
+                  <b>Mission Supervisor</b> — builds and sequences the admitted
+                  mission (deterministic service). Implemented.
+                </li>
+                <li>
+                  <b>Admission Inspector</b> — admission_consistency_v1,
+                  read-only. Implemented profile admission-inspector@1.0.0.
+                </li>
+                <li>
+                  <b>Source Ingestor</b> — exact-revision acquisition through
+                  an approved adapter. Planned; no profile yet.
+                </li>
+                <li>
+                  <b>Test Executor</b> — runs the fixed approved profile in
+                  the development runner. Planned as a governed profile.
+                </li>
+                <li>
+                  <b>QA Reconciler</b> — deterministic QA classification over
+                  validated evidence. Planned; no profile yet.
+                </li>
+                <li>
+                  <b>Evidence Collector</b> — hashes, binds and persists
+                  outputs. Partial; host collection exists, no profile yet.
+                </li>
+              </ul>
               <h3>Recent decisions</h3>
               {runs.filter(r => r.activity?.calls).map(row)}
               {!runs.some(r => r.activity?.calls) && (

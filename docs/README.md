@@ -27,6 +27,15 @@ Read them in this order:
 - Execution, QA and Trust remain separate results.
 - The current docs PR is a draft documentation change. It does not merge, deploy, release or change application code.
 
+## Product guide, workflows and final plan (integrated 21 December 2026)
+
+Integrated and re-baselined against `main` at `c3c8441` (each file carries an integration note marking corrections):
+
+1. [Product, Architecture and Run Guide](product/WORKFLO-PRODUCT-ARCHITECTURE-RUN-GUIDE.md) — why/what/for whom, system design, AI architecture, corrected agent catalogue (six closeout responsibilities; only Admission Inspector implemented), ToolGateway, repo map, exact local run steps, and status (Day 3 evidenced; Days 4–6 / release-candidate decision unrecorded). States the PILOT-007 writer authority once, pointing at `AGENTS.md`.
+2. [Workflows, Agent Flows and Automations](architecture/WORKFLO-WORKFLOWS-AGENT-FLOWS-AND-AUTOMATIONS.md) — W/A/C/T workflow catalogue with Mermaid diagrams and as-built statuses at HEAD.
+3. [Final Plan, Customers, Security and Scale](business/FINAL-PLAN-CUSTOMERS-SECURITY-AND-SCALE.md) — six-gate plan (Gate 0–5), customer motion, enterprise security order, scale design. Competitive claims are an unverified 20 December 2026 scan; re-check before external use.
+4. [Gate 1 contract (DRAFT)](pilot/contracts/GATE-1-REAL-RUN-LOOP-CONTRACT.md) — real run loop, honestly labelled development-only; NOT_STARTED, owner decisions D1–D5 open.
+
 ## Existing specifications and decisions
 
 The A-to-Z plan is additive and consolidates current intent. It does not silently supersede accepted ADRs or claim historical blueprints as current implementation evidence.
