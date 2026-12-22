@@ -1,75 +1,213 @@
-<!-- BEGIN:turborepo-agent-rules -->
+# WORKFLO: AGENTS.md (Cortex Agent Specification)
 
-# This is NOT the Turborepo you know
+| Field | Value |
+|---|---|
+| Document | AGENTS v1.0 (Pilot) |
+| Scope | Product agents, development-agent roles, tools, budgets, communication, auditing |
+| Companion | PRD.md, DESIGN.md, TECH_STACK.md, CONTEXT.md |
 
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+> Assumption to confirm: Cortex is the name of Workflo's agent orchestration layer. If it means something else, stop and ask before implementing. The Agent Runtime already exists and is reported Linux-verified. Map it in STATUS.md and reconcile by ADR; do not silently rewrite it.
 
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+## 1. The one rule
 
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->
+**Agents interpret, probe, and explain. Deterministic code decides.** Agent output never determines run status, signature validity, isolation, teardown, or evidence completeness. Removing agents must not change deterministic verdicts.
 
-# Workflo engineering rules — autonomous single-agent pilot
+## 2. Taxonomy
 
-The controlling instruction is:
-- docs/agent-workspace/WORKFLO-PILOT-MASTER-CONTEXT.md
+### Product agents
 
-The owner has granted standing authorization to execute the in-scope Workflo pilot without per-task or per-phase approvals. Read the master context first, then inspect only the source specifications and ADRs relevant to the current work. Do not stop to ask “should I proceed?”, request approval of routine implementation plans, or wait for a second AI agent.
+| Agent | Purpose | Model | Authority | Priority |
+|---|---|---|---|---|
+| Probe Agent | Boot/profile app, check health, probe endpoints/logs, report observations | Yes, through Gateway | Advisory and evidence producer | P0 |
+| Explain Agent | Explain verifier output in plain language | Optional; template fallback required | Interpretation only | P1 |
+| Triage Agent | Group/rank failures | Optional | Advisory | P2, cut first |
 
-The Pilot Master Context supersedes the former fixed five-model staffing and per-model allocation for this pilot. Owner decision PILOT-007 (30 November 2026): the single production implementation agent is the Codex CLI agent defined in docs/pilot/EXECUTION-RUNBOOK.md, and ChatGPT (GPT-6) is the review-only independent reviewer. No other agent makes production-code changes. Execution follows docs/pilot/IMPLEMENTATION-MASTER-PLAN.md and docs/pilot/EXECUTION-RUNBOOK.md. Automated tests/CI are the default feedback loop. Use targeted independent review only when risk warrants it. The USD 7.50 total model/API ceiling and USD 0.75 owner-controlled reserve remain in force unless the owner changes them.
+### Deterministic components (not agents)
 
-One capable implementation agent owns the complete pilot outcome. It performs all work previously split across:
-- architecture and integration planning;
-- native CLI and API/connector implementation;
-- runner, source acquisition and Firecracker integration;
-- security, privacy and adversarial testing;
-- packaging and distribution validation;
-- dashboard/browser/accessibility work after its dependency gates;
-- integration, regression, defect repair, evidence and release-readiness reporting.
+Orchestrator, isolation enforcer/read-back verifier, evidence ledger, teardown verifier, receipt builder/signer, Python/browser verifier, Privacy Gateway, and policy engine.
 
-There is no mandatory specialist-agent roster or parallel production writers. Codex CLI remains the sole production writer. ChatGPT (GPT-6) is review-only and must independently review Tier-3 security changes (including auth, RLS, source custody, sandboxing, egress, credentials and signing); the human/security review required by the execution runbook remains mandatory. The implementer must not self-approve, and the independent reviewer must not make production-code changes. The implementation agent authors code and tests, then verifies through automated tests, independent verifier processes, host-side teardown evidence and offline receipt verification.
+### Development-agent roles
 
-## Standing authorization — proceed without routine approvals
+Architect: docs/ADR/STATUS only; no runtime code. Implementer: one day-plan task, test-first for security, small changes. Adversarial Tester: fixtures/tests, not product fixes in same change. Security Reviewer: reviews sensitive diffs, does not approve own implementation. Docs/QA: docs and clean-machine validation; no unsupported claims. All follow CONTEXT.md and hand off through STATUS.md, docs/adr, day logs, and PR template.
 
-The agent is authorized to do the following without asking again:
-1. Inspect the repository, Git history, docs, code and tests relevant to the Workflo pilot.
-2. Make normal technical and architecture decisions consistent with accepted ADRs and this master context.
-3. Resolve proposed-ADR details for the pilot using narrow, backward-compatible and fail-closed interpretations; record rationale in a Pilot Decision Log. Do not claim that a Proposed ADR has formally changed status.
-4. Create, edit and remove ordinary task-owned source, test and documentation files as required by the pilot.
-5. Install ordinary development dependencies and toolchains in the development environment.
-6. Run shell commands, formatters, linters, type checks, unit tests, integration tests, CI workflows and security/adversarial tests.
-7. Diagnose failures, make fixes and rerun the exact failing tests.
-8. Continue from one implementation phase to the next when the prior technical objective is met.
-9. Create a task branch, commit and push that branch, and create/update a PR as the normal delivery path.
+## 3. Placement and lifetime
 
-Do not ask for approval for routine code changes, plan updates, test runs, test fixes, contract fixture creation, safe implementation decisions, refactoring confined to pilot paths, or proceeding to the next in-scope task. Make the safest compatible choice, record it, and continue.
+Proposed topology: host runner has Orchestrator, Cortex controller, policy/tool bridge, Privacy Gateway, and host-side evidence ledger. Sandbox has target app/tests and a restricted tool executor; no direct egress.
 
-The agent must still obey these hard boundaries:
-- Never exceed the USD 7.50 model/API cap or spend the USD 0.75 owner-controlled reserve.
-- Never invent access to private repositories, KVM infrastructure, credentials, signing keys or cloud accounts. Use only access already available to the authorized workflow.
-- Never expose customer source, secrets, signing material or credential stores to unapproved tools/providers.
-- Never weaken mandatory security, privacy, tenant-isolation, evidence or release gates to obtain a pass.
-- Never convert a missing prerequisite or skipped test into a pass.
-- Do not change GitHub administration/permissions, alter production data, rotate/delete production credentials, publish a release, deploy to production or perform destructive external operations under this mandate.
-- Do not merge to main. Keep work on the task branch and update the PR; implementation must not stop while a PR is pending.
+Decision loop is proposed host-side and must be compared with existing runtime on Day 1. Sandbox holds only tool executor; no model credentials or gateway route. Agent state is in controller memory, persisted only as evidence. Agent begins in AGENT stage and ends before teardown. Explain runs after execution on verifier output only.
 
-If an essential external prerequisite is unavailable (for example, no authorized /dev/kvm host), record the exact blocker, complete all independent work, and continue with non-blocked tasks. Do not ask a routine approval question or substitute a mock for real acceptance.
+## 4. Probe Agent contract
 
-## Mandatory repository rules
+Input is typed and minimized: run ID, framework (FastAPI/Express), app base URL/health path/status, discovered endpoint list, sanitized truncated recent logs, test summary, and budgets (defaults below). Never supply source, diffs, env vars, secrets, full tree, or lockfiles.
 
-1. Workflo product boundaries in PRODUCT_BOUNDARIES.md and accepted ADRs take precedence over model suggestions.
-2. One active production implementation agent at a time. No specialist model split or concurrent writers.
-3. Do not move, rename or delete major source directories as cleanup. Such migrations are outside routine pilot edits; preserve existing working paths unless a separately documented migration is essential.
-4. Firecracker/KVM is the only strict production execution boundary under ADR-0022. Docker and bwrap/namespace execution are development/CI only. No fallback.
-5. ADR-0024 is Accepted and selects Go for the native CLI and incremental customer-runner migration. Do not reopen Rust-vs-Go or create a parallel Rust CLI. Proposed ADRs retain their formal status; use scoped pilot decisions without pausing for repeated ratification.
-6. Never expose secrets, customer data, signing key material or credential stores to an agent or external model provider.
-7. Do not disable, skip, soften or mark continue-on-error for mandatory security or release gates.
-8. A model-generated claim is not test evidence. Record actual commands, exit codes, pass/fail/skip counts and artifact identities.
-9. Do not claim that a development namespace run proves production microVM isolation, or that a signed receipt proves defect-free code.
-10. Do not exceed the USD 7.50 model/API ceiling; the USD 0.75 reserve is unavailable without a later explicit budget change.
-11. Keep commits and pushes on the task branch. Do not merge to main, deploy, publish or modify production systems under this mandate.
-12. Do not recreate marketing-site or website code in Workflo. apps/dashboard/ is the product UI; website sources are maintained separately.
+Allowed: bounded HTTP probes against discovered/policy-listed paths; read sanitized app stdout/stderr; health and latency checks; list stage-7 endpoints; record evidence note; finish with findings. Forbidden: arbitrary file access, shell/process creation, arbitrary network, source access, modifying app/tests/evidence, or model input outside typed schema. Tool bridge enforces these rules; prompts are not a security boundary.
 
-## Scope and status honesty
+Each finding has ID, severity, title, observation, evidence references, and confidence. Findings without at least one ledger reference are dropped and counted.
 
-Use NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, MOCK_TESTED, LOCAL_INTEGRATION_TESTED, REAL_KVM_TESTED, OFFLINE_VERIFIED, PILOT_COMPLETE and BLOCKED accurately. Record exact evidence and limitations. A model claim is not a test result.
+## 5. Explain Agent
+
+Input is immutable verifier JSON plus receipt metadata only; no source or logs. Output starts with “Interpretation (not proof):”, is length-capped, and repeats all failed, indeterminate, incomplete, unverified, or reduced-enforcement items without softening them. No tools. Model only through Gateway. Deterministic template fallback is required; text is stored separately and never merged into verdict.
+
+## 6. Tool interface
+
+Controller-to-bridge calls are in-process. Bridge-to-sandbox executor uses one-request/one-response JSON over a Unix socket, the only IPC channel.
+
+Request envelope: version, run_id, call_id, sequence, agent, tool, args, deadline. Response: version, call_id, status (ok/denied/error/timeout), denial reason, result, result hash, truncation flag. Reject unknown schema fields.
+
+| Tool | Runs where | Policy |
+|---|---|---|
+| http_probe | Executor to app loopback | Discovered/allowlisted path, method/body limits, timeout |
+| read_app_log | Executor | App stdout/stderr only; byte/line caps and scrubbing |
+| get_health | Executor | Fixed profile health path |
+| list_endpoints | Controller | Static stage-7 discovery |
+| record_note | Controller | Capped evidence note; no side effects |
+| finish | Controller | Ends loop |
+
+No shell, arbitrary file, write, or arbitrary network tool. A new tool requires ADR, policy entry, denial test, and evidence mapping.
+
+For every call: validate schema; check identity/allowlist; check budget; check arguments; write pre-call ledger record with args hash; execute; scrub/truncate; write post-call status/result hash; return. Denials are logged and counted.
+
+## 7. Communication and model use
+
+Orchestrator passes typed AgentTask; controller calls bridge; bridge calls executor; controller calls Gateway with typed InferenceRequest; result returns as AgentResult + AgentActivity. No agent-to-agent messaging. Outputs flow through stored, hashed artifacts.
+
+One provider/model in ADR. Version prompts under cortex/prompts/<agent>/v<N>.md and record prompt hash. Use fixed low temperature; record seed when supported. Validate structured model responses; one repair attempt, then terminate error. Treat model text as hostile: never form shell/path/SQL from it, and validate every tool call. Prompt injection is expected; bridge policy is the actual defense.
+
+## 8. Budgets and AgentActivity
+
+| Limit | Default |
+|---|---:|
+| Steps | 20 |
+| Tool calls | 40 |
+| Wall time | 300 s |
+| Tokens in + out | 60,000 |
+| Returned bytes per tool | 16 KB |
+| Concurrent sessions per host | 2 |
+| Per-run model cost | Hard cap from API spend policy |
+
+Exceeding any limit ends the agent with budget_exceeded; run continues to teardown. AgentActivity records agent, prompt hash, model, calls (sequence/tool/args hash/status/result hash), denials/reasons, budgets, termination, findings/evidence refs, token/cost data, and Gateway request/response hashes. Ledger call count must equal tool_calls + denied_calls; mismatch means evidence incomplete.
+
+## 9. Failure behavior
+
+| Situation | Required behavior |
+|---|---|
+| Gateway unreachable | gateway_unavailable; deterministic run continues; receipt says agent unavailable |
+| Invalid JSON twice | error; no findings |
+| Tool denied | Log/count; return denial; continue |
+| Budget exceeded | Terminate; preserve findings as partial |
+| More than 5 forbidden denials | Terminate; flag agent_policy_violation |
+| Executor crashes | error; teardown proceeds; evidence notes loss |
+| Evidence write fails | Mark evidence incomplete |
+
+## 10. Agent tests
+
+Test allowlist/path denials and logging; step/call/token/time budgets; ledger parity; prompt-injection fixture; no-agent verdict invariance; privacy canaries; explain on/off/failing invariance; dropping findings without evidence refs; Gateway outage behavior.
+
+## 11. Hard prohibitions
+
+1. Agent output never determines verdict.
+2. No shell, arbitrary file, or arbitrary network access for agents.
+3. Never pass source to a model.
+4. Never put model credentials or signing key in sandbox.
+5. Never merge agent text into verified-fact receipt fields.
+6. Never continue as isolated after isolation failure.
+7. Never mark evidence complete or cleanup verified without checks.
+
+
+## Appendix A. Probe task and result examples
+
+The controller provides only allowlisted, sanitized data. Fields such as source files, diffs, environment variables, secrets, dependency lockfiles, and full file trees are forbidden.
+
+~~~json
+{
+  "run_id": "...",
+  "framework_profile": "fastapi",
+  "app": {
+    "base_url": "http://127.0.0.1:PORT",
+    "health_path": "/health",
+    "start_status": "healthy"
+  },
+  "discovered_endpoints": [{ "method": "GET", "path": "/items" }],
+  "recent_logs": "sanitized, truncated, size-capped text",
+  "test_summary": { "passed": 0, "failed": 0, "failures": ["sanitized title"] },
+  "budgets": {
+    "max_steps": 20,
+    "max_tool_calls": 40,
+    "max_seconds": 300,
+    "max_tokens": 60000
+  }
+}
+~~~
+
+~~~json
+{
+  "agent": "probe",
+  "run_id": "...",
+  "findings": [{
+    "id": "F-001",
+    "severity": "info",
+    "title": "short",
+    "observation": "what was observed",
+    "evidence_refs": ["ledger_seq:123"],
+    "confidence": "medium"
+  }],
+  "stats": {
+    "steps": 0,
+    "tool_calls": 0,
+    "denied_calls": 0,
+    "tokens_in": 0,
+    "tokens_out": 0
+  },
+  "termination": "completed"
+}
+~~~
+
+Every finding needs a ledger evidence reference. The controller drops findings without references and increments a counter.
+
+## Appendix B. Tool message envelopes
+
+One request and one response are exchanged synchronously. Unknown fields are rejected.
+
+~~~json
+{
+  "v": 1,
+  "run_id": "...",
+  "call_id": "uuid",
+  "seq": 17,
+  "agent": "probe",
+  "tool": "http_probe",
+  "args": { "method": "GET", "path": "/items", "headers": {}, "body": null },
+  "deadline_ms": 5000
+}
+~~~
+
+~~~json
+{
+  "v": 1,
+  "call_id": "uuid",
+  "status": "ok",
+  "denial_reason": null,
+  "result": {},
+  "result_hash": "sha256:...",
+  "truncated": false
+}
+~~~
+
+The bridge validates schema, agent/tool authorization, budgets, and arguments before execution. It records a pre-call entry with args hash, then scrubs/truncates output and records status/result hash. Denials at policy or argument checks also produce ledger entries.
+
+## Appendix C. Prompt and audit rules
+
+Prompts are versioned at cortex/prompts/<agent>/v<N>.md; record prompt hash in AgentActivity. Temperature is fixed and low; record seed when provider supports it. Validate model JSON against schema; permit one repair attempt, then terminate as error. Treat all model text, app responses, and logs as hostile input. Prompt-injection resistance comes from enforced bridge policy, not prompt wording.
+
+AgentActivity includes tool call sequence/tool/args hash/status/result hash; denied counts/reasons; used and allowed budgets; termination; findings/evidence references; model/token/cost details; and Gateway request/response hashes. Ledger call count must equal tool_calls + denied_calls or evidence is incomplete.
+
+## Appendix D. Invariance and failure tests
+
+- With agents disabled, deterministic status and flags are identical except agent section.
+- Gateway outage yields gateway_unavailable while the deterministic run continues.
+- Explain enabled, disabled, or failing never changes verifier result.
+- Agent cannot use a forbidden tool after prompt injection.
+- More than five forbidden denials terminates agent and sets agent_policy_violation.
+- Evidence write failure marks evidence incomplete.
+
+
