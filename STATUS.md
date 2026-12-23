@@ -127,6 +127,27 @@ Ordered by severity. IDs are stable and are the candidate list for Day 2's "one 
 
 Minor: stdout pollution by the supervisor-fallback line (noted under CLI); evidence hash ignores file names (SRC-03).
 
+### Day-2 Phase-6 triage — final list of open gaps (2026-12-22, branch `arena/d5076287-workflo`)
+
+Plan Day 2 acceptance: "Each open gap has a test that fails while the gap exists. Final list of open gaps." All four gaps were re-read in source and triaged; every open sub-gap now has a red test in `packages/sandbox-runtime/tests/test_phase6_gap_triage.py`.
+
+| # | Phase-6 gap | Verdict | Open sub-gaps (Day 4-5 work) | Failing test (red today) |
+|---|---|---|---|---|
+| 1 | Landlock ABI | **Partially fixed** — ABI masking (`landlock.py`), hardened refusal of unsupported kernels (`supervisor.py:550-571`), ABI reported by `doctor` | **GAP-09 open:** receipt attestation is derived from workload-writable `artifacts/landlock-status-*.json` (`bwrap.py:110,120` bind artifacts RW and the wrapper writes status there) — no host-observed confirmation channel. ADR-0008 (unsupported-ABI policy) still unwritten | `test_landlock_attestation_fails_closed_on_workload_status_only` |
+| 2 | nftables scope | **Open** | No read-back after `nft -f` (`_setup_egress_blocking`; SEC-004 / CONTEXT §9 read-back rule); fixed `10.200.0.0/24` shared by every run (GAP-06 — blocks the plan's Day-10 concurrency); `_kill_stale_dnsmasq` kills any holder of the shared `host_ip:53`; IPv6 filtering never exercised | `test_nftables_rules_read_back_after_apply`, `test_network_addresses_scoped_per_run`, `test_kill_stale_dnsmasq_spares_other_run` |
+| 3 | cgroup attach failure | **Partially fixed** — pre-exec join gates exec (`bwrap.py:196-203`: `echo $$ > cgroup.procs && exec`), hardened mode aborts on attach failure | Default pilot path (`security_mode=compatible`, what `workflo run` uses) records and continues — **conflicts with PRD SEC-005 (P0, never-cut) and plan Day 4; plan/PRD win for the pilot, F-5 needs an ADR amendment in the fix PR**. **GAP-10 open:** `register_process("test")` attaches an already-reaped PID (ESRCH) after the workload finished → every healthy receipt reports `cgroup_attached: false` although the pre-exec join enforced limits | `test_injected_cgroup_attach_failure_aborts_default_run`, `test_receipt_ignores_esrch_on_reaped_workloads` |
+| 4 | teardown / kill | **Partially fixed** — cgroup drain (F-9) works when reached; verified on all completed audit runs | **GAP-05 open:** every timeout handler (`workloads/test.py:77-82`, agent, browser, supervisor probes) calls `proc.kill()` (direct child only) then `communicate()` **with no timeout**, freezing the orchestrator thread — and the event loop with it — on pipes held by orphaned descendants; teardown never runs (audit: `--timeout 15` → 1682 s) | `test_timeout_kills_whole_process_tree` |
+
+**Evidence (Day 2, this host):**
+- `pytest packages/sandbox-runtime/tests/test_phase6_gap_triage.py` → **7 failed, 0 passed** (~12 s); every failure message names its gap (GAP-09/06/05/10, SEC-004/005).
+- Full runtime unit suite (integration/adversarial excluded): **7 failed, 319 passed, 1 skipped** — only the new tests are red; the existing suite is untouched and green.
+- The timeout test's watchdog runs **outside** the event loop (worker thread + deadline) because GAP-05 freezes the loop itself — the same reason the real CLI hung for 1682 s.
+
+**Companion changes required in the Day-4/5 fix PRs (not made today; Security Reviewer pass):**
+- `test_landlock_status_files_aggregate_into_attestation` (`test_supervisor_receipt.py`) enshrines today's "workload-writable status file is trusted" behavior; it must be updated together with Gap 1's fix (its setup has no host-observed channel, so post-fix it must flip to fail-closed).
+- F-5 compatible-mode design (`register_process` docstring, spec §5.3) vs PRD SEC-005 — record the resolution as an ADR amendment.
+- GAP-01/02/03 (host code execution, forged test counts, false SUCCESS) are **not** Phase-6 gaps; scheduling proposal in `docs/backlog.md` — Gate 1 fails on them unless fixed by Day 7.
+
 ## 5. Source-only findings (read, not run — unverified at runtime)
 
 - **SRC-01:** `success` in a receipt means teardown was verified, not that tests passed; preflight failures exit 1 (findings) and supervisor exceptions exit 2 (policy blocked) (`exit_codes.py` semantics).
@@ -212,19 +233,27 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 11. **npm CLI:** TECH_STACK marks "Existing Workflo CLI via npm" [E] — package exists but was never exercised here (Unknown).
 12. **EC2 baseline:** PRD FR-002 wants `doctor` output matched to an EC2 STATUS baseline — EC2 not up (owner action, §8).
 
-## 8. Day-1 acceptance checklist
+## 8. Acceptance checklists
 
+### Day 1 (executed 2026-12-22)
 - [x] Audit performed; this file covers every component in the tree (§3), with evidence (§1–§4) and conflicts recorded (§7).
 - [x] Five pilot docs landed at repo root per C1; PRD §14 and DESIGN §15 open questions answered (§7A); doc-vs-repo mismatches listed (§7B).
 - [x] `workflo doctor` reports Landlock, cgroup v2 and nftables — on the **audit host** (§1).
 - [ ] EC2 host up and `workflo doctor` re-run there — **owner action needed** (AWS credentials are not available to this session; never post them in chat).
 - [ ] AWS budget alerts at $50 and $80 live — **owner action needed** (AWS console).
 - [ ] Model API spend cap in place before Day 8 — currently no cap exists (SRC-04).
-- [ ] No runtime code changed today (audit only) — true at time of writing.
+- [x] No runtime code changed on Day 1 (audit only).
+
+### Day 2 (executed 2026-12-22, plan date 12-24)
+- [x] Which of the 4 Phase-6 gaps remain open — established from source; final list in §4 "Day-2 Phase-6 triage".
+- [x] Each open gap has a test that fails while the gap exists — 7 tests, all red for the right reason (`test_phase6_gap_triage.py`; runtime unit suite 7 failed / 319 passed, only the new file red).
+- [x] Existing suite untouched — no existing test modified, skipped or loosened.
+- [x] Companion changes for the fix PRs recorded (§4 triage notes + `docs/backlog.md`).
 
 ## 9. Next steps
 
 1. ~~Owner decisions on C1–C5~~ — C1–C4 decided and recorded (§7); C5 left open.
-2. Day 2: add one failing test per open GAP (start with GAP-01/02/03 — the three Gate-1 blockers), smallest change first, real-kernel verification, docs + this file updated in the same change.
-3. Rebuild the audit harness (`/tmp/audit`, `/opt/workflo` venv + runtime image) with the §1 commands before any new runtime test — the environment reset wiped it.
-4. Unread at time of writing (source-only until read): control-plane auth/dispatch internals, `apps/dashboard` pages, `packages/npm-workflo`, `action.yml`, `docs/pilot/SHARED-QA-WORK-ORDER.md`, PR #139 plan docs, master-context §18 middle (read was truncated).
+2. ~~Day 2: one failing test per open Phase-6 gap~~ — done (§4 triage). Next: **Day 3** — Linux CI de-flake (premise conflict C5: main is green), partner outreach (10+ candidates), then Days 4-5 fix the triaged gaps against the red tests (Security Reviewer pass for the F-5/SEC-005 conflict).
+3. Schedule GAP-01/02/03 (audit criticals, never-cut paths) per `docs/backlog.md` — Gate 1 fails on them unless fixed by Day 7.
+4. Rebuild the audit harness (`/tmp/audit`, runtime image, bwrap/dnsmasq) with the §1 commands before any real-kernel gate run — the environment reset wiped it; the Day-2 tests above run without it.
+5. Unread at time of writing (source-only until read): control-plane auth/dispatch internals, `apps/dashboard` pages, `packages/npm-workflo`, `action.yml`, `docs/pilot/SHARED-QA-WORK-ORDER.md`, PR #139 plan docs, master-context §18 middle (read was truncated).
