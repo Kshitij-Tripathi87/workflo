@@ -63,6 +63,20 @@ The shim wraps `sandbox_runtime.network.build_nftables_rules` and swaps `table i
 - **CI (GitHub, `main` at `c3c8441`): Verified green.** Every push workflow succeeded (CI, CD, Security Scan, Architecture Review, Workflo QA, linux-gate); nightly Workflo QA green through 2026-12-22. `linux-gate` last 40 runs (12-15 → 12-21): 34 success, 6 cancelled, 0 failed. **This contradicts the plan's "Linux CI: partial or flaky" premise** and already meets Day 3's "3 consecutive green security runs" on `main`.
 - Open PRs #142–#152 are all Dependabot; linux-gate passed on each. Remote branch `arena/ad952c54-workflo` (`e677116`, pushed 2026-12-21) = this baseline + 1 docs commit (Gate-1 contract draft, FINAL-PLAN, product/architecture guides, DECISIONS integration note). Not merged here; this session works only on its own branch.
 
+## 2A. Day-3 (2026-12-23): CI reconciliation + 3 consecutive green security runs
+
+**C5 resolved with data — the "partial/flaky" premise does not hold in the current era:**
+- `linux-gate` all-time: 273 success / 240 cancelled / 58 failure. **Last failure before our Day-2 tests: 2026-12-04** (`impl/p3-postgres` branch); between 12-15 and 12-22 `main` had **zero failures**.
+- The 6 "cancelled" runs in the Day-1 audit window are **concurrency cancellations, not flakiness**: `linux-gate.yml` sets `concurrency: group workflow-ref, cancel-in-progress: true`; five of them are a cluster of rapid pushes on 12-15 (10:05→10:30) that superseded each other, plus one on 12-22.
+- **Current red is ours and only ours:** at `f17256f` every workflow is green except `linux-gate`. Step forensics (jobs API): "Agent-layer unit suites" **failed** (the Day-2 triage tests — `pytest packages/sandbox-runtime/tests --ignore integration -x`), then a cascade: "Assert unit suite executed" failed → **"Linux integration gate (root, real namespaces)" SKIPPED** → "Assert integration gate executed" failed → receipt-bundle collect/verify failed. The "Namespaces golden run" step itself **passed**. All other workflows at `f17256f` (CI, CD, Security Scan, Architecture Review, QA, Worker Engine, CLI) succeeded.
+- **Implication:** until the Day-4/5 fixes turn the triage tests green, CI's kernel-level integration gate does not run (masked by the unit `-x`). Backlog **BL-C** proposes making that step `if: always()` — it runs *more* tests and greens nothing by itself; founder decision, workflow change not made today.
+
+**3 consecutive green security-suite runs (plan Day-3 acceptance), this host, real kernel 6.1:**
+- Harness rebuilt from scratch after the environment reset: bwrap 0.11.0 (first link against the stale mhiramat libcap 2.25 failed with `bwrap: unknown cap: CAP_BPF`; relinked against system libcap 2.66), dnsmasq 2.92, runtime image at `/opt/workflo/workflo-worker`, fixture repo `/root/wf-fixture` at `6402f6c6` (byte-identical to the Day-1 fixture), IPv4 shim at `/tmp/audit/plugins/wf_ip_shim.py`.
+- Command (each run): `sudo env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/audit/plugins PATH=<venv>:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root python -m pytest -p wf_ip_shim packages/sandbox-runtime/tests/integration -q -p no:cacheprovider`
+- Results: **33 passed / 0 failed** ×3 — 277.98 s, 277.75 s, 277.67 s (logs `/tmp/audit/results/gate-{1,2,3}.log`, ephemeral; totals quoted here). No test quarantined, skipped or loosened; the shim only swaps `table inet`→`table ip` because this kernel lacks `CONFIG_NF_TABLES_INET` (IPv6 filtering still unexercised — BL-05).
+- EC2 run of the same suite remains **owner-blocked** (no AWS credentials in session).
+
 ## 3. Component status
 
 | Component | Where | Status | Evidence / notes |
@@ -187,7 +201,7 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 2. **C2 — Isolation.** ADR-0022 (**Accepted**) permits only Firecracker/KVM microVMs for production runs; Docker and bwrap are dev/CI only, with no fallback. The plan runs partners' code in namespaces on one host. Gate B has not passed and no KVM host is listed. `PRODUCTION-CLOSURE.md` (2026-12-14) says **NO-GO**. The draft Gate-1 contract on `arena/ad952c54-workflo` labels everything `development_only` — one possible reconciliation, not a decision.
 3. **C3 — CLI and dashboard.** ADR-0024 (**Accepted**, 2026-11-28) selects a native Go CLI and blocks substantial dashboard work until the first microVM receipt milestone; the pasted docs keep the Python CLI + npm package and build the dashboard and Inspector on Day 12.
 4. **C4 — Receipt version.** Pasted docs say v3; code emits v4 (`workflo run`) and v5 (`run-dev`).
-5. **C5 — Day-3 premise.** Plan says Linux CI is partial/flaky; `main` is green (§2). Decide whether Day 3 becomes branch-stability work instead.
+5. **C5 — Day-3 premise.** Plan says Linux CI is partial/flaky; `main` is green (§2). Decide whether Day 3 becomes branch-stability work instead. **Resolved 2026-12-23 with data (§2A):** no flakiness in the current era — historical "flakiness" was concurrency cancellations; the only current red is the intentional Day-2 triage tests. No owner decision needed.
 
 ### Decisions (owner, 2026-12-22)
 
@@ -195,7 +209,7 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 - **C2 → development-only.** The namespace pilot proceeds with every receipt/badge labelled `development_only` (draft Gate-1 contract style). ADR-0022 is **not** amended; this entry is the plan-vs-ADR conflict log the choice requires. Any stronger claim waits for Gate B.
 - **C3 → plan wins (pilot scope).** Python CLI + npm package + Day-12 dashboard/Inspector are in scope. ADR-0024 stays Accepted but is **superseded-in-practice for the pilot**; the Go CLI is post-pilot.
 - **C4 → v4.** `packages/workflo-schema` v4 (what `workflo run` emits) is the pilot receipt format; the landed docs' "v3" is stale wording to correct in a later docs pass. `run-dev` v5 stays development-only.
-- **C5 → open.** Not put to the owner; low impact — Day 3 can be re-scoped to branch stability + host-side gate reproducibility when it arrives.
+- **C5 → resolved 2026-12-23 (evidence, §2A):** cancelled runs = `cancel-in-progress` concurrency; zero real failures on `main` since 12-04; current red = Day-2 triage tests only. Day 3 proceeded as planned (CI forensics + 3 green security runs + outreach draft).
 - **Cortex name → assumed confirmed.** The landed AGENTS.md/CONTEXT.md are the founder's own text and use "Cortex" throughout, with an inline note to stop and ask if it means something else. Treated as confirmed for documentation purposes; mapping the existing Agent Runtime onto the Cortex spec still requires an ADR before any code change (AGENTS.md header).
 
 ## 7A. Day-1 open questions — answered from code
@@ -250,10 +264,17 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 - [x] Existing suite untouched — no existing test modified, skipped or loosened.
 - [x] Companion changes for the fix PRs recorded (§4 triage notes + `docs/backlog.md`).
 
+### Day 3 (executed 2026-12-23, plan date 12-25 — running 2 days ahead)
+- [x] Root causes of the "flaky" CI premise found — C5 resolved with run-level data (§2A): concurrency cancellations, zero real failures on `main` since 12-04, current red = intentional triage tests only.
+- [x] Security integration suite run on a real-kernel host — **3 consecutive green runs: 33 passed ×3** (277.98/277.75/277.67 s), no test quarantined, skipped or loosened (§2A).
+- [x] Partner invite list + outreach message drafted — `docs/pilot/outreach-DAY03.md` (12 slots, template, follow-up rules).
+- [ ] Outreach **sent** to ≥10 candidates — **owner action**: the draft needs the founder's names and send button (no mail access in this session).
+- [ ] EC2 run of the same suite — owner-blocked (AWS), folds into the Day-1 EC2 item.
+
 ## 9. Next steps
 
-1. ~~Owner decisions on C1–C5~~ — C1–C4 decided and recorded (§7); C5 left open.
-2. ~~Day 2: one failing test per open Phase-6 gap~~ — done (§4 triage). Next: **Day 3** — Linux CI de-flake (premise conflict C5: main is green), partner outreach (10+ candidates), then Days 4-5 fix the triaged gaps against the red tests (Security Reviewer pass for the F-5/SEC-005 conflict).
-3. Schedule GAP-01/02/03 (audit criticals, never-cut paths) per `docs/backlog.md` — Gate 1 fails on them unless fixed by Day 7.
-4. Rebuild the audit harness (`/tmp/audit`, runtime image, bwrap/dnsmasq) with the §1 commands before any real-kernel gate run — the environment reset wiped it; the Day-2 tests above run without it.
+1. ~~Owner decisions on C1–C5~~ — C1–C4 decided (§7); **C5 resolved with evidence (§2A)**.
+2. ~~Days 2-3~~ — done: triage + failing tests (§4), CI reconciliation + 3 green security runs + outreach draft (§2A). Next: **Day 4** — fix gaps against the red tests: cgroup attach fails closed (resolve F-5 vs SEC-005 with an ADR amendment) and Landlock attestation gains a host-observed channel (flip the enshrining test in the same PR, Security Reviewer pass).
+3. Founder: send the outreach (≥10 candidates, `docs/pilot/outreach-DAY03.md`); EC2 + budget alerts still pending; decide backlog BL-A (GAP-01/02/03 scheduling) and BL-C (integration-gate step `if: always()`).
+4. Rebuild note: harness (venv/bwrap/dnsmasq/image/fixture/shim) rebuilt 2026-12-23 — it lives outside the repo and dies with each environment reset; commands in §1/§2A.
 5. Unread at time of writing (source-only until read): control-plane auth/dispatch internals, `apps/dashboard` pages, `packages/npm-workflo`, `action.yml`, `docs/pilot/SHARED-QA-WORK-ORDER.md`, PR #139 plan docs, master-context §18 middle (read was truncated).
