@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
+import os
+import stat as file_stat
 import subprocess
 import fnmatch
 from pathlib import Path
@@ -27,6 +28,42 @@ SECRET_PATTERNS = [
     ".npmrc", ".dockercfg", ".docker/config.json",
     "git-credentials", ".git-credentials",
 ]
+
+
+def _source_file(repo: Path, relative: str):
+    """Read one tracked file without dereferencing checkout symlinks."""
+    path = Path(relative)
+    if path.is_absolute() or ".." in path.parts or not path.parts:
+        raise ValueError("invalid snapshot path")
+    if os.name != "posix":
+        source = repo / path
+        if any((repo / part).is_symlink() for part in (path, *path.parents)):
+            raise ValueError("symlink in snapshot")
+        if not source.is_file():
+            return None
+        return source.stat(), source.read_bytes()
+
+    parent = os.open(repo, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in path.parts[:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        info = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if file_stat.S_ISLNK(info.st_mode):
+            raise ValueError("symlink in snapshot")
+        if not file_stat.S_ISREG(info.st_mode):
+            return None
+        fd = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not file_stat.S_ISREG(info.st_mode):
+                raise ValueError("unexpected snapshot file type")
+            return info, stream.read()
+    except FileNotFoundError:
+        return None
+    finally:
+        os.close(parent)
 
 
 def create_snapshot(config: SnapshotConfig) -> SnapshotResult:
@@ -62,18 +99,19 @@ def create_snapshot(config: SnapshotConfig) -> SnapshotResult:
     hasher = hashlib.sha256()
 
     for rel_path in sorted(included):
-        abs_path = repo / rel_path
-        if not abs_path.is_file():
+        source = _source_file(repo, rel_path)
+        if source is None:
             continue
-        stat = abs_path.stat()
-        content = abs_path.read_bytes()
+        stat, content = source
         file_hash = hashlib.sha256(content).hexdigest()
 
         # Copy into the snapshot (only if source and dest differ)
         dest_path = dest / rel_path
-        if abs_path.resolve() != dest_path.resolve():
+        if repo.resolve() != dest.resolve():
             dest_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(abs_path, dest_path)
+            with dest_path.open("xb") as output:
+                output.write(content)
+            dest_path.chmod(stat.st_mode & 0o777)
 
         entry = FileManifestEntry(
             path=rel_path,

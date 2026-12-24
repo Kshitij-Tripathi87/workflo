@@ -12,19 +12,16 @@ from sandbox_runtime.config import DepConfig, DepResult, DepMode
 
 
 def resolve_dependencies(config: DepConfig) -> DepResult:
-    """Use vendored material until isolated dependency preparation is available.
-
-    Package-manager lifecycle and build scripts can execute arbitrary code.
-    Consent to fetch dependencies does not authorize running repository code
-    on the host. Block the three host-executing modes before reading files,
-    creating a cache or spawning any installer.
-    """
+    """Preflight accepts only locked offline wheels. No host fallback."""
+    if config.mode == DepMode.PREFLIGHT_CACHE:
+        from sandbox_runtime.offline_prep import prepare
+        return prepare(config)
     if config.mode != DepMode.VENDOR_CACHE:
-        if config.mode not in (DepMode.PREFLIGHT_CACHE, DepMode.FIXTURE_MIRROR, DepMode.USER_APPROVED):
+        if config.mode not in (DepMode.FIXTURE_MIRROR, DepMode.USER_APPROVED):
             raise ValueError(f"Unknown dep mode: {config.mode}")
         raise RuntimeError(
             f"{config.mode.value} is unavailable: isolated dependency preparation "
-            "is not implemented. Use a pre-vendored cache without dependency installation."
+            "supports only offline Python preflight."
         )
     return _vendor_cache(config, _find_lockfile(config.repo_path, config.lockfile))
 
@@ -66,7 +63,7 @@ def _vendor_cache(config: DepConfig, lockfile: Optional[Path]) -> DepResult:
             )
         raise RuntimeError(
             f"dependency declaration {lockfile.name if lockfile else 'present'} but no vendor/ directory — "
-            "run the vendor step first or use --dependency-install"
+            "supply a vendor directory or configure offline Python preflight"
         )
 
     cache_manifest = _generate_cache_manifest(vendor_dir)

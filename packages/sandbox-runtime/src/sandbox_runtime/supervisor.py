@@ -89,6 +89,7 @@ class Supervisor:
         self.processes = {}  # workload name -> Popen (registered for teardown)
         self.cgroup_path = None
         self.network_config = None
+        self._network_ready = False
         self.canary_result = None  # from the in-sandbox probe report
         self.teardown_verification: TeardownVerification | None = None
         self._started_at = None
@@ -485,11 +486,18 @@ class Supervisor:
         dep_config = DepConfig(
             mode=self.config.dep_mode,
             repo_path=self._workspace_dir / "repo",
-            cache_dir=self._run_dir / "deps"
+            cache_dir=self._workspace_dir / "prepared-site"
         )
-        result = resolve_dependencies(dep_config)
+        # Cancellation must not race workspace removal with a live installer.
+        pending = asyncio.create_task(asyncio.to_thread(resolve_dependencies, dep_config))
+        try:
+            result = await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            await asyncio.gather(pending, return_exceptions=True)
+            raise
         self.emit("dependencies_resolved", {
             "mode": result.mode.value,
+            "network_policy": result.network_policy,
             "lockfile_sha": result.lockfile_sha256,
             "cache_sha": result.cache_manifest_sha256
         })
@@ -558,6 +566,7 @@ class Supervisor:
         # Network
         self.network_config = NetworkConfig(sandbox_id=self.config.sandbox_id)
         setup_private_network(self.network_config)
+        self._network_ready = True
 
         # Landlock: host-side kernel ABI probe (host and sandbox share the
         # kernel). In hardened mode an unsupported kernel REFUSES the run
@@ -935,7 +944,7 @@ class Supervisor:
                 "cgroup_attached": not self._cgroup_attach_failures,
                 "cgroup_attach_failures": list(self._cgroup_attach_failures),
                 "seccomp_applied": True,
-                "network_isolated": self.network_config is not None,
+                "network_isolated": self._network_ready,
                 "source_code_included": False,
             },
             "signature_algorithm": "ed25519",

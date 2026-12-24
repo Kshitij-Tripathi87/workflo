@@ -1461,3 +1461,11 @@ class TestStatusCommand:
         result = runner.invoke(cli, ["status", "--runs-dir", str(tmp_path)])
         assert result.exit_code == 5
         assert "No runs found" in result.output
+
+def test_local_manifest_plan_reports_offline_preparation(runner, tmp_path):
+    (tmp_path / "requirements.txt").write_text("sample==1.0\n")
+    plan = tmp_path / "plan.json"
+    result = runner.invoke(cli, ["run", "--path", str(tmp_path), "--test",
+                                 "--dry-run", "--output", str(plan)])
+    assert result.exit_code == 0, result.output
+    assert json.loads(plan.read_text())["dependency_preparation"] == "offline_wheels"

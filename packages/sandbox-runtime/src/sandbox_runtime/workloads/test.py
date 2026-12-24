@@ -59,7 +59,7 @@ async def run_test_workload(config: RunConfig, evidence: EvidenceCollector) -> d
             "PROBE_GROUPS": json.dumps(config.probe_groups),
             # Runtime site-packages first (pytest + json-report plugin),
             # then the repo under test.
-            "PYTHONPATH": "/opt/workflo/site:/workspace/repo",
+            "PYTHONPATH": "/opt/workflo/site:/workspace/repo:/workspace/prepared-site",
             "PATH": "/usr/bin:/bin",
             "HOME": "/home/workflo",
         },

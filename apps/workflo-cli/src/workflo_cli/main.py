@@ -163,12 +163,8 @@ _PACKAGE_MANIFESTS = (
 def _path_has_package_manifest(path: str) -> bool:
     """Return True if the local directory has a recognized package manifest.
 
-    Drives the CLI's two-stage-flow gate: when --path points at a directory
-    with one of these manifests, dependency_install=True and the executor
-    runs Stage 1 (networked prep) before Stage 2 (sealed test). When no
-    manifest is present, the run stays single-stage sealed — no install
-    needed → no networked prep stage → no `dependency_install_had_network`
-    claim on the receipt.
+    Selects isolated offline preparation for local manifest runs.
+    Unsupported ecosystems fail closed in the supervisor.
     """
     repo_path = Path(path)
     return any((repo_path / name).is_file() for name in _PACKAGE_MANIFESTS)
@@ -972,13 +968,7 @@ def run(
         "env": run_env,
     }
 
-    # Two-stage flow gate: when --path is used AND a package manifest is
-    # detected, set dependency_install=True so the executor runs Stage 1
-    # (networked prep) before Stage 2 (sealed test). For plain --repo runs
-    # we keep the single-stage-after-clone flow — git clone already pulls
-    # the repo's source, and most repos don't need a separate install step
-    # beyond that. Plain --path runs without a manifest also stay
-    # single-stage (no install needed → no networked prep).
+    # Local manifests require preflight. Remote runs retain vendor mode.
     dependency_install = False
     if repo_path:
         dependency_install = _path_has_package_manifest(repo_path)
@@ -1071,10 +1061,7 @@ def run(
             # bearing one). For --web, this is the web image (the Playwright
             # one). For --test/--security, this is the surface image.
             "selected_worker_image": selected_worker_image,
-            # Two-stage flow flag — when True, the executor runs Stage 1
-            # (networked prep to install dependencies) before Stage 2
-            # (sealed test, network=none). The reviewer sees this in the
-            # plan AND in the receipt's dependency_install_had_network.
+            "dependency_preparation": "offline_wheels" if dependency_install else "vendor_cache",
             "dependency_install": dependency_install,
             "web_config": {
                 "start_command": start_command,
@@ -1176,7 +1163,7 @@ def run(
             err=True,
         )
     if dependency_install:
-        click.echo("Two-stage flow: enabled (Stage 1 dependency install -> Stage 2 sealed test)", err=True)
+        click.echo("Offline preparation requires hash-pinned requirements.txt and workflo-wheels/ (Python only, no network)", err=True)
     else:
         click.echo("Isolation: single-stage sealed (network=none)", err=True)
     click.echo(f"Public key fingerprint: {signer.public_key_fingerprint}", err=True)

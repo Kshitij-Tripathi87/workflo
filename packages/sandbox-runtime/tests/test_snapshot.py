@@ -110,3 +110,23 @@ def test_snapshot_in_place_when_no_dest(tmp_path):
 
         assert result.files == 1
         assert (repo / ".workflo_manifest.json").exists()
+
+
+@pytest.mark.parametrize("parent", [True, False])
+def test_snapshot_rejects_redirected_wheel_inputs(tmp_path, parent):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "wheel.whl").write_bytes(b"external")
+    if parent:
+        (repo / "workflo-wheels").symlink_to(outside, target_is_directory=True)
+    else:
+        (repo / "workflo-wheels").mkdir()
+        (repo / "workflo-wheels/wheel.whl").symlink_to(outside / "wheel.whl")
+    dest = tmp_path / "snapshot"
+    with patch("sandbox_runtime.snapshot._get_git_tracked_files",
+               return_value=["workflo-wheels/wheel.whl"]):
+        with pytest.raises((ValueError, OSError)):
+            create_snapshot(SnapshotConfig(repo_path=repo, sandbox_id="snapshot", dest_dir=dest))
+    assert not (dest / "workflo-wheels/wheel.whl").exists()

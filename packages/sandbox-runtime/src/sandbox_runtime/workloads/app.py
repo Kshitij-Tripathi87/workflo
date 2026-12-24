@@ -89,6 +89,7 @@ async def run_app_workload(config: RunConfig, evidence: EvidenceCollector) -> di
         command=["/bin/sh", "-c", config.start_command],
         env={
             "PORT": str(config.port),
+            "PYTHONPATH": "/workspace/prepared-site",
             "WORKFLO_SANDBOX_ID": config.sandbox_id,
             "PATH": "/usr/bin:/bin",
             "HOME": "/home/workflo",

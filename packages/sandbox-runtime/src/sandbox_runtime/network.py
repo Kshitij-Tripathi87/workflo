@@ -226,7 +226,7 @@ def _setup_egress_blocking(config: NetworkConfig) -> None:
     expected = build_nftables_rules(config)
     rules_path.write_text(expected)
     _netns_run(config, ["nft", "-f", str(rules_path)])
-    actual = _netns_run(config, ["nft", "-n", "-y", "list", "table", "inet", "workflo"])
+    actual = _netns_run(config, ["nft", "-y", "list", "table", "inet", "workflo"])
     # Compare the entire ordered table, including all hooks, policies and
     # verdicts. Unknown renderings fail closed. State flags are unordered.
     def canonical(table):
@@ -234,8 +234,16 @@ def _setup_egress_blocking(config: NetworkConfig) -> None:
                        " ".join(line.split()).replace(", ", ","))
                 for line in table.splitlines() if line.strip()]
 
-    if canonical(actual.stdout.decode()) != canonical(expected):
-        raise RuntimeError("nftables readback differs from required isolation policy")
+    from itertools import zip_longest
+
+    for index, (seen, required) in enumerate(zip_longest(
+        canonical(actual.stdout.decode()), canonical(expected)
+    )):
+        if seen != required:
+            raise RuntimeError(
+                f"nftables readback mismatch at {index}: expected {required!r}, "
+                f"received {str(seen)[:128]!r}"
+            )
 
 
 def _start_dnsmasq(config: NetworkConfig, retries: int = 3) -> None:
