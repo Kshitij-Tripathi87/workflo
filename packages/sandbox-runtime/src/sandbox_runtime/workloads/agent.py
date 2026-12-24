@@ -18,6 +18,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from sandbox_runtime.process_cleanup import kill_and_reap
 from sandbox_runtime.config import BwrapConfig, RunConfig, WorkloadType, NetworkMode
 from sandbox_runtime.bwrap import run_bwrap
 from sandbox_runtime.seccomp import get_seccomp_profile
@@ -263,8 +264,7 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
         stdout, stderr = await communicate_future
         returncode = proc.returncode
     except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.communicate()
+        await loop.run_in_executor(None, kill_and_reap, proc)
         raise TimeoutError(f"Agent timed out after {config.timeout_seconds}s")
 
     evidence.write_artifact("agent_stdout.txt", stdout or b"")
