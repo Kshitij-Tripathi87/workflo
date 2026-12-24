@@ -558,6 +558,8 @@ class Supervisor:
         # Network
         self.network_config = NetworkConfig(sandbox_id=self.config.sandbox_id)
         setup_private_network(self.network_config)
+        self.config.network_dns_ip = self.network_config.dns_ip
+        self.config.network_app_ip = self.network_config.app_ip
 
         # Landlock: host-side kernel ABI probe (host and sandbox share the
         # kernel). In hardened mode an unsupported kernel REFUSES the run

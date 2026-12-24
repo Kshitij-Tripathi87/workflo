@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -102,39 +104,46 @@ class CgroupConfig:
 
 @dataclass
 class NetworkConfig:
-    """Private network topology for one sandbox run.
+    """Private network topology allocated exclusively to one sandbox run.
 
-    Topology (v0.3): a single named network namespace shared by the
-    probe/app/agent/browser workloads, connected to the host by ONE veth
-    pair. The host end (host_ip) runs dnsmasq for *.workflo.internal;
-    the guest end carries the app address plus per-workload aliases
-    (agent/browser/test) so nftables can enforce the workload flow
-    policy: DNS to the host on :53 only, agent → app allowed, and
-    NOTHING may connect to the agent/browser/test addresses. External
-    egress does not flow.
-
-    Known limitation: the subnet is fixed, so concurrent sandboxes would
-    collide — per-run allocation is deferred until per-workload netns
-    isolation lands.
+    A run owns one /29 from the private 10.200.0.0/16 pool. The first
+    allocation is deterministic from sandbox_id for reproducible plans;
+    setup_private_network reserves a collision-free block under a host lock
+    before creating interfaces. Workload aliases share the guest veth but
+    remain distinct destinations for nftables policy.
     """
 
     sandbox_id: str
-    subnet: str = "10.200.0.0/24"
-    host_ip: str = "10.200.0.1"    # veth host end + dnsmasq listener
-    guest_ip: str = "10.200.0.2"   # veth guest end inside the netns
-    # Internal service addresses — per-workload aliases on the guest veth
-    # (spec §6.3). app stays on the primary guest address; agent/browser/
-    # test get their own aliases so nftables can enforce the workload flow
-    # policy (notably: NOTHING may connect TO the agent — the agent is
-    # Workflo's operator, never a server for untrusted app content).
-    app_ip: str = "10.200.0.2"
-    agent_ip: str = "10.200.0.3"
-    browser_ip: str = "10.200.0.4"
-    test_ip: str = "10.200.0.5"
-    dns_ip: str = "10.200.0.1"
-    # Populated by setup_private_network: dnsmasq PID on the host side.
-    # teardown_network kills it — it must not outlive the sandbox.
+    subnet: str = field(init=False)
+    host_ip: str = field(init=False)
+    guest_ip: str = field(init=False)
+    app_ip: str = field(init=False)
+    agent_ip: str = field(init=False)
+    browser_ip: str = field(init=False)
+    test_ip: str = field(init=False)
+    dns_ip: str = field(init=False)
     dnsmasq_pid: Optional[int] = None
+    _subnet_index: int = field(default=0, init=False, repr=False, compare=False)
+    _allocation_fd: Optional[int] = field(default=None, init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        digest = hashlib.sha256(self.sandbox_id.encode("utf-8")).digest()
+        self._set_subnet_index(int.from_bytes(digest[:4], "big") % 8192)
+
+    def _set_subnet_index(self, index: int) -> None:
+        if not 0 <= index < 8192:
+            raise ValueError("network subnet index is outside the private pool")
+        base = int(ipaddress.ip_address("10.200.0.0")) + index * 8
+        subnet = ipaddress.ip_network((base, 29))
+        self._subnet_index = index
+        self.subnet = str(subnet)
+        self.host_ip = str(subnet[1])
+        self.guest_ip = str(subnet[2])
+        self.app_ip = self.guest_ip
+        self.agent_ip = str(subnet[3])
+        self.browser_ip = str(subnet[4])
+        self.test_ip = str(subnet[5])
+        self.dns_ip = self.host_ip
 
     @property
     def netns_name(self) -> str:
@@ -143,7 +152,6 @@ class NetworkConfig:
     @property
     def veth_host(self) -> str:
         # Linux IFNAMSIZ is 16 incl. NUL -> 15 usable chars.
-        # "wf-" (3) + 9 + "-h"/"-g" (2) = 14.
         return f"wf-{self.sandbox_id[:9]}-h"
 
     @property
@@ -209,6 +217,10 @@ class RunConfig:
     # Set by the Supervisor once isolation is created: workloads join
     # this cgroup so resource limits actually apply to them.
     cgroup_path: Optional[Path] = None
+    # Host-assigned per-run network endpoints, populated by Supervisor after
+    # the network lease is reserved. Workloads must not assume a shared subnet.
+    network_dns_ip: Optional[str] = None
+    network_app_ip: Optional[str] = None
     # True = run the agent in LLM-planner mode (batch-driven by the
     # host-side planner through the plan/observations file protocol).
     # Falls back to task-spec mode when no LLM endpoint is reachable.

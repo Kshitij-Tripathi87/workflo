@@ -184,7 +184,9 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
     # does not exist inside the netns).
     resolv_conf = run_dir / "resolv.conf"
     if not resolv_conf.exists():
-        resolv_conf.write_text("nameserver 10.200.0.1\n")
+        if not config.network_dns_ip:
+            raise RuntimeError("per-run network DNS address was not assigned by the supervisor")
+        resolv_conf.write_text(f"nameserver {config.network_dns_ip}\n")
 
     bwrap_config = BwrapConfig(
         sandbox_id=f"{config.sandbox_id}-agent",

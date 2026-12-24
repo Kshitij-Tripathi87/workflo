@@ -27,6 +27,13 @@ async def run_browser_workload(config: RunConfig, evidence: EvidenceCollector) -
     workspace = run_dir / "workspace"
     tmp = run_dir / "tmp"
 
+    # Use the host-created resolver configuration for this run's private DNS.
+    resolv_conf = run_dir / "resolv.conf"
+    if not resolv_conf.exists():
+        if not config.network_dns_ip:
+            raise RuntimeError("per-run network DNS address was not assigned by the supervisor")
+        resolv_conf.write_text(f"nameserver {config.network_dns_ip}\n")
+
     # Create ephemeral browser profile directory
     browser_profile = run_dir / "browser-profile"
     browser_profile.mkdir(parents=True, exist_ok=True)
@@ -43,6 +50,7 @@ async def run_browser_workload(config: RunConfig, evidence: EvidenceCollector) -
         cpu_cores=1.0,
         network_mode=NetworkMode.PRIVATE,
         netns=f"workflo-{config.sandbox_id}",
+        resolv_conf=resolv_conf,
         seccomp_profile=get_seccomp_profile(WorkloadType.BROWSER),
         landlock_rules=(
             rules_for_workload(WorkloadType.BROWSER)
