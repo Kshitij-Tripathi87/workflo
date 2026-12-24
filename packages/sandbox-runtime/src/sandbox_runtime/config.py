@@ -125,6 +125,8 @@ class NetworkConfig:
     dnsmasq_pid: Optional[int] = None
     _subnet_index: int = field(default=0, init=False, repr=False, compare=False)
     _allocation_fd: Optional[int] = field(default=None, init=False, repr=False, compare=False)
+    _netns_created: bool = field(default=False, init=False, repr=False, compare=False)
+    _veth_created: bool = field(default=False, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         digest = hashlib.sha256(self.sandbox_id.encode("utf-8")).digest()
@@ -151,12 +153,14 @@ class NetworkConfig:
 
     @property
     def veth_host(self) -> str:
+        # Link names are keyed by the selected subnet index, not a truncated
+        # run ID: common ID prefixes must not collide across independent runs.
         # Linux IFNAMSIZ is 16 incl. NUL -> 15 usable chars.
-        return f"wf-{self.sandbox_id[:9]}-h"
+        return f"wf{self._subnet_index:04x}-h"
 
     @property
     def veth_guest(self) -> str:
-        return f"wf-{self.sandbox_id[:9]}-g"
+        return f"wf{self._subnet_index:04x}-g"
 
 
 @dataclass

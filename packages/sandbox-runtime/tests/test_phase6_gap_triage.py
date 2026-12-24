@@ -237,14 +237,12 @@ class TestGap1LandlockAttestation:
 
 class TestGap2NftablesScope:
     def test_nftables_rules_read_back_after_apply(self, tmp_path, monkeypatch):
-        """Rules must be read back after `nft -f` and a silent no-op must fail closed.
+        """Rules must be read back after `nft -f`; a missing table fails closed.
 
         CONTEXT §3/§9: every control has a read-back verification after
-        applying it; PRD SEC-004's enforcement check is "ruleset loaded".
-        Today `_setup_egress_blocking` runs `nft -f` and never looks at
-        the result — a ruleset that silently failed to load (wrong table
-        family, missing module, permissions) would go unnoticed and the
-        run would proceed claiming network isolation.
+        applying it. PRD SEC-004 requires proof that the ruleset loaded.
+        A successful apply command is not enough if the expected kernel
+        policy is absent or incomplete.
         """
         monkeypatch.setattr(network, "RUN_STATE_ROOT", tmp_path / "run")
         config = NetworkConfig(sandbox_id="sbx-readback")
@@ -299,8 +297,9 @@ class TestGap2NftablesScope:
         state_a.mkdir(parents=True)
         (state_a / "dnsmasq.pid").write_text("4242")
 
+        config_a = NetworkConfig(sandbox_id="run-a")
         ss_output = (
-            "UNCONN   0      0            10.200.0.1:53        0.0.0.0:*"
+            f"UNCONN   0      0            {config_a.host_ip}:53        0.0.0.0:*"
             '    users:(("dnsmasq",pid=4242,fd=4))\n'
         )
         killed: list[str] = []

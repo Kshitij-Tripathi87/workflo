@@ -1,13 +1,14 @@
 """Private Workflo network: named netns, one veth pair, dnsmasq, nftables.
 
-Topology (v0.3):
+Topology (v0.4):
 
-    HOST                                NETNS workflo-<sandbox_id>
-    -----                               ----------------------------
-    veth host end (10.200.0.1) <======> veth guest end 10.200.0.2 (app)
-                                         + aliases: .3 agent, .4 browser,
-                                           .5 test
-    dnsmasq :53 on 10.200.0.1           default route via 10.200.0.1
+    HOST                                      NETNS workflo-<sandbox_id>
+    -----                                     ----------------------------
+    veth host end (per-run /29 address) <===> guest end + workload aliases
+    dnsmasq :53 on the run-scoped host IP     default route via host end
+
+Each run receives a locked /29 lease from 10.200.0.0/16. The veth name,
+host/guest IPs and DNS listener are derived from the selected lease.
                                          nftables workload-flow policy:
                                            input: lo, established, DNS
                                            output: DNS to host :53 only,
@@ -120,6 +121,13 @@ def _reserve_run_network(config: NetworkConfig) -> None:
     )
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        # Recheck while holding the global lock: two launches with the same
+        # sandbox ID may both have observed no lease before acquiring it.
+        if reservation.exists():
+            raise RuntimeError(
+                f"network lease already exists for {config.sandbox_id}; "
+                "refusing to reuse a possibly active or orphaned network"
+            )
         used: set[int] = set()
         for existing in RUN_STATE_ROOT.glob("workflo-*/network.json"):
             try:
@@ -267,16 +275,15 @@ def setup_private_network(config: NetworkConfig) -> dict:
         "dns": config.dns_ip,
     }
 
-    # 1. Network namespace (must be unique to this reserved run)
-    try:
-        _run(["ip", "netns", "add", config.netns_name])
-    except subprocess.CalledProcessError as e:
-        if b"File exists" not in (e.stderr or b""):
-            raise
+    # 1. Network namespace. Existing namespaces are never adopted: they may
+    #    be leftovers from a crashed run and are not owned by this lease.
+    _run(["ip", "netns", "add", config.netns_name])
+    config._netns_created = True
 
     # 2. Veth pair: host end stays on the host, guest end moves into the netns
     _run(["ip", "link", "add", config.veth_host, "type", "veth",
           "peer", "name", config.veth_guest])
+    config._veth_created = True
     _run(["ip", "link", "set", config.veth_guest, "netns", config.netns_name])
 
     # 3. Host end: this run's /29 address, up
@@ -484,17 +491,23 @@ def teardown_network(config: NetworkConfig) -> None:
             pass
         config.dnsmasq_pid = None
 
-    # 2. Delete the netns (removes guest veth end + nft rules with it)
-    subprocess.run(
-        ["ip", "netns", "del", config.netns_name],
-        capture_output=True, check=False,
-    )
+    # 2. Delete only the namespace this lease actually created. If setup
+    #    failed because an unrelated/stale namespace already existed, leave
+    #    that resource untouched and retain the lease for operator review.
+    if config._netns_created:
+        subprocess.run(
+            ["ip", "netns", "del", config.netns_name],
+            capture_output=True, check=False,
+        )
+        config._netns_created = False
 
-    # 3. Remove any leftover host end / config files
-    subprocess.run(
-        ["ip", "link", "del", config.veth_host],
-        capture_output=True, check=False,
-    )
+    # 3. Remove only the veth pair this lease actually created.
+    if config._veth_created:
+        subprocess.run(
+            ["ip", "link", "del", config.veth_host],
+            capture_output=True, check=False,
+        )
+        config._veth_created = False
     state_dir = RUN_STATE_ROOT / config.netns_name
     for name in ("dnsmasq.conf", "dnsmasq.pid", "dnsmasq.log", "nftables.nft"):
         try:
