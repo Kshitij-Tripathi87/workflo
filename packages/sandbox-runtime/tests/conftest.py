@@ -4,7 +4,6 @@ import zipfile
 
 import pytest
 
-from sandbox_runtime.config import DepConfig
 
 
 @pytest.fixture
@@ -13,6 +12,8 @@ def make_wheel():
 
 
 def _make_wheel(tmp_path, extra=None, requires=""):
+    from sandbox_runtime.config import DepConfig
+
     repo = tmp_path / "repo"
     wheels = repo / "workflo-wheels"
     wheels.mkdir(parents=True)

@@ -21,6 +21,21 @@ permissions:
   contents: read
 
 jobs:
+  offline-wheel-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Exercise offline installation without a worker image
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap python3-venv
+          python3 -m venv "$RUNNER_TEMP/wheel-smoke"
+          "$RUNNER_TEMP/wheel-smoke/bin/python" -m pip install -q --upgrade pip pytest
+          # JUSTIFIED: mirror the Linux supervisor's root entrypoint.
+          sudo env PYTHONPATH=packages/sandbox-runtime/src "$RUNNER_TEMP/wheel-smoke/bin/python" -m pytest -q \
+            packages/sandbox-runtime/tests/integration/test_offline_wheels.py::test_installed_module_and_manifest
+
   linux-sandbox-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -106,6 +121,11 @@ jobs:
           print(f"[ok] {executed} unit tests executed")
           PY
 
+      - name: Supervisor Unix socket lifecycle and timeout regressions
+        if: ${{ always() && steps.provision.outcome == 'success' }}
+        timeout-minutes: 3
+        run: /opt/workflo/venv/bin/python -m pytest supervisor/tests -q --junitxml=/tmp/linux-gate-ipc.xml
+
       # Exercise the same one-command demo entrypoint the team uses locally.
       # Run it before the longer integration matrix so execution regressions
       # surface early. Preserve canonical receipt roots for artifact collection.
@@ -143,6 +163,8 @@ jobs:
 
       # JUSTIFIED: Root required for real namespace/cgroup/landlock testing.
       - name: Linux integration gate (root, real namespaces)
+        # Collect independent kernel evidence even if an earlier demo failed.
+        if: ${{ always() && steps.provision.outcome == 'success' }}
         run: |
           sudo -E /opt/workflo/venv/bin/python -m pytest \
             packages/sandbox-runtime/tests/integration -q -v \

@@ -43,3 +43,41 @@ def test_namespace_failure_does_not_fall_back(tmp_path, monkeypatch, make_wheel)
         resolve_dependencies(config)
     assert len(calls) == 1 and "--net" in calls[0] and "--cap-drop" in calls[0]
     assert not config.cache_dir.exists()
+
+
+def test_cancellation_waits_for_preparation_cleanup(tmp_path, monkeypatch):
+    import asyncio
+    import threading
+
+    from sandbox_runtime.config import RunConfig
+    from sandbox_runtime.supervisor import Supervisor
+
+    started = threading.Event()
+    release = threading.Event()
+    ended = threading.Event()
+
+    def delayed(config):
+        started.set()
+        try:
+            assert release.wait(5)
+        finally:
+            ended.set()
+
+    monkeypatch.setattr("sandbox_runtime.supervisor.resolve_dependencies", delayed)
+    supervisor = Supervisor(RunConfig(sandbox_id="cancel", evidence_dir=tmp_path))
+
+    async def exercise():
+        task = asyncio.create_task(supervisor._resolve_deps())
+        try:
+            assert await asyncio.to_thread(started.wait, 3)
+            task.cancel()
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert ended.is_set()
+        assert not supervisor.lifecycle_events
+
+    asyncio.run(exercise())
