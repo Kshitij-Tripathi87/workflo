@@ -2,33 +2,20 @@
 
 import pytest
 from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 from sandbox_runtime.deps import (
     resolve_dependencies, DepConfig, DepMode, _generate_cache_manifest
 )
 
 
-def test_resolve_preflight_cache(tmp_path):
+def test_resolve_preflight_cache_is_not_supported_on_host(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "requirements.txt").write_text("requests==2.28.0\n")
-    
-    config = DepConfig(
-        mode=DepMode.PREFLIGHT_CACHE,
-        repo_path=repo,
-        cache_dir=tmp_path / "cache"
-    )
-    
-    with patch("subprocess.run") as mock_run:
-        mock_run.return_value = MagicMock(returncode=0)
-        
-        result = resolve_dependencies(config)
-        
-        assert result.mode == DepMode.PREFLIGHT_CACHE
-        assert result.network_policy == "user-approved"
-        assert result.resolved is True
-        assert result.cache_manifest_sha256 is not None
+    config = DepConfig(mode=DepMode.PREFLIGHT_CACHE, repo_path=repo, cache_dir=tmp_path / "cache")
+    with pytest.raises(RuntimeError, match="isolated dependency preparation"):
+        resolve_dependencies(config)
+    assert not config.cache_dir.exists()
 
 
 def test_resolve_vendor_cache(tmp_path):
