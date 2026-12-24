@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
-import os
+import shutil
 from pathlib import Path
 import re
 import stat
@@ -67,6 +67,12 @@ def _install(inputs: Path, output: Path) -> None:
     pip = importlib.util.find_spec("pip")
     if not pip or not pip.origin:
         raise ValueError("runner requires a provisioned pip")
+    # Namespace root cannot traverse a runner-owned 0700 checkout or
+    # venv. Stage only the trusted tool and worker, never the caller's home.
+    tools = inputs.parent / "tools"
+    shutil.copytree(Path(pip.origin).parent, tools / "pip",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(Path(__file__).with_name("_wheel_worker.py"), tools / "prepare.py")
     command = [
         "/usr/bin/unshare", "--user", "--map-root-user", "--net",
         "/usr/bin/bwrap", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
@@ -75,11 +81,10 @@ def _install(inputs: Path, output: Path) -> None:
         "--ro-bind", "/usr/lib", "/usr/lib", "--symlink", "usr/lib", "lib",
         "--ro-bind-try", "/usr/lib64", "/usr/lib64", "--symlink", "usr/lib64", "lib64",
         "--ro-bind", "/usr/bin/python3", "/usr/bin/python3",
-        "--ro-bind", str(Path(pip.origin).parent), "/tools/pip",
-        "--ro-bind", str(Path(__file__).with_name("_wheel_worker.py")), "/prepare.py",
+        "--ro-bind", str(tools), "/tools",
         "--ro-bind", str(inputs), "/inputs", "--bind", str(output), "/out",
         "--size", "268435456", "--tmpfs", "/tmp", "--dev", "/dev",
-        "--chdir", "/tmp", "--", "/usr/bin/python3", "-ISB", "/prepare.py",
+        "--chdir", "/tmp", "--", "/usr/bin/python3", "-ISB", "/tools/prepare.py",
     ]
     proc = subprocess.Popen(command, env={"PATH": "/usr/bin:/bin"}, cwd="/",
                             start_new_session=True, stdin=subprocess.DEVNULL,
@@ -99,7 +104,12 @@ def prepare(config: DepConfig) -> DepResult:
         target = config.cache_dir
         if target.exists() or target.is_symlink():
             raise ValueError("fresh output directory required")
-        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        with (tempfile.TemporaryDirectory(dir="/tmp") as tmp,
+              tempfile.TemporaryDirectory(dir=target.parent) as staging):
+            # Copy verified regular bytes into a host-only sibling directory
+            # for atomic publication even across different filesystems.
+            prepared = Path(staging) / "site"
+            prepared.mkdir()
             inputs, output = Path(tmp) / "inputs", Path(tmp) / "out"
             inputs.mkdir()
             output.mkdir()
@@ -113,12 +123,16 @@ def prepare(config: DepConfig) -> DepResult:
                     continue
                 data = _read(path, remaining)
                 remaining -= len(data)
-                manifest.update(path.relative_to(output).as_posix().encode() + b"\0")
+                relative = path.relative_to(output)
+                dest = prepared / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                manifest.update(relative.as_posix().encode() + b"\0")
                 manifest.update(hashlib.sha256(data).digest())
                 files += 1
             if not files:
                 raise ValueError("empty prepared dependencies")
-            output.rename(target)
+            prepared.rename(target)
         return DepResult(mode=config.mode, network_policy="none", resolved=True,
                          lockfile_sha256=lock, cache_manifest_sha256=manifest.hexdigest())
     except (ValueError, OSError) as exc:
