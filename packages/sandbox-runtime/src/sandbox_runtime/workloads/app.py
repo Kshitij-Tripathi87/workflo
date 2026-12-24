@@ -15,7 +15,7 @@ import asyncio
 from pathlib import Path
 from typing import Optional
 
-from sandbox_runtime.config import BwrapConfig, RunConfig, WorkloadType, NetworkMode
+from sandbox_runtime.config import NetworkConfig, BwrapConfig, RunConfig, WorkloadType, NetworkMode
 from sandbox_runtime.bwrap import run_bwrap
 from sandbox_runtime.seccomp import get_seccomp_profile
 from sandbox_runtime.landlock import rules_for_workload
@@ -58,7 +58,7 @@ async def run_app_workload(config: RunConfig, evidence: EvidenceCollector) -> di
     # resolv.conf pointing at the netns dnsmasq
     resolv_conf = run_dir / "resolv.conf"
     if not resolv_conf.exists():
-        resolv_conf.write_text("nameserver 10.200.0.1\n")
+        resolv_conf.write_text(f"nameserver {NetworkConfig(config.sandbox_id).dns_ip}\n")
 
     # App log: redirect the app's stdout/stderr to the shared workspace
     # (bound into every sandbox at /workspace) so the agent's read_log
@@ -105,7 +105,7 @@ async def run_app_workload(config: RunConfig, evidence: EvidenceCollector) -> di
     await _wait_for_health(
         config.port, evidence, proc=proc,
         netns=f"workflo-{config.sandbox_id}",
-        app_ip="10.200.0.2",
+        app_ip=NetworkConfig(config.sandbox_id).app_ip,
         app_log_path=app_log_path,
     )
 
@@ -136,7 +136,7 @@ def _log_tail(app_log_path: Optional[Path], max_bytes: int = 4096) -> str:
 
 
 async def _wait_for_health(port: int, evidence: EvidenceCollector, timeout: int = 30,
-                           netns: str = None, app_ip: str = "10.200.0.10",
+                           netns: str = None, app_ip: str = "app.workflo.internal",
                            proc=None, app_log_path: Optional[Path] = None) -> None:
     """Wait for app to become healthy, watching for a boot crash.
 

@@ -98,3 +98,23 @@ class TestFlowPolicy:
             capture_output=True,
         )
         assert result.returncode != 0
+
+
+def test_two_live_namespaces_keep_independent_dns(net_ctx):
+    other = NetworkConfig(sandbox_id=f"sg-{uuid.uuid4().hex[:10]}")
+    while net_ctx.subnet == other.subnet:
+        other = NetworkConfig(sandbox_id=f"sg-{uuid.uuid4().hex[:10]}")
+
+    def resolve(cfg):
+        answer = subprocess.check_output(
+            ["ip", "netns", "exec", cfg.netns_name, "getent", "ahostsv4",
+             "app.workflo.internal"], text=True, timeout=8)
+        assert {line.split()[0] for line in answer.splitlines()} == {cfg.app_ip}
+
+    try:
+        setup_private_network(other)
+        resolve(other)
+        resolve(net_ctx)
+    finally:
+        teardown_network(other)
+    resolve(net_ctx)

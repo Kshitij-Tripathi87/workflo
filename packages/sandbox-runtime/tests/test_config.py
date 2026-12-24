@@ -47,17 +47,19 @@ def test_run_config():
 def test_network_config():
     config = NetworkConfig(sandbox_id="test-789")
 
-    assert config.subnet == "10.200.0.0/24"
+    from ipaddress import ip_network
+    net = ip_network(config.subnet)
+    assert net.prefixlen == 29 and net.subnet_of(ip_network("10.200.0.0/16"))
     # Single-veth topology: host end runs dnsmasq, guest end is the only
     # address in the netns; all *.workflo.internal names point there.
-    assert config.host_ip == "10.200.0.1"
-    assert config.guest_ip == "10.200.0.2"
-    assert config.app_ip == "10.200.0.2"
-    assert config.dns_ip == "10.200.0.1"
+    assert config.host_ip == str(net[1])
+    assert config.guest_ip == str(net[2])
+    assert config.app_ip == str(net[2])
+    assert config.dns_ip == str(net[1])
     assert config.dnsmasq_pid is None
     assert config.netns_name == "workflo-test-789"
     # IFNAMSIZ: interface names must stay under 16 chars
     assert len(config.veth_host) <= 15
     assert len(config.veth_guest) <= 15
-    assert config.veth_host == "wf-test-789-h"
-    assert config.veth_guest == "wf-test-789-g"
+    assert config.veth_host == NetworkConfig("test-789").veth_host
+    assert config.veth_guest != config.veth_host

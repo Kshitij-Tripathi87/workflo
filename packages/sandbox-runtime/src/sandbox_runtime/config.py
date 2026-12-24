@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 from enum import Enum
+import hashlib
+import ipaddress
+import re
 
 
 class DepMode(str, Enum):
@@ -113,28 +116,28 @@ class NetworkConfig:
     NOTHING may connect to the agent/browser/test addresses. External
     egress does not flow.
 
-    Known limitation: the subnet is fixed, so concurrent sandboxes would
-    collide — per-run allocation is deferred until per-workload netns
-    isolation lands.
+    Each ID selects a /29 in the reserved 10.200.0.0/16 pool. Setup
+    exclusively leases that subnet or rejects the run before changing links.
     """
 
     sandbox_id: str
-    subnet: str = "10.200.0.0/24"
-    host_ip: str = "10.200.0.1"    # veth host end + dnsmasq listener
-    guest_ip: str = "10.200.0.2"   # veth guest end inside the netns
-    # Internal service addresses — per-workload aliases on the guest veth
-    # (spec §6.3). app stays on the primary guest address; agent/browser/
-    # test get their own aliases so nftables can enforce the workload flow
-    # policy (notably: NOTHING may connect TO the agent — the agent is
-    # Workflo's operator, never a server for untrusted app content).
-    app_ip: str = "10.200.0.2"
-    agent_ip: str = "10.200.0.3"
-    browser_ip: str = "10.200.0.4"
-    test_ip: str = "10.200.0.5"
-    dns_ip: str = "10.200.0.1"
-    # Populated by setup_private_network: dnsmasq PID on the host side.
-    # teardown_network kills it — it must not outlive the sandbox.
     dnsmasq_pid: Optional[int] = None
+    _resolver: object = field(default=None, init=False, repr=False)
+    _lease: object = field(default=None, init=False, repr=False)
+    _owns_ns: bool = field(default=False, init=False)
+    _owns_link: bool = field(default=False, init=False)
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}", self.sandbox_id):
+            raise ValueError("invalid network sandbox ID")
+        digest = hashlib.sha256(self.sandbox_id.encode()).hexdigest()
+        self._tag = digest[:10]
+        offset = (int(digest, 16) % 8192) * 8
+        net = ipaddress.ip_network((int(ipaddress.IPv4Address("10.200.0.0")) + offset, 29))
+        self.subnet = str(net)
+        self.host_ip = self.dns_ip = str(net[1])
+        self.guest_ip = self.app_ip = str(net[2])
+        self.agent_ip, self.browser_ip, self.test_ip = map(str, (net[3], net[4], net[5]))
 
     @property
     def netns_name(self) -> str:
@@ -143,12 +146,12 @@ class NetworkConfig:
     @property
     def veth_host(self) -> str:
         # Linux IFNAMSIZ is 16 incl. NUL -> 15 usable chars.
-        # "wf-" (3) + 9 + "-h"/"-g" (2) = 14.
-        return f"wf-{self.sandbox_id[:9]}-h"
+        # "wf-" (3) + 10 + "-h"/"-g" (2) = 15.
+        return f"wf-{self._tag}-h"
 
     @property
     def veth_guest(self) -> str:
-        return f"wf-{self.sandbox_id[:9]}-g"
+        return f"wf-{self._tag}-g"
 
 
 @dataclass

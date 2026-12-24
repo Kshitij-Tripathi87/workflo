@@ -26,6 +26,7 @@ from pathlib import Path
 from dataclasses import asdict
 from typing import Optional
 
+from sandbox_runtime.process_cleanup import kill_and_reap
 from sandbox_runtime.config import RunConfig, RunResult, WorkloadType, NetworkMode, ProbeResult
 from sandbox_runtime.bwrap import run_bwrap
 from sandbox_runtime.cgroups import CgroupConfig, setup_cgroup, attach_process
@@ -650,8 +651,7 @@ class Supervisor:
                 None, lambda: proc.communicate(timeout=60)
             )
         except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.communicate()
+            await loop.run_in_executor(None, kill_and_reap, proc)
             raise RuntimeError("Isolation probes timed out — treating as failed (fail closed)")
 
         if proc.returncode != 0:
