@@ -330,19 +330,44 @@ class TestSecurityMode:
             # The failure is provable: a receipt is still produced
             assert result.receipt_payload is not None
 
-    def test_cgroup_attach_failure_never_silent_compatible(self, tmp_path):
-        """F-5: attach failure records evidence and reports reduced isolation."""
+    def test_cgroup_attach_failure_aborts_compatible(self, tmp_path):
+        """SEC-005 (PRD P0) supersedes F-5: the DEFAULT mode aborts too.
+
+        Plan Day-4 acceptance: with the failure injected, the run aborts,
+        no target code executes, and the receipt shows the failure stage.
+        Compatible mode may no longer "record and continue" — ADR-0025.
+        The failure is still recorded as evidence before the abort.
+        """
         supervisor = self._make_supervisor(tmp_path, security_mode="compatible")
 
         proc = _fake_bwrap_proc()
         with patch("sandbox_runtime.supervisor.attach_process",
                    side_effect=OSError(1, "no such cgroup")):
             supervisor.cgroup_path = tmp_path / "cgroup" / "sbx"
-            supervisor.register_process("app", proc)
+            with pytest.raises(RuntimeError, match="SEC-005"):
+                supervisor.register_process("app", proc)
 
         assert "app" in supervisor._cgroup_attach_failures
         events = [e["event"] for e in supervisor.lifecycle_events]
         assert "CGROUP_ATTACH_FAILED" in events
+
+    def test_cgroup_attach_esrch_on_reaped_workload_is_benign(self, tmp_path):
+        """GAP-10: ESRCH for an already-reaped PID is not a failure.
+
+        Membership was established pre-exec by the cgroup join; a
+        healthy run's receipt must not record an attach failure.
+        """
+        supervisor = self._make_supervisor(tmp_path, security_mode="compatible")
+
+        proc = _fake_bwrap_proc()  # poll() is not None: already reaped
+        with patch("sandbox_runtime.supervisor.attach_process",
+                   side_effect=OSError(3, "No such process")):
+            supervisor.cgroup_path = tmp_path / "cgroup" / "sbx"
+            supervisor.register_process("test", proc)
+
+        assert supervisor._cgroup_attach_failures == []
+        events = [e["event"] for e in supervisor.lifecycle_events]
+        assert "CGROUP_ATTACH_FAILED" not in events
 
     def test_cgroup_attach_failure_hardened_fails_closed(self, tmp_path):
         """F-5: hardened mode aborts when limits cannot be applied."""
@@ -381,17 +406,22 @@ class TestSecurityMode:
             assert "LANDLOCK_AVAILABLE" not in events
 
     def test_landlock_status_files_aggregate_into_attestation(self, tmp_path):
-        """In-sandbox landlock-status-*.json -> receipt attestation."""
+        """In-sandbox landlock-status-*.json -> receipt attestation.
+
+        Fixture path updated with GAP-09/ADR-0026: the wrapper writes to
+        the dedicated run-root status channel (pre-opened FD, outside the
+        workload's write allow-list), never to the artifacts dir.
+        """
         supervisor = self._make_supervisor(tmp_path)
         supervisor.landlock_requested = True
         supervisor.landlock_abi = 3
-        artifacts = supervisor.evidence.artifacts_dir
-        artifacts.mkdir(parents=True, exist_ok=True)
-        (artifacts / "landlock-status-agent.json").write_text(json.dumps({
+        status_dir = supervisor._run_dir / "landlock-status"
+        status_dir.mkdir(parents=True, exist_ok=True)
+        (status_dir / "landlock-status-agent.json").write_text(json.dumps({
             "workload": "agent", "mode": "compatible", "abi": 3,
             "status": "LANDLOCK_APPLIED",
         }))
-        (artifacts / "landlock-status-test.json").write_text(json.dumps({
+        (status_dir / "landlock-status-test.json").write_text(json.dumps({
             "workload": "test", "mode": "compatible", "abi": 3,
             "status": "LANDLOCK_APPLIED",
         }))
@@ -404,12 +434,12 @@ class TestSecurityMode:
         supervisor = self._make_supervisor(tmp_path)
         supervisor.landlock_requested = True
         supervisor.landlock_abi = 3
-        artifacts = supervisor.evidence.artifacts_dir
-        artifacts.mkdir(parents=True, exist_ok=True)
-        (artifacts / "landlock-status-agent.json").write_text(json.dumps({
+        status_dir = supervisor._run_dir / "landlock-status"
+        status_dir.mkdir(parents=True, exist_ok=True)
+        (status_dir / "landlock-status-agent.json").write_text(json.dumps({
             "workload": "agent", "abi": 3, "status": "LANDLOCK_APPLIED",
         }))
-        (artifacts / "landlock-status-app.json").write_text(json.dumps({
+        (status_dir / "landlock-status-app.json").write_text(json.dumps({
             "workload": "app", "abi": 3, "status": "LANDLOCK_APPLY_FAILED",
         }))
 

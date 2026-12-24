@@ -6,7 +6,7 @@ imports): it is bind-mounted read-only into every Landlocked sandbox and
 executed as the outermost command:
 
     python3 /workflo/landlock_exec.py --rules /workflo/landlock-rules.json \
-            --status /workflo/artifacts/landlock-status-<workload>.json \
+            --status /workflo/landlock-status/landlock-status-<workload>.json \
             -- <original command...>
 
 It probes the kernel Landlock ABI, masks the requested access rights to
@@ -14,6 +14,15 @@ what that ABI supports (never passing unsupported handled bits — they
 fail with EINVAL on older kernels), applies the ruleset to its own
 thread — irreversible and inherited by every descendant (LK-7) — and
 then execs the real workload.
+
+Status channel (GAP-09 / ADR-0026): the status file lives OUTSIDE the
+Landlock write allow-list (/workflo/landlock-status — root rule is
+read-only), so the workload cannot create or overwrite it. The wrapper
+therefore opens the file with O_CLOEXEC BEFORE applying the ruleset and
+writes through that FD afterwards: Landlock checks access at open time,
+so the pre-opened FD stays writable while every later open() by the
+workload is denied. The FD closes automatically at exec, so the
+workload never inherits it.
 
 Fail-closed policy (spec §5.3):
 
@@ -183,15 +192,44 @@ def apply_ruleset(handled: int, planned: list, libc) -> str:
     return STATUS_APPLIED
 
 
-def write_status(path: str, payload: dict) -> None:
+def open_status(path: str) -> int:
+    """Open the status file BEFORE the ruleset is applied (GAP-09).
+
+    O_CLOEXEC: the FD closes at exec, so the workload never inherits
+    it. Returns -1 on failure — status is observability, not
+    enforcement; failing to open it must not stop execution (the host
+    then sees no status and the attestation fails closed).
+    """
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            json.dump(payload, f, sort_keys=True)
+        return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                       | getattr(os, "O_CLOEXEC", 0), 0o600)
+    except OSError as e:
+        print(f"landlock_exec: could not open status: {e}", file=sys.stderr)
+        return -1
+
+
+def write_status(fd: int, payload: dict) -> None:
+    """Write the status JSON through the pre-opened FD, then close it.
+
+    Called exactly once per process, on every exit path (applied,
+    failed, unsupported, invalid). write(2) on an FD opened before
+    LANDLOCK_RESTRICT_SELF is not re-checked by Landlock — path access
+    is checked at open time — which is the whole point of open_status().
+    """
+    if fd < 0:
+        return
+    try:
+        os.write(fd, json.dumps(payload, sort_keys=True).encode("utf-8"))
     except OSError as e:
         # The status file is observability, not enforcement — failing to
         # write it must not stop (or silently weaken) execution.
         print(f"landlock_exec: could not write status: {e}", file=sys.stderr)
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 def main(argv=None) -> int:
@@ -212,12 +250,21 @@ def main(argv=None) -> int:
         print("landlock_exec: no workload command", file=sys.stderr)
         return 2
 
+    # Open the status FD before anything can restrict us (GAP-09): after
+    # LANDLOCK_RESTRICT_SELF the status path is no longer openable by
+    # this process (root rule = read), but this FD stays writable.
+    status_fd = open_status(args.status)
+
     try:
         with open(args.rules) as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
         print(f"landlock_exec: cannot read rules {args.rules}: {e}",
               file=sys.stderr)
+        write_status(status_fd, {
+            "workload": "unknown", "mode": "compatible", "abi": 0,
+            "status": STATUS_INVALID, "reason": f"rules_unreadable: {e}",
+        })
         return EXIT_LANDLOCK_FAILED  # unreadable policy is fail-closed, always
 
     mode = doc.get("mode", "compatible")
@@ -226,7 +273,7 @@ def main(argv=None) -> int:
 
     abi = probe_abi()
     if abi <= 0:
-        write_status(args.status, {
+        write_status(status_fd, {
             "workload": workload, "mode": mode, "abi": 0,
             "status": STATUS_UNSUPPORTED,
             "reason": "unsupported_kernel",
@@ -243,7 +290,7 @@ def main(argv=None) -> int:
     except ValueError as e:
         # Invalid policy is fail-closed in BOTH modes: a misparsed or
         # empty ruleset must never degrade into "no Landlock".
-        write_status(args.status, {
+        write_status(status_fd, {
             "workload": workload, "mode": mode, "abi": abi,
             "status": STATUS_INVALID, "reason": str(e),
         })
@@ -251,7 +298,7 @@ def main(argv=None) -> int:
         return EXIT_LANDLOCK_FAILED
 
     status = apply_ruleset(handled, planned, _load_libc())
-    write_status(args.status, {
+    write_status(status_fd, {
         "workload": workload, "mode": mode, "abi": abi,
         "status": status,
         "reason": None if status == STATUS_APPLIED else "apply_failed",

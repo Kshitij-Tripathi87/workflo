@@ -26,7 +26,8 @@ rm -rf "$IMAGE"
 mkdir -p "$IMAGE"/usr/bin "$IMAGE"/usr/lib "$IMAGE"/etc "$IMAGE"/opt \
          "$IMAGE"/tmp "$IMAGE"/proc "$IMAGE"/dev "$IMAGE"/run \
          "$IMAGE"/home/workflo "$IMAGE"/root "$IMAGE"/var "$IMAGE"/sys \
-         "$IMAGE"/workspace "$IMAGE"/workflo/artifacts
+         "$IMAGE"/workspace "$IMAGE"/workflo/artifacts \
+         "$IMAGE"/workflo/landlock-status
 
 # --- Mirror the host's merged-/usr symlinks (bin, lib, lib64, sbin) ---
 for d in bin lib lib64 sbin; do

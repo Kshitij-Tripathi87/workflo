@@ -202,7 +202,9 @@ class TestBwrapWiring:
 
         args = build_bwrap_args(self._config(tmp_path))
         status = [a for a in args if "landlock-status-" in a]
-        assert status == ["/workflo/artifacts/landlock-status-agent.json"]
+        # GAP-09/ADR-0026: dedicated channel, outside the workload's
+        # Landlock write allow-list — not the writable artifacts dir.
+        assert status == ["/workflo/landlock-status/landlock-status-agent.json"]
 
     def test_no_landlock_no_wrapper(self, tmp_path):
         from sandbox_runtime.bwrap import build_bwrap_args

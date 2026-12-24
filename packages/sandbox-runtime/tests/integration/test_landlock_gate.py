@@ -149,11 +149,17 @@ class TestLandlockEnforcement:
     def test_status_file_written_and_applied(self, landlocked_host, tmp_path):
         config = _config(tmp_path, command=["true"])
         proc, _, _ = _run_landlocked(config)
-        status_path = Path(config.evidence_dir) / f"landlock-status-{config.workload_type.value}.json"
+        # GAP-09/ADR-0026: the status channel is the run-root dir, NOT
+        # the workload-writable artifacts dir.
+        status_dir = Path(config.evidence_dir).parent.parent / "landlock-status"
+        status_path = status_dir / f"landlock-status-{config.workload_type.value}.json"
         assert status_path.exists(), "no landlock status file produced"
         status = json.loads(status_path.read_text())
         assert status["status"] == "LANDLOCK_APPLIED"
         assert status["abi"] >= 1
+        # The old workload-writable location must stay dead.
+        assert not (Path(config.evidence_dir)
+                    / f"landlock-status-{config.workload_type.value}.json").exists()
 
 
 def _landlock_status(config: BwrapConfig) -> dict:
@@ -163,9 +169,13 @@ def _landlock_status(config: BwrapConfig) -> dict:
     it (``landlock-status-<workload_type.value>.json``). Hardcoding a suffix
     here once produced a path the sandbox never writes, which went unnoticed
     only because the test always skipped.
+
+    Location: run-root ``landlock-status/`` dir (GAP-09/ADR-0026) — the
+    status file must NOT be read from the workload-writable artifacts dir.
     """
     tag = config.workload_type.value.lower()
-    status_path = Path(config.evidence_dir) / f"landlock-status-{tag}.json"
+    status_dir = Path(config.evidence_dir).parent.parent / "landlock-status"
+    status_path = status_dir / f"landlock-status-{tag}.json"
     assert status_path.exists(), f"no landlock status file at {status_path}"
     return json.loads(status_path.read_text())
 

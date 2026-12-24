@@ -280,7 +280,12 @@ def run_local_check(
         if returncode not in (0, 1):
             raise DevInfrastructureError(f"isolated pytest did not complete (exit {returncode})")
         try:
-            status = _read_guest_json(artifacts / "landlock-status-test.json")
+            # Status lives in the dedicated run-root channel (GAP-09 /
+            # ADR-0026), never in the workload-writable artifacts dir.
+            status = _read_guest_json(
+                artifacts.parent.parent / "landlock-status"
+                / "landlock-status-test.json"
+            )
             if status.get("status") != "LANDLOCK_APPLIED" or status.get("mode") != "hardened":
                 raise ValueError("required Landlock status missing")
             data = _read_guest_json(artifacts / "pytest-report.json")
