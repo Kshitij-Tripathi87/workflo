@@ -28,6 +28,7 @@ from typing import Optional
 
 from sandbox_runtime.config import RunConfig, RunResult, WorkloadType, NetworkMode, ProbeResult
 from sandbox_runtime.bwrap import run_bwrap
+from sandbox_runtime.process_control import kill_process_tree
 from sandbox_runtime.cgroups import CgroupConfig, setup_cgroup, attach_process
 from sandbox_runtime.network import NetworkConfig, setup_private_network
 from sandbox_runtime.rootfs import RootfsConfig, prepare_rootfs
@@ -650,8 +651,7 @@ class Supervisor:
                 None, lambda: proc.communicate(timeout=60)
             )
         except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.communicate()
+            kill_process_tree(proc)
             raise RuntimeError("Isolation probes timed out — treating as failed (fail closed)")
 
         if proc.returncode != 0:

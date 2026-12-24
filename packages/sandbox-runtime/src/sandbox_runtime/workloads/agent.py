@@ -24,6 +24,7 @@ from sandbox_runtime.seccomp import get_seccomp_profile
 from sandbox_runtime.landlock import rules_for_workload
 from sandbox_runtime.evidence import EvidenceCollector
 from sandbox_runtime.workloads.util import cgroup_procs_for
+from sandbox_runtime.process_control import kill_process_tree
 
 TASK_FILE = "agent_task.json"
 REPORT_FILE = "agent_report.json"
@@ -263,8 +264,7 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
         stdout, stderr = await communicate_future
         returncode = proc.returncode
     except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.communicate()
+        kill_process_tree(proc)
         raise TimeoutError(f"Agent timed out after {config.timeout_seconds}s")
 
     evidence.write_artifact("agent_stdout.txt", stdout or b"")
