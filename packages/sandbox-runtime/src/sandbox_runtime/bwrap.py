@@ -79,9 +79,19 @@ def build_bwrap_args(config: BwrapConfig, seccomp_fd: int = 3) -> list[str]:
     # the ruleset and exec the real command (F-1). The rules JSON lives
     # at the RUN root next to seccomp.allow — never inside the evidence
     # bundle (its hashes must only cover run outputs).
+    #
+    # Status channel (GAP-09 / ADR-0026): the wrapper's attestation
+    # status goes to a dedicated dir bind, NOT into /workflo/artifacts —
+    # artifacts is in the Landlock write allow-list (the workload must
+    # write pytest-report.json there), so a hostile workload could
+    # overwrite a status file that lives there. /workflo/landlock-status
+    # is only readable under the ruleset (root rule = read), so the
+    # workload cannot forge it; the wrapper writes via a pre-opened FD
+    # (see landlock_exec.py).
     if config.landlock_rules:
         args += ["--ro-bind", str(landlock_exec_src(config.readonly_root)), "/workflo/landlock_exec.py"]
         args += ["--ro-bind", str(landlock_rules_path(config)), "/workflo/landlock-rules.json"]
+        args += ["--bind", str(landlock_status_dir(config)), "/workflo/landlock-status"]
 
     # Per-run resolv.conf (PRIVATE network mode: point at the netns dnsmasq)
     if config.resolv_conf is not None:
@@ -117,7 +127,7 @@ def build_bwrap_args(config: BwrapConfig, seccomp_fd: int = 3) -> list[str]:
         command = bootstrap + [
             "/workflo/landlock_exec.py",
             "--rules", "/workflo/landlock-rules.json",
-            "--status", f"/workflo/artifacts/landlock-status-{_workload_tag(config)}.json",
+            "--status", f"/workflo/landlock-status/landlock-status-{_workload_tag(config)}.json",
             "--",
         ] + command
 
@@ -172,9 +182,12 @@ def run_bwrap(config: BwrapConfig, capture: bool = True,
     else:
         cmd = build_launch_command(config)
 
-    # Landlock rules JSON — written BEFORE the sandbox can read it.
+    # Landlock rules JSON + status dir — written/created BEFORE the
+    # sandbox can read them (the status dir is the RW-bind source for
+    # /workflo/landlock-status; see build_bwrap_args).
     if config.landlock_rules:
         write_landlock_rules(config)
+        landlock_status_dir(config).mkdir(parents=True, exist_ok=True)
 
     kwargs = {"stdin": subprocess.DEVNULL} if config.sealed_test else {}
     if capture:
@@ -236,6 +249,17 @@ def landlock_rules_path(config: BwrapConfig) -> Path:
     bundle (bundle hashes must only cover run outputs).
     """
     return config.evidence_dir.parent.parent / "landlock-rules.json"
+
+
+def landlock_status_dir(config: BwrapConfig) -> Path:
+    """Run-root directory the in-sandbox wrapper writes its status into.
+
+    Bind-mounted RW at /workflo/landlock-status but NOT in any workload's
+    Landlock write allow-list (root rule = read), so only the wrapper's
+    pre-opened FD can write it (GAP-09 / ADR-0026). The host reads it
+    from here — never from the workload-writable artifacts dir.
+    """
+    return config.evidence_dir.parent.parent / "landlock-status"
 
 
 def _workload_tag(config: BwrapConfig) -> str:

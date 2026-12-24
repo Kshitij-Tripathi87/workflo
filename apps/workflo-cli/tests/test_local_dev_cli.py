@@ -84,7 +84,11 @@ def local_run(tmp_path, monkeypatch):
             "teardown": {"outcome": "passed"},
         }
         filename = config.evidence_dir / "pytest-report.json"
-        (config.evidence_dir / "landlock-status-test.json").write_text(
+        # GAP-09/ADR-0026: status goes to the dedicated run-root channel
+        # (same layout bwrap.run_bwrap binds at /workflo/landlock-status).
+        status_dir = config.evidence_dir.parent.parent / "landlock-status"
+        status_dir.mkdir(parents=True, exist_ok=True)
+        (status_dir / "landlock-status-test.json").write_text(
             '{"status":"LANDLOCK_APPLIED","mode":"hardened"}',
             encoding="utf-8",
         )

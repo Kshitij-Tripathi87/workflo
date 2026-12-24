@@ -16,6 +16,7 @@ forge receipts.
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import os
 import subprocess
@@ -171,10 +172,19 @@ class Supervisor:
         Also attaches the process to the sandbox cgroup so resource
         limits (memory/cpu/pids) are actually enforced on it.
 
-        F-5: an attach failure is never silent. In hardened mode it
-        aborts the run — Workflo must not believe in a resource boundary
-        that was never applied. In compatible mode it is recorded as
-        evidence and the receipt reports cgroup_attached=false.
+        SEC-005 (PRD P0, never-cut) + plan Day 4: an attach failure is
+        never silent AND never non-fatal — the run aborts in EVERY
+        security mode, before any target code executes. This supersedes
+        F-5's "compatible mode records and continues" (ADR-0025).
+
+        One exception, precisely scoped: ESRCH. When the workload has
+        already been reaped (register happens after run_test_workload
+        awaits completion), the kernel answers ESRCH for its PID — but
+        membership was established BEFORE exec by the pre-exec cgroup
+        join (bwrap.run_bwrap's `echo $$ > cgroup.procs && exec ...`),
+        so limits were enforced. Recording that as an attach failure
+        made every healthy receipt claim cgroup_attached=false (GAP-10);
+        it is not an enforcement failure.
         """
         if proc is None:
             return
@@ -183,16 +193,18 @@ class Supervisor:
             try:
                 attach_process(self.cgroup_path, proc.pid)
             except OSError as e:
+                if e.errno == errno.ESRCH:
+                    # Already exited; pre-exec join established membership.
+                    return
                 self._cgroup_attach_failures.append(name)
                 self.emit("CGROUP_ATTACH_FAILED", {
                     "workload": name, "pid": proc.pid, "error": str(e),
                     "security_mode": self.security_mode,
                 })
-                if self.security_mode == "hardened":
-                    raise RuntimeError(
-                        f"cgroup attach failed for {name} (pid {proc.pid}) "
-                        f"in hardened mode: {e}"
-                    )
+                raise RuntimeError(
+                    f"cgroup attach failed for {name} (pid {proc.pid}) "
+                    f"in {self.security_mode} mode (SEC-005 fail closed): {e}"
+                )
         else:
             # No cgroup exists at all — the primary enforcement path
             # (pre-exec cgroup join in run_bwrap) could not have applied
@@ -743,17 +755,26 @@ class Supervisor:
         """Aggregate the in-sandbox landlock-status files.
 
         The wrapper inside every Landlocked sandbox writes
-        landlock-status-<workload>.json into the shared artifacts dir;
-        the host reads them here. All workloads that ran under Landlock
-        must report LANDLOCK_APPLIED — a single failure reduces the
-        attestation (and would have failed the run in hardened mode).
+        landlock-status-<workload>.json through a pre-opened FD into the
+        dedicated run-root status dir (bind-mounted at
+        /workflo/landlock-status, NOT in any workload's Landlock write
+        allow-list — GAP-09/ADR-0026). The host reads them from there.
+
+        The old channel — a glob of the workload-writable artifacts dir
+        — is deliberately NOT read anymore: a hostile workload could
+        forge `LANDLOCK_APPLIED` there (audit GAP-09). Files appearing
+        under artifacts/ are ignored.
+
+        All workloads that ran under Landlock must report
+        LANDLOCK_APPLIED — a single failure reduces the attestation
+        (and would have failed the run in hardened mode).
         """
         if not self.landlock_requested:
             return False, "not_requested"
         statuses = []
-        artifacts = self.evidence.artifacts_dir
-        if artifacts.exists():
-            for path in sorted(artifacts.glob("landlock-status-*.json")):
+        status_dir = self._run_dir / "landlock-status"
+        if status_dir.exists():
+            for path in sorted(status_dir.glob("landlock-status-*.json")):
                 try:
                     statuses.append(json.loads(path.read_text()))
                 except (OSError, json.JSONDecodeError):

@@ -63,19 +63,33 @@ The shim wraps `sandbox_runtime.network.build_nftables_rules` and swaps `table i
 - **CI (GitHub, `main` at `c3c8441`): Verified green.** Every push workflow succeeded (CI, CD, Security Scan, Architecture Review, Workflo QA, linux-gate); nightly Workflo QA green through 2026-12-22. `linux-gate` last 40 runs (12-15 → 12-21): 34 success, 6 cancelled, 0 failed. **This contradicts the plan's "Linux CI: partial or flaky" premise** and already meets Day 3's "3 consecutive green security runs" on `main`.
 - Open PRs #142–#152 are all Dependabot; linux-gate passed on each. Remote branch `arena/ad952c54-workflo` (`e677116`, pushed 2026-12-21) = this baseline + 1 docs commit (Gate-1 contract draft, FINAL-PLAN, product/architecture guides, DECISIONS integration note). Not merged here; this session works only on its own branch.
 
+## 2A. Day-3 (2026-12-23): CI reconciliation + 3 consecutive green security runs
+
+**C5 resolved with data — the "partial/flaky" premise does not hold in the current era:**
+- `linux-gate` all-time: 273 success / 240 cancelled / 58 failure. **Last failure before our Day-2 tests: 2026-12-04** (`impl/p3-postgres` branch); between 12-15 and 12-22 `main` had **zero failures**.
+- The 6 "cancelled" runs in the Day-1 audit window are **concurrency cancellations, not flakiness**: `linux-gate.yml` sets `concurrency: group workflow-ref, cancel-in-progress: true`; five of them are a cluster of rapid pushes on 12-15 (10:05→10:30) that superseded each other, plus one on 12-22.
+- **Current red is ours and only ours:** at `f17256f` every workflow is green except `linux-gate`. Step forensics (jobs API): "Agent-layer unit suites" **failed** (the Day-2 triage tests — `pytest packages/sandbox-runtime/tests --ignore integration -x`), then a cascade: "Assert unit suite executed" failed → **"Linux integration gate (root, real namespaces)" SKIPPED** → "Assert integration gate executed" failed → receipt-bundle collect/verify failed. The "Namespaces golden run" step itself **passed**. All other workflows at `f17256f` (CI, CD, Security Scan, Architecture Review, QA, Worker Engine, CLI) succeeded.
+- **Implication:** until the Day-4/5 fixes turn the triage tests green, CI's kernel-level integration gate does not run (masked by the unit `-x`). Backlog **BL-C** proposes making that step `if: always()` — it runs *more* tests and greens nothing by itself; founder decision, workflow change not made today.
+
+**3 consecutive green security-suite runs (plan Day-3 acceptance), this host, real kernel 6.1:**
+- Harness rebuilt from scratch after the environment reset: bwrap 0.11.0 (first link against the stale mhiramat libcap 2.25 failed with `bwrap: unknown cap: CAP_BPF`; relinked against system libcap 2.66), dnsmasq 2.92, runtime image at `/opt/workflo/workflo-worker`, fixture repo `/root/wf-fixture` at `6402f6c6` (byte-identical to the Day-1 fixture), IPv4 shim at `/tmp/audit/plugins/wf_ip_shim.py`.
+- Command (each run): `sudo env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/audit/plugins PATH=<venv>:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root python -m pytest -p wf_ip_shim packages/sandbox-runtime/tests/integration -q -p no:cacheprovider`
+- Results: **33 passed / 0 failed** ×3 — 277.98 s, 277.75 s, 277.67 s (logs `/tmp/audit/results/gate-{1,2,3}.log`, ephemeral; totals quoted here). No test quarantined, skipped or loosened; the shim only swaps `table inet`→`table ip` because this kernel lacks `CONFIG_NF_TABLES_INET` (IPv6 filtering still unexercised — BL-05).
+- EC2 run of the same suite remains **owner-blocked** (no AWS credentials in session).
+
 ## 3. Component status
 
 | Component | Where | Status | Evidence / notes |
 |---|---|---|---|
 | Python CLI (`init/doctor/run/verify/keygen`) | `apps/workflo-cli` | Partial | Tested (170 unit). `doctor` Verified on this host (§1). Defects GAP-03/11/12 below. No flag selects hardened mode. Without a daemon, stdout is prefixed by a "Supervisor not available" line (breaks piping to `jq`). |
-| Namespace runtime | `packages/sandbox-runtime` | Partial | Tested (339 unit + 33 integration w/ shim). Stage order, fail-closed probes, Landlock/seccomp/cgroup join read and exercised. Defects GAP-05…GAP-10. |
+| Namespace runtime | `packages/sandbox-runtime` | Partial | Tested (320 unit + 33 integration w/ shim). Stage order, fail-closed probes, Landlock/seccomp/cgroup join read and exercised. Defects GAP-05…GAP-10 (GAP-09/GAP-10 fixed Day 4). |
 | Isolation gate (real kernel) | `tests/integration` | Verified (with caveat) | 33/33 with shim; unmodified run fails only on this host's missing `inet` support (§2). IPv6 filtering **untested**. |
 | Seccomp | `seccomp/*.json` | Partial | Default `SCMP_ACT_KILL_PROCESS`; `mount`/`unshare`/`ptrace` kills reproduced. `clone`/`clone3` allowed with **no argument filtering** (GAP-07). |
-| Landlock | `landlock*.py` | Partial | ABI 2 applied; host-path reads and out-of-root writes denied (reproduced). Status file is workload-writable (GAP-09). ABI masking present in code (source-only). |
-| cgroups v2 | `cgroups.py` | Partial | Memory hog contained (reproduced); spin run limits observed active. Receipt attestation field wrong/inconsistent (GAP-10). |
+| Landlock | `landlock*.py` | Partial | ABI 2 applied; host-path reads and out-of-root writes denied (reproduced). Status channel moved off the workload-writable path Day 4 (GAP-09 fixed, ADR-0026: pre-opened FD into `landlock-status/`, outside the write allow-list). ABI masking present in code (source-only); policy recorded in ADR-0027. |
+| cgroups v2 | `cgroups.py` | Partial | Memory hog contained (reproduced); spin run limits observed active. Attach failure now aborts in **both** modes (SEC-005, ADR-0025) and ESRCH no longer falsifies `cgroup_attached` (GAP-10 fixed Day 4). |
 | Private network (nft + dnsmasq + veth) | `network.py` | Partial | Default-drop rules read (source-only, not read back after apply). Works solo; concurrent runs collide (GAP-06). IPv4 shim only on this host. |
 | Teardown verification | `teardown.py`, `supervisor._teardown` | Partial | Every **completed** run (success, findings, probes-failed, timeout-after-manual-kill) reported procs/cgroup/netns/workspace True; residue scans after runs found no netns, veth, dnsmasq or cgroup left. While a run hangs (GAP-05) its residue persists. |
-| Evidence ledger | `evidence.py` | Partial | Hash-chained events, per-run counts Verified in receipts. Hash ignores file names (SRC-03). Artifacts dir is mounted writable into the sandbox **by design** — including attestation inputs (GAP-09). |
+| Evidence ledger | `evidence.py` | Partial | Hash-chained events, per-run counts Verified in receipts. Hash ignores file names (SRC-03). Artifacts dir is mounted writable into the sandbox **by design** — but attestation inputs no longer live there (GAP-09 fixed Day 4, ADR-0026). |
 | Receipt schema | `packages/workflo-schema` | Broken vs docs | Tested (335). Code emits **v4** from `workflo run` and **v5** from `run-dev`; pasted docs specify **v3** (§7 conflict C4). |
 | Signer / verifiers | `packages/sandbox-isolation` | Partial | Tested (87). Signature checks pass on forged-content receipts because the workload controls the bound inputs (GAP-02). Each run generated a **new** signing key — no lasting trust root (GAP-12). `verify` returns one `valid` flag and delegates to a daemon when present (SRC-02). |
 | inspect / explain (Phase 7B) | `inspect_commands.py`, `explain_commands.py` | Unknown | Implemented in source; not executed in this audit. |
@@ -144,9 +158,29 @@ Plan Day 2 acceptance: "Each open gap has a test that fails while the gap exists
 - The timeout test's watchdog runs **outside** the event loop (worker thread + deadline) because GAP-05 freezes the loop itself — the same reason the real CLI hung for 1682 s.
 
 **Companion changes required in the Day-4/5 fix PRs (not made today; Security Reviewer pass):**
-- `test_landlock_status_files_aggregate_into_attestation` (`test_supervisor_receipt.py`) enshrines today's "workload-writable status file is trusted" behavior; it must be updated together with Gap 1's fix (its setup has no host-observed channel, so post-fix it must flip to fail-closed).
-- F-5 compatible-mode design (`register_process` docstring, spec §5.3) vs PRD SEC-005 — record the resolution as an ADR amendment.
+- `test_landlock_status_files_aggregate_into_attestation` (`test_supervisor_receipt.py`) enshrines today's "workload-writable status file is trusted" behavior; it must be updated together with Gap 1's fix (its setup has no host-observed channel, so post-fix it must flip to fail-closed). **[Done Day 4 — fixture moved to the new channel, assertions unchanged.]**
+- F-5 compatible-mode design (`register_process` docstring, spec §5.3) vs PRD SEC-005 — record the resolution as an ADR amendment. **[Done Day 4 — ADR-0025.]**
 - GAP-01/02/03 (host code execution, forged test counts, false SUCCESS) are **not** Phase-6 gaps; scheduling proposal in `docs/backlog.md` — Gate 1 fails on them unless fixed by Day 7.
+
+### Day-4 resolution (2026-12-23, branch `arena/62420c74-workflo`) — fixes against the red tests
+
+Plan Day-4 acceptance: *"cgroup attach failure fails closed; Landlock ABI mismatch handled explicitly; with the failure injected the run aborts, no code executes, and the receipt shows the failure stage and a stable exit code."*
+
+| Gap | Fix | ADR | Triage test now |
+|---|---|---|---|
+| GAP-09 (forged Landlock status) | Status channel moved out of the workload-writable artifacts dir to run-root `landlock-status/`, bound RW at `/workflo/landlock-status` but in **no** Landlock write allow-list (root rule = read); `landlock_exec.py` opens the file `O_WRONLY\|O_CLOEXEC` **before** `LANDLOCK_RESTRICT_SELF` and writes through the FD (path access is checked at open time, so the workload can neither read nor forge it); host `_landlock_outcome` reads only the new channel — files under `artifacts/` are ignored, missing status = fail closed. `build_runtime_image.sh` creates the bind dest in the image. | **ADR-0026** | `test_landlock_attestation_fails_closed_on_workload_status_only` **green** |
+| SEC-005 (attach failure aborts) | `register_process` raises in **both** security modes after recording `CGROUP_ATTACH_FAILED`; `run()` maps it to `run_status=failed`, `failure_stage=<stage>`, emergency teardown, receipt still produced. F-5 compatible-continue superseded. | **ADR-0025** | `test_injected_cgroup_attach_failure_aborts_default_run` **green** |
+| GAP-10 (ESRCH on reaped PID) | Attach failure with `errno == ESRCH` returns benignly (membership came from the pre-exec join); genuine failures still raise in both modes. | ADR-0025 §2 | `test_receipt_ignores_esrch_on_reaped_workloads` **green** |
+| ABI policy (explicit) | Existing behavior recorded as an ADR (mask to ABI; hardened refuses ABI 0 pre-spawn; compatible records the downgrade; never silent) — no code change. | **ADR-0027** | — |
+
+**Companion tests updated in the same change (none skipped, none loosened):** `test_landlock.py` status path; `test_supervisor_receipt.py` compatible-attach test (now expects the abort — strengthened), ESRCH test added, landlock aggregate fixtures ×2; `test_landlock_gate.py` status helpers (+ assertion that the old artifacts path stays dead); `apps/workflo-cli/tests/test_local_dev_cli.py` dev fixture path; `dev_check.py` status read path.
+
+**Evidence (Day 4, this host):**
+- Triage: `pytest packages/sandbox-runtime/tests/test_phase6_gap_triage.py` → **3 passed, 4 failed** — Gap-1 + Gap-3 green; the 4 remaining reds are Gap-2 (nftables ×3) + Gap-4 (timeout) = **Day-5 work, intentionally red**.
+- Runtime unit suite (integration/adversarial/triage excluded): **320 passed, 1 skipped** (319 + the new ESRCH test).
+- CLI + schema suites: **505 passed**.
+- Real-kernel gate (root, bwrap+Landlock+cgroups+nftables+dnsmasq, IPv4 shim): **33 passed in 278.79 s** — first attempt after the channel move failed 20 (bind dest missing in the image: `bwrap: Can't mkdir /workflo/landlock-status: Read-only file system`); fixed by adding the dir to `build_runtime_image.sh`, then green. Log: `/tmp/audit/results/gate-day4.log`.
+- Receipt failure path verified in source: `run()` except handler → `_emergency_teardown()` → `run_status=failed`, `failure_stage=self._current_stage` → `_build_receipt()` (payload carries both fields) — an injected attach failure produces a receipt, not a crash.
 
 ## 5. Source-only findings (read, not run — unverified at runtime)
 
@@ -187,7 +221,7 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 2. **C2 — Isolation.** ADR-0022 (**Accepted**) permits only Firecracker/KVM microVMs for production runs; Docker and bwrap are dev/CI only, with no fallback. The plan runs partners' code in namespaces on one host. Gate B has not passed and no KVM host is listed. `PRODUCTION-CLOSURE.md` (2026-12-14) says **NO-GO**. The draft Gate-1 contract on `arena/ad952c54-workflo` labels everything `development_only` — one possible reconciliation, not a decision.
 3. **C3 — CLI and dashboard.** ADR-0024 (**Accepted**, 2026-11-28) selects a native Go CLI and blocks substantial dashboard work until the first microVM receipt milestone; the pasted docs keep the Python CLI + npm package and build the dashboard and Inspector on Day 12.
 4. **C4 — Receipt version.** Pasted docs say v3; code emits v4 (`workflo run`) and v5 (`run-dev`).
-5. **C5 — Day-3 premise.** Plan says Linux CI is partial/flaky; `main` is green (§2). Decide whether Day 3 becomes branch-stability work instead.
+5. **C5 — Day-3 premise.** Plan says Linux CI is partial/flaky; `main` is green (§2). Decide whether Day 3 becomes branch-stability work instead. **Resolved 2026-12-23 with data (§2A):** no flakiness in the current era — historical "flakiness" was concurrency cancellations; the only current red is the intentional Day-2 triage tests. No owner decision needed.
 
 ### Decisions (owner, 2026-12-22)
 
@@ -195,7 +229,7 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 - **C2 → development-only.** The namespace pilot proceeds with every receipt/badge labelled `development_only` (draft Gate-1 contract style). ADR-0022 is **not** amended; this entry is the plan-vs-ADR conflict log the choice requires. Any stronger claim waits for Gate B.
 - **C3 → plan wins (pilot scope).** Python CLI + npm package + Day-12 dashboard/Inspector are in scope. ADR-0024 stays Accepted but is **superseded-in-practice for the pilot**; the Go CLI is post-pilot.
 - **C4 → v4.** `packages/workflo-schema` v4 (what `workflo run` emits) is the pilot receipt format; the landed docs' "v3" is stale wording to correct in a later docs pass. `run-dev` v5 stays development-only.
-- **C5 → open.** Not put to the owner; low impact — Day 3 can be re-scoped to branch stability + host-side gate reproducibility when it arrives.
+- **C5 → resolved 2026-12-23 (evidence, §2A):** cancelled runs = `cancel-in-progress` concurrency; zero real failures on `main` since 12-04; current red = Day-2 triage tests only. Day 3 proceeded as planned (CI forensics + 3 green security runs + outreach draft).
 - **Cortex name → assumed confirmed.** The landed AGENTS.md/CONTEXT.md are the founder's own text and use "Cortex" throughout, with an inline note to stop and ask if it means something else. Treated as confirmed for documentation purposes; mapping the existing Agent Runtime onto the Cortex spec still requires an ADR before any code change (AGENTS.md header).
 
 ## 7A. Day-1 open questions — answered from code
@@ -250,10 +284,30 @@ Never-cut items status: security enforcement = **at risk** (GAP-01, GAP-07); tea
 - [x] Existing suite untouched — no existing test modified, skipped or loosened.
 - [x] Companion changes for the fix PRs recorded (§4 triage notes + `docs/backlog.md`).
 
+### Day 3 (executed 2026-12-23, plan date 12-25 — running 2 days ahead)
+- [x] Root causes of the "flaky" CI premise found — C5 resolved with run-level data (§2A): concurrency cancellations, zero real failures on `main` since 12-04, current red = intentional triage tests only.
+- [x] Security integration suite run on a real-kernel host — **3 consecutive green runs: 33 passed ×3** (277.98/277.75/277.67 s), no test quarantined, skipped or loosened (§2A).
+- [x] Partner invite list + outreach message drafted — `docs/pilot/outreach-DAY03.md` (12 slots, template, follow-up rules).
+- [ ] Outreach **sent** to ≥10 candidates — **owner action**: the draft needs the founder's names and send button (no mail access in this session).
+- [ ] EC2 run of the same suite — owner-blocked (AWS), folds into the Day-1 EC2 item.
+
+### Day 4 (executed 2026-12-23, plan date 12-26 — running 3 days ahead)
+- [x] Cgroup attach failure fails closed in the **pilot default mode too** — `register_process` raises in both modes (ADR-0025, supersedes F-5); triage `test_injected_cgroup_attach_failure_aborts_default_run` green.
+- [x] With the failure injected, the run aborts, no target code executes, and the receipt shows the failure stage — verified in source end-to-end (`run()` except → emergency teardown → `run_status=failed`, `failure_stage=<stage>` → receipt) + unit tests.
+- [x] Landlock ABI mismatch handled explicitly — policy recorded as ADR-0027 (mask to ABI; hardened refuses ABI 0 pre-spawn; compatible records the downgrade; never silent).
+- [x] Landlock attestation channel is no longer workload-writable — GAP-09 fixed (ADR-0026): FD-based status in a run-root dir outside the write allow-list; triage `test_landlock_attestation_fails_closed_on_workload_status_only` green.
+- [x] ESRCH on already-reaped workloads no longer falsifies `cgroup_attached` (GAP-10) — triage test green; new unit test added.
+- [x] Enshrining/companion tests updated in the same change; **nothing skipped or loosened** (§4 Day-4 resolution).
+- [x] Fast suites green: runtime **320 passed, 1 skipped**; CLI+schema **505 passed**; triage **3 passed / 4 failed** (remaining 4 = Day-5 gaps by design).
+- [x] Real-kernel gate after the changes: **33 passed, 278.79 s** (root, shim, `/tmp/audit/results/gate-day4.log`).
+- [x] Harness rebuilt after the environment reset (venv, bwrap 0.11.0, dnsmasq 2.92, runtime image incl. new status dir, fixture `6402f6c6`, IPv4 shim).
+- [ ] Security Reviewer pass on this change (ADR-0025/0026 + register_process + wrapper FD flow) — **required before merge** per AGENTS.md; flagged on the PR.
+- [ ] EC2 run of the gate — owner-blocked (AWS), folds into the Day-1 EC2 item.
+
 ## 9. Next steps
 
-1. ~~Owner decisions on C1–C5~~ — C1–C4 decided and recorded (§7); C5 left open.
-2. ~~Day 2: one failing test per open Phase-6 gap~~ — done (§4 triage). Next: **Day 3** — Linux CI de-flake (premise conflict C5: main is green), partner outreach (10+ candidates), then Days 4-5 fix the triaged gaps against the red tests (Security Reviewer pass for the F-5/SEC-005 conflict).
-3. Schedule GAP-01/02/03 (audit criticals, never-cut paths) per `docs/backlog.md` — Gate 1 fails on them unless fixed by Day 7.
-4. Rebuild the audit harness (`/tmp/audit`, runtime image, bwrap/dnsmasq) with the §1 commands before any real-kernel gate run — the environment reset wiped it; the Day-2 tests above run without it.
+1. ~~Owner decisions on C1–C5~~ — C1–C4 decided (§7); **C5 resolved with evidence (§2A)**.
+2. ~~Days 2-4~~ — done: triage + red tests (§4), CI reconciliation + 3 green runs + outreach draft (§2A), **cgroup fail-closed + Landlock attestation channel + ADR-0025/0026/0027 (§4 Day-4 resolution)**. Next: **Day 5** — remaining triage reds: nftables scope/read-back (GAP-06 ×3, BL-A GAP-02) and timeout kills the whole process tree (GAP-05); then Day 6+ per plan.
+3. Founder: send the outreach (≥10 candidates, `docs/pilot/outreach-DAY03.md`); EC2 + budget alerts still pending; decide backlog BL-A (GAP-01/02/03 scheduling) and BL-C (integration-gate step `if: always()`).
+4. Rebuild note: harness (venv/bwrap/dnsmasq/image/fixture/shim) rebuilt 2026-12-23 (second time, Day-4 reset) — it lives outside the repo and dies with each environment reset; commands in §1/§2A.
 5. Unread at time of writing (source-only until read): control-plane auth/dispatch internals, `apps/dashboard` pages, `packages/npm-workflo`, `action.yml`, `docs/pilot/SHARED-QA-WORK-ORDER.md`, PR #139 plan docs, master-context §18 middle (read was truncated).
