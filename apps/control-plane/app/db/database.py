@@ -92,6 +92,8 @@ _PRODUCTION_RLS_POLICIES = {
     ("agent_activity", "dispatch_scope"),
     ("agent_activity", "immutable_history"),
     ("agent_activity", "retain_history"),
+    ("inference_budget_accounts", "inference_budget_org_scope"),
+    ("inference_usage_events", "inference_usage_org_scope"),
     ("test_runs", "dispatch_boundary"),
     ("run_attempts", "attempt_boundary"),
     ("projects", "tenant_isolation_projects"),
@@ -104,6 +106,27 @@ _PRODUCTION_RLS_POLICIES = {
     ("audit_events", "tenant_isolation_audit_select"),
     ("audit_events", "tenant_isolation_audit_insert"),
 }
+
+
+async def set_inference_org_context(session: AsyncSession, organization_id: str) -> None:
+    """Bind authenticated organization scope for inference accounting.
+
+    The caller must derive this ID from the already-authenticated API key's
+    project. It must never be copied from an inference request body.
+    """
+    if not organization_id:
+        raise ValueError("inference organization context is required")
+    if not settings.rls_enabled:
+        return
+    bind = session.bind
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+    from sqlalchemy import text
+
+    await session.execute(
+        text("SELECT set_config('app.inference_org_id', :org, true)"),
+        {"org": organization_id},
+    )
 
 
 async def set_api_key_lookup_mode(session: AsyncSession, enabled: bool) -> None:
@@ -165,7 +188,7 @@ async def verify_production_database() -> dict:
             "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
             "WHERE n.nspname = current_schema() AND c.relkind = 'r' "
             "AND c.relname IN "
-            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity')"
+            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'inference_budget_accounts', 'inference_usage_events')"
         ))
         table_rows = {
             str(row[0]): (bool(row[1]), bool(row[2]), str(row[3]))
@@ -173,7 +196,7 @@ async def verify_production_database() -> dict:
         }
         required_tables = {
             "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events",
-            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity'
+            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'inference_budget_accounts', 'inference_usage_events'
         }
         missing_tables = sorted(required_tables - set(table_rows))
         invalid_tables = sorted(
