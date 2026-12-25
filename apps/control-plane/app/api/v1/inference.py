@@ -51,6 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.db.models import ApiKey, Project
 from app.services.inference_budget_service import (
+    MAX_PROVIDER_OUTPUT_TOKENS,
     conservative_reservation,
     inference_usage_snapshot,
     reserve_inference,
@@ -131,7 +132,7 @@ def _call_upstream(messages: list[dict]) -> tuple[str, dict]:
         "model": settings.upstream_llm_model,
         "messages": messages,
         "temperature": 0.2,
-        "max_tokens": 1024,
+        "max_tokens": MAX_PROVIDER_OUTPUT_TOKENS,
     }).encode("utf-8")
 
     headers = {"Content-Type": "application/json", "User-Agent": "workflo-gateway/0.3"}
