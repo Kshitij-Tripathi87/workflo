@@ -31,3 +31,21 @@ jobs:
         run: cd apps/dashboard && npm run lint && npx --no-install tsc --noEmit --incremental false
       - name: Build
         run: cd apps/dashboard && npm run build
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Shared CLI and Chromium journey across restart
+        timeout-minutes: 10
+        env:
+          WORKFLO_TEST_SHARED_CLI: "1"
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/journey"
+          source "$RUNNER_TEMP/journey/bin/activate"
+          python -m pip install -r scripts/requirements-local.txt click prompt_toolkit requests tenacity
+          export PYTHONPATH="$(printf '%s:' "$PWD"/{apps,packages}/*/src "$PWD"/worker/src "$PWD"/supervisor/src "$PWD"/workflo-ai-integration/src)"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          export HOME="$(mktemp -d)"
+          python -m pytest -q scripts/test_local_workflo.py
+          python -u scripts/local_restart_journey.py
