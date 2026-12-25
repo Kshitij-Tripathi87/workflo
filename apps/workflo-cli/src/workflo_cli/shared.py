@@ -51,7 +51,7 @@ class SharedRuns:
 @click.option("--ca", type=click.Path(exists=True, dir_okay=False))
 @click.pass_context
 def shared(ctx, origin, org, project, ca):
-    """Use shared runs over HTTPS. Supply WORKFLO_SHARED_TOKEN from a secure session."""
+    """Use shared runs and bounded graphs over HTTPS with a scoped access token."""
     try:
         url = httpx.URL(origin)
     except httpx.InvalidURL:
@@ -166,6 +166,17 @@ def schedule(api, run_id, graph_file, key):
     )
     if not isinstance(reply, dict) or not reply.get("id"):
         raise click.ClickException("Control plane returned an invalid graph schedule response.")
+    click.echo(json.dumps(reply, sort_keys=True))
+
+
+@shared.command()
+@click.argument("graph_id", type=click.UUID)
+@click.pass_obj
+def graph(api, graph_id):
+    """Inspect graph state and task results without changing execution."""
+    reply = api.request("GET", f"/v2/agent-graphs/{graph_id}")
+    if not isinstance(reply, dict) or reply.get("id") != str(graph_id):
+        raise click.ClickException("Control plane returned an unexpected graph identity.")
     click.echo(json.dumps(reply, sort_keys=True))
 
 
