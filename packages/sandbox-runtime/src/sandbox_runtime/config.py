@@ -123,6 +123,7 @@ class NetworkConfig:
     test_ip: str = field(init=False)
     dns_ip: str = field(init=False)
     dnsmasq_pid: Optional[int] = None
+    _dnsmasq_process: Optional[object] = field(default=None, init=False, repr=False, compare=False)
     _subnet_index: int = field(default=0, init=False, repr=False, compare=False)
     _allocation_fd: Optional[int] = field(default=None, init=False, repr=False, compare=False)
     _netns_created: bool = field(default=False, init=False, repr=False, compare=False)

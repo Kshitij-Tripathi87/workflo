@@ -213,6 +213,8 @@ def _release_run_network(config: NetworkConfig) -> bool:
     fd = config._allocation_fd
     if fd is None:
         return False
+    if config._dnsmasq_process is not None or config.dnsmasq_pid is not None:
+        return False
     if not _network_resources_removed(config):
         return False
 
@@ -423,14 +425,16 @@ pid-file={state_dir / "dnsmasq.pid"}
             stderr=subprocess.DEVNULL,
         )
         config.dnsmasq_pid = proc.pid
+        config._dnsmasq_process = proc
 
-        # Wait for dnsmasq to bind :53 (up to ~3s per attempt)
+        # Wait for THIS process to be alive and bound :53. A pre-existing
+        # listener on the same address is not proof that our resolver started.
         for _ in range(30):
             probe = subprocess.run(
                 ["ss", "-uln"], capture_output=True, text=True
             )
-            if f"{config.host_ip}:53" in probe.stdout:
-                return  # bound successfully
+            if proc.poll() is None and f"{config.host_ip}:53" in probe.stdout:
+                return  # our tracked dnsmasq is alive and bound successfully
             if proc.poll() is not None:
                 last_error = (
                     f"dnsmasq died during startup (exit {proc.returncode}); "
@@ -440,34 +444,57 @@ pid-file={state_dir / "dnsmasq.pid"}
             time.sleep(0.1)
         else:
             last_error = "dnsmasq did not bind :53 within 3s"
-            proc.kill()
 
-        # Retry: a stale dnsmasq may still hold the port — kill any
-        # dnsmasq bound to this run's address before the next attempt.
-        _kill_stale_dnsmasq(config)
-        time.sleep(0.5)
+        # Only stop the process created by this run. Never discover and kill
+        # a process solely because it happens to listen on the same address.
+        if not _kill_stale_dnsmasq(config):
+            raise RuntimeError(
+                "dnsmasq startup failed and its owned process could not be reaped; "
+                "retaining the network lease"
+            )
+        time.sleep(0.1)
 
     raise RuntimeError(last_error)
 
 
-def _kill_stale_dnsmasq(config: NetworkConfig) -> None:
-    """Kill any dnsmasq still bound to this run's host address (best
-    effort — a stale instance from a just-torn-down run)."""
-    try:
-        result = subprocess.run(
-            ["ss", "-ulnp"], capture_output=True, text=True
-        )
-        for line in result.stdout.splitlines():
-            if f"{config.host_ip}:53" in line and "dnsmasq" in line:
-                # "users:(("dnsmasq",pid=1234,fd=4))"
-                for token in line.split(","):
-                    if token.startswith("pid="):
-                        pid = token[4:].rstrip("))")
-                        subprocess.run(
-                            ["kill", pid], capture_output=True, check=False
-                        )
-    except OSError:
-        pass
+def _kill_stale_dnsmasq(config: NetworkConfig) -> bool:
+    """Stop only the dnsmasq Popen handle owned by this NetworkConfig.
+
+    A listener discovered through ss may belong to another service or run.
+    We no longer kill by port/PID discovery: the exact child process started
+    by this run is terminated and reaped with bounded waits.
+    """
+    proc = config._dnsmasq_process
+    if proc is None:
+        # A bare PID is not sufficient ownership proof: it may have been
+        # recycled. Leave the reservation in place rather than kill it.
+        return config.dnsmasq_pid is None
+
+    if proc.poll() is None:
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                return False
+    else:
+        # poll() observes/reaps an exited child; wait() finalizes its status.
+        proc.wait()
+
+    if proc.poll() is None:
+        return False
+    config._dnsmasq_process = None
+    config.dnsmasq_pid = None
+    return True
 
 
 def teardown_network(config: NetworkConfig) -> None:
@@ -480,16 +507,10 @@ def teardown_network(config: NetworkConfig) -> None:
     if config._allocation_fd is None:
         return
 
-    # 1. Kill only this run's dnsmasq (it holds this run's veth host end busy)
-    if config.dnsmasq_pid:
-        try:
-            subprocess.run(
-                ["kill", str(config.dnsmasq_pid)],
-                capture_output=True, check=False,
-            )
-        except OSError:
-            pass
-        config.dnsmasq_pid = None
+    # 1. Stop and reap only the dnsmasq child this run created. If its
+    #    process state cannot be confirmed, retain the namespace and lease.
+    if not _kill_stale_dnsmasq(config):
+        return
 
     # 2. Delete only the namespace this lease actually created. If setup
     #    failed because an unrelated/stale namespace already existed, leave

@@ -71,3 +71,71 @@ def test_stale_lease_is_not_reused_after_owner_process_loses_fd(tmp_path, monkey
     with pytest.raises(RuntimeError, match="lease already exists"):
         network._reserve_run_network(retry)
 
+
+
+class _FakeProcess:
+    def __init__(self, pid=4242, *, exits_on_terminate=True):
+        self.pid = pid
+        self.returncode = None
+        self.terminated = False
+        self.killed = False
+        self.exits_on_terminate = exits_on_terminate
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        if self.exits_on_terminate:
+            self.returncode = -15
+
+    def kill(self):
+        self.killed = True
+        self.returncode = -9
+
+    def wait(self, timeout=None):
+        if self.returncode is None:
+            import subprocess
+            raise subprocess.TimeoutExpired("dnsmasq", timeout)
+        return self.returncode
+
+
+def test_dnsmasq_teardown_terminates_and_reaps_owned_process(tmp_path, monkeypatch):
+    monkeypatch.setattr(network, "RUN_STATE_ROOT", tmp_path / "network-state")
+    config = NetworkConfig(sandbox_id="dns-owner")
+    process = _FakeProcess()
+    config._dnsmasq_process = process
+    config.dnsmasq_pid = process.pid
+
+    assert network._kill_stale_dnsmasq(config) is True
+    assert process.terminated is True
+    assert config._dnsmasq_process is None
+    assert config.dnsmasq_pid is None
+
+
+def test_dnsmasq_teardown_escalates_when_owned_process_ignores_term(tmp_path, monkeypatch):
+    monkeypatch.setattr(network, "RUN_STATE_ROOT", tmp_path / "network-state")
+    config = NetworkConfig(sandbox_id="dns-owner-kill")
+    process = _FakeProcess(exits_on_terminate=False)
+    config._dnsmasq_process = process
+    config.dnsmasq_pid = process.pid
+
+    assert network._kill_stale_dnsmasq(config) is True
+    assert process.terminated is True
+    assert process.killed is True
+    assert config._dnsmasq_process is None
+
+
+def test_dnsmasq_pid_without_process_handle_is_not_killed(tmp_path, monkeypatch):
+    monkeypatch.setattr(network, "RUN_STATE_ROOT", tmp_path / "network-state")
+    config = NetworkConfig(sandbox_id="dns-unowned")
+    config.dnsmasq_pid = 4242
+    calls = []
+
+    def fake_run(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError("must not discover/kill processes by address or PID")
+
+    monkeypatch.setattr(network.subprocess, "run", fake_run)
+    assert network._kill_stale_dnsmasq(config) is False
+    assert calls == []
