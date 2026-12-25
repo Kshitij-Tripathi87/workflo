@@ -30,7 +30,8 @@ Why a gateway and not a direct model key on the client:
      are returned to the client and signed into the receipt, so a
      reviewer can prove what was sent to the hosted model.
 
-Auth: a valid API key with scope ``run_tests`` (the demo key qualifies).
+Auth: run_tests project API key. Production also requires a fresh enrolled
+runner proof for the live assignment. A demo key alone is insufficient.
 Unavailable/misconfigured upstream -> 503 with a named error; the client
 treats that as a planner-unavailable condition and ends gracefully.
 """
@@ -50,7 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db, set_tenant_context
 from app.db.models import ApiKey, Project
-from app.services.inference_authority import authorize_plan
+from app.services.inference_authority import authorize_plan, plan_key
 from app.services.inference_budget_service import (
     MAX_PROVIDER_OUTPUT_TOKENS,
     conservative_reservation,
@@ -183,7 +184,7 @@ def _call_upstream(messages: list[dict]) -> tuple[str, dict]:
 async def create_plan(
     body: InferenceGatewayRequest,
     http_request: Request,
-    api_key: ApiKey = Depends(require_scope("run_tests")),
+    api_key: ApiKey = Depends(plan_key),
     db: AsyncSession = Depends(get_db),
 ):
     """Turn bounded observations into a plan under durable organization quota.

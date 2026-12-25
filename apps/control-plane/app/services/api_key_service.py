@@ -50,7 +50,7 @@ class ApiKeyService:
 
         return raw_key, record
 
-    async def validate_key(self, raw_key: str) -> ApiKey | None:
+    async def validate_key(self, raw_key: str, *, project_id: str | None = None) -> ApiKey | None:
         """Validate a raw API key and return the record if valid.
 
         The stored hash may be envelope-encrypted (wfenc1:…): reveal it
@@ -60,6 +60,9 @@ class ApiKeyService:
         from app.db.database import set_api_key_lookup_mode, set_tenant_context
 
         stmt = select(ApiKey)
+        if project_id is not None:
+            # A verified runner proof already established the tenant.
+            stmt = stmt.where(ApiKey.project_id == project_id)
         result = await self.db.execute(stmt)
         # Materialize rows while the dedicated lookup policy is enabled, then
         # disable it before processing candidates. The remaining table/DEK

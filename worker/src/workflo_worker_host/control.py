@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from workflo_schema.inference import InferenceGatewayRequest, InferenceGatewayResponse
 from workflo_schema.contracts.canonical import canonical_bytes, digest_of, sha256_digest
 from workflo_schema.contracts.dispatch import (
     ASSIGNMENT_KEY_ID_HEADER,
@@ -407,6 +408,30 @@ class LeaseSession:
                 sequence=1,
             ),
         )
+
+    async def request_plan(
+        self, body: InferenceGatewayRequest, *, api_key: str
+    ) -> InferenceGatewayResponse:
+        """Run one validated gateway turn without blocking heartbeat renewal."""
+        self._ensure_usable()
+        if self._stop.is_set() or self.shutdown_requested:
+            raise LeaseUnavailable("runner is stopping")
+        if body.session_id != str(self.assignment.run_id):
+            raise ValueError("Inference session must match the assigned run")
+        if not body.budget.batches_left or not body.budget.tool_calls_left:
+            raise ValueError("Inference budget exhausted")
+        request = self.client.signed_plan(
+            self.assignment, body.model_dump(mode="json"), api_key
+        )
+        response = await self.client.http.send(request, follow_redirects=False, auth=None)
+        self._ensure_usable()
+        if self._stop.is_set() or self.shutdown_requested:
+            raise LeaseUnavailable("runner is stopping")
+        response.raise_for_status()
+        result = InferenceGatewayResponse.model_validate_json(response.content)
+        if len(result.plan.steps) > body.budget.tool_calls_left:
+            raise ValueError("Gateway plan exceeds tool budget")
+        return result
 
     async def record_progress(self, digest: str) -> dict:
         return await self._send(

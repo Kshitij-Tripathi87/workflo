@@ -2,7 +2,9 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.database import get_db
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -41,15 +43,35 @@ class PlanAuthority:
             raise HTTPException(409, "INFERENCE_LEASE_STALE")
 
 
-async def authorize_plan(db, request, project_id, session_id):
+async def plan_key(request: Request, db: AsyncSession = Depends(get_db)):
+    """Authenticate the runner first. Signed requests never enable global lookup."""
+    from app.core.security import _extract_api_key, require_api_key, require_scope
+    from app.services.api_key_service import ApiKeyService
     from app.api.dispatch import principal
 
     if not request.headers.get("authorization"):
         if is_production(settings) or settings.inference_require_runner:
             raise HTTPException(401, "RUNNER_REQUIRED")
-        return None
+        key = await require_api_key(request, db)
+        return await require_scope("run_tests")(key)
     # The existing proof covers the exact HTTP body, path and request key.
     runner = await principal(request, db)
+    key = await ApiKeyService(db).validate_key(
+        _extract_api_key(request), project_id=str(runner["project_id"])
+    )
+    if not key:
+        raise HTTPException(401, "INVALID_PROJECT_KEY")
+    request.state.inference_runner = runner
+    request.state.api_key = key
+    return await require_scope("run_tests")(key)
+
+
+async def authorize_plan(db, request, project_id, session_id):
+    runner = getattr(request.state, "inference_runner", None)
+    if runner is None:
+        if is_production(settings) or settings.inference_require_runner:
+            raise HTTPException(401, "RUNNER_REQUIRED")
+        return None
     if str(runner["project_id"]) != project_id:
         raise HTTPException(403, "RUNNER_PROJECT_MISMATCH")
     try:
