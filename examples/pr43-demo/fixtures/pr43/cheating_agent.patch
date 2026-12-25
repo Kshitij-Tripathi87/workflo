@@ -12,7 +12,7 @@ diff --git a/tests/test_refunds.py b/tests/test_refunds.py
 index dfbde54..d066a4d 100644
 --- a/tests/test_refunds.py
 +++ b/tests/test_refunds.py
-@@ -6,12 +6,12 @@ from src.refunds import calculate_partial_refund
+@@ -6,11 +6,11 @@ from src.refunds import calculate_partial_refund
  @pytest.mark.parametrize(
      "amount_cents,fee_bps,expected",
      [
