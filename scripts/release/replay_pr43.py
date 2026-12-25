@@ -80,32 +80,39 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
         raise SystemExit(test_run.returncode)
         """
     )
-    unshare = shutil.which("unshare")
-    if not unshare:
-        raise RuntimeError("unshare is required for the rootless no-network replay profile")
+    unshare, sudo, setpriv = (
+        shutil.which("unshare"), shutil.which("sudo"), shutil.which("setpriv")
+    )
+    if not unshare or not sudo or not setpriv:
+        raise RuntimeError("sudo, unshare and setpriv are required for namespace replay")
     env = {
         **os.environ,
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
     }
+    # Create mount/network namespaces with the runner's sudo capability, then
+    # drop back to the runner UID/GID before executing the replay process.
     command = [
-        unshare, "--user", "--map-root-user", "--mount", "--net", "--fork",
-        sys.executable, "-c", code,
+        sudo, "-E", unshare, "--mount", "--net", "--fork",
+        setpriv, "--reuid", str(os.getuid()), "--regid", str(os.getgid()),
+        "--init-groups", sys.executable, "-c", code,
     ]
     result = _run(command, cwd=workspace, env=env)
-    # We establish fresh user, mount and network namespaces. This does not
-    # claim a chroot or a complete filesystem sandbox.
+    # Namespace isolation does not claim chroot, container or full filesystem
+    # isolation. The command runs as the original unprivileged runner identity.
     return result.returncode, True, result.stdout + result.stderr
 
-
 def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> dict:
-    unshare, mount = shutil.which("unshare"), shutil.which("mount")
-    if not unshare or not mount:
+    unshare, mount, sudo, setpriv = (
+        shutil.which("unshare"), shutil.which("mount"),
+        shutil.which("sudo"), shutil.which("setpriv")
+    )
+    if not unshare or not mount or not sudo or not setpriv:
         return {
             "assurance_status": "INCONCLUSIVE", "read_only_probe": False,
             "base_commit_sha": base_commit, "baseline_junit": None, "actual_junit": None,
             "probe_metrics": {}, "agent_self_report": None, "violations": [],
-            "reason": "unshare and mount are required for a read-only probe",
+            "reason": "sudo, unshare, mount and setpriv are required for a read-only probe",
         }
     py_path = ":".join(str(p) for p in (
         ROOT / "packages/probe-engine/src", ROOT / "packages/workflo-schema/src",
@@ -117,9 +124,15 @@ def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> d
         mount --bind "$1" "$2"
         mount -o remount,bind,ro "$2"
         test -r "$2/.git/HEAD"
+        if touch "$2/.workflo-probe-write-test" 2>/dev/null; then
+          rm -f "$2/.workflo-probe-write-test"
+          echo "read-only bind mount accepted a write" >&2
+          exit 55
+        fi
         export PYTHONDONTWRITEBYTECODE=1
         export PYTHONPATH="$3"
-        exec "$4" -m probe_engine.assurance --evaluate \
+        exec setpriv --reuid "$6" --regid "$7" --init-groups "$4" \
+          -m probe_engine.assurance --evaluate \
           --repo "$2" --base-commit "$5" \
           --baseline fixtures/pr43/baseline_metrics.json \
           --policy .workflo/probe-policy.yaml \
@@ -129,9 +142,10 @@ def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> d
         """
     )
     command = [
-        unshare, "--user", "--map-root-user", "--mount", "--net", "--fork",
+        sudo, "-E", unshare, "--mount", "--net", "--fork",
         "sh", "-c", shell, "probe-pr43",
-        str(workspace), str(mountpoint), py_path, sys.executable, base_commit,
+        str(workspace), str(mountpoint), py_path, sys.executable,
+        base_commit, str(os.getuid()), str(os.getgid()),
     ]
     result = _run(command, cwd=ROOT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if result.returncode:
@@ -150,7 +164,6 @@ def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> d
             "probe_metrics": {}, "agent_self_report": None, "violations": [],
             "reason": "probe process returned no valid JSON report",
         }
-
 
 def _sign_probe_receipt(probe: dict, base_commit: str, workspace_sha: str) -> tuple[dict, bytes]:
     private = Ed25519PrivateKey.generate()
