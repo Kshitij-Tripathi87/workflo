@@ -452,3 +452,88 @@ def test_inference_usage_endpoint_returns_monthly_org_quota(client, fake_upstrea
 def test_inference_usage_endpoint_requires_authentication(client):
     response = client.get("/v1/inference/usage")
     assert response.status_code == 401
+
+
+def test_projects_share_org_quota_but_usage_detail_and_settlement_are_scoped(
+    client, fake_upstream
+):
+    _demo_headers(client)
+    from sqlalchemy import select
+    from app.db.database import async_session_factory
+    from app.db.models import Project, InferenceBudgetAccount
+    from app.services.inference_budget_service import (
+        reserve_inference, settle_inference, inference_usage_snapshot,
+    )
+    import uuid
+
+    async def _exercise():
+        async with async_session_factory() as db:
+            project_a = (await db.execute(select(Project))).scalars().first()
+            assert project_a is not None and project_a.org_id
+            project_b = Project(
+                id=str(uuid.uuid4()),
+                org_id=project_a.org_id,
+                name="secondary-budget-project",
+                config_json={},
+            )
+            db.add(project_b)
+            await db.commit()
+
+            reservation_a = await reserve_inference(
+                db,
+                organization_id=str(project_a.org_id),
+                project_id=str(project_a.id),
+                session_id="session-a",
+                model="test-model",
+                reserved_tokens=10,
+            )
+            first = await settle_inference(
+                db, reservation_a, usage={"input_tokens": 2, "output_tokens": 3}
+            )
+            replay = await settle_inference(
+                db, reservation_a, usage={"input_tokens": 99, "output_tokens": 99}
+            )
+
+            reservation_b = await reserve_inference(
+                db,
+                organization_id=str(project_b.org_id),
+                project_id=str(project_b.id),
+                session_id="session-b",
+                model="test-model",
+                reserved_tokens=10,
+            )
+            second = await settle_inference(
+                db, reservation_b, usage={"input_tokens": 4, "output_tokens": 1}
+            )
+
+            snapshot_a = await inference_usage_snapshot(
+                db,
+                organization_id=str(project_a.org_id),
+                project_id=str(project_a.id),
+            )
+            snapshot_b = await inference_usage_snapshot(
+                db,
+                organization_id=str(project_b.org_id),
+                project_id=str(project_b.id),
+            )
+            account = (await db.execute(
+                select(InferenceBudgetAccount).where(
+                    InferenceBudgetAccount.org_id == project_a.org_id
+                )
+            )).scalar_one()
+
+            return first, replay, second, snapshot_a, snapshot_b, account
+
+    first, replay, second, snapshot_a, snapshot_b, account = asyncio.run(_exercise())
+    assert first.charged_tokens == replay.charged_tokens == 5
+    assert second.charged_tokens == 5
+    assert account.tokens_used == 10
+    assert account.tokens_reserved == 0
+    assert account.requests_used == 2
+    assert snapshot_a["tokens_used"] == snapshot_b["tokens_used"] == 10
+    assert snapshot_a["project_events"] == [
+        {"status": "settled", "requests": 1, "charged_tokens": 5}
+    ]
+    assert snapshot_b["project_events"] == [
+        {"status": "settled", "requests": 1, "charged_tokens": 5}
+    ]
