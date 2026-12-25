@@ -59,7 +59,7 @@ async def test_legacy_upgrade_and_recovery(tmp_path):
         assert await db.fetchval("SELECT to_regclass('partial_state')") is None
         bad.unlink()
         await migrate(db, directory)
-        assert await db.fetchval("SELECT count(*) FROM workflo_migrations") == 4
+        assert await db.fetchval("SELECT count(*) FROM workflo_migrations") == 5
     finally:
         await db.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
         await db.close()
