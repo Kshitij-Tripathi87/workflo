@@ -431,10 +431,19 @@ pid-file={state_dir / "dnsmasq.pid"}
         # listener on the same address is not proof that our resolver started.
         for _ in range(30):
             probe = subprocess.run(
-                ["ss", "-uln"], capture_output=True, text=True
+                ["ss", "-ulnp"], capture_output=True, text=True
             )
-            if proc.poll() is None and f"{config.host_ip}:53" in probe.stdout:
-                return  # our tracked dnsmasq is alive and bound successfully
+            # Address-only matching is insufficient: another daemon could
+            # already own this socket. Require ss to attribute the listener
+            # to the exact Popen child created above.
+            owns_listener = any(
+                f"{config.host_ip}:53" in line
+                and "dnsmasq" in line
+                and f"pid={proc.pid}," in line
+                for line in probe.stdout.splitlines()
+            )
+            if proc.poll() is None and owns_listener:
+                return  # this run's tracked dnsmasq owns the listener
             if proc.poll() is not None:
                 last_error = (
                     f"dnsmasq died during startup (exit {proc.returncode}); "
