@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-import uuid
+from test_postgres_oauth_token_lifecycle import account, api  # noqa: F401
 
 import pytest
 from fastapi import HTTPException
@@ -31,39 +31,26 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.asyncio
-async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monkeypatch):
+async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monkeypatch, api):
     """Concurrent projects cannot double-spend one organization's monthly cap."""
-    import asyncpg
 
     monkeypatch.setattr(settings, "rls_enabled", True)
     monkeypatch.setattr(settings, "inference_monthly_token_limit", 1_000)
     monkeypatch.setattr(settings, "inference_monthly_request_limit", 10)
 
-    organization_id = str(uuid.uuid4())
-    project_a_id = str(uuid.uuid4())
-    project_b_id = str(uuid.uuid4())
-    owner_dsn = OWNER_DSN.replace("postgresql+asyncpg://", "postgresql://", 1)
-    owner_dsn = owner_dsn.replace("postgres+asyncpg://", "postgres://", 1)
-    owner = await asyncpg.connect(owner_dsn)
+    user, headers, _ = await account(api)
+    organization_id = user["org_id"]
+    project_a_id = user["project_id"]
+    created = await api.post(
+        f"/v1/workspaces/{organization_id}/projects",
+        headers=headers, json={"name": "inference-budget-project-b"},
+    )
+    assert created.status_code == 201, created.text
+    project_b_id = created.json()["id"]
     runtime_engine = create_async_engine(RUNTIME_DSN, pool_size=4, max_overflow=0)
     sessions = async_sessionmaker(runtime_engine, expire_on_commit=False)
 
     try:
-        await owner.execute(
-            "INSERT INTO organizations (id, name) VALUES ($1, $2)",
-            organization_id,
-            "inference-budget-concurrency-test",
-        )
-        await owner.execute(
-            "INSERT INTO projects (id, org_id, name, config_json) "
-            "VALUES ($1, $2, $3, '{}'::json), ($4, $2, $5, '{}'::json)",
-            project_a_id,
-            organization_id,
-            "inference-budget-project-a",
-            project_b_id,
-            "inference-budget-project-b",
-        )
-
         start = asyncio.Event()
 
         async def attempt(project_id: str, label: str):
@@ -139,5 +126,40 @@ async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monk
         )
     finally:
         await runtime_engine.dispose()
-        await owner.execute("DELETE FROM organizations WHERE id = $1", organization_id)
-        await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_crash_recovery_is_scoped_and_never_refunds(api, monkeypatch):
+    from datetime import timedelta
+    from app.services import inference_budget_service as service
+
+    monkeypatch.setattr(settings, "inference_monthly_token_limit", 1000)
+    user, _, _ = await account(api)
+    args = dict(organization_id=user["org_id"], project_id=user["project_id"])
+    engine = create_async_engine(RUNTIME_DSN)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        now = service._now().replace(day=12, hour=12)
+        monkeypatch.setattr(service, "_now", lambda: now)
+        async with sessions() as db:
+            abandoned = await reserve_inference(
+                db, **args, session_id="old", model="fixture", reserved_tokens=600
+            )
+        now += timedelta(hours=2)
+        async with sessions() as db:
+            with pytest.raises(HTTPException) as exc:
+                await reserve_inference(
+                    db, **args, session_id="new", model="fixture", reserved_tokens=500
+                )
+            assert exc.value.status_code == 429
+        async with sessions() as db:
+            late = await settle_inference(
+                db, abandoned, usage={"input_tokens": 1, "output_tokens": 1}
+            )
+            assert late.status == "estimated" and late.charged_tokens == 600
+            snapshot = await inference_usage_snapshot(db, **args)
+            assert snapshot["tokens_reserved"] == 0
+            assert snapshot["tokens_used"] == 600
+            assert snapshot["requests_used"] == 1
+    finally:
+        await engine.dispose()

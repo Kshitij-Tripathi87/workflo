@@ -74,6 +74,7 @@ async def create_mission(
     run_id: UUID,
     org: UUID,
     project: UUID,
+    review: bool = False,
     key: str = KEY,
     uid: str = USER,
     db: AsyncSession = DB,
@@ -86,6 +87,7 @@ async def create_mission(
         org_id=str(org),
         user_id=uid,
         idempotency_key=key,
+        review=review,
     )
     return mission_body(mission, tasks)
 

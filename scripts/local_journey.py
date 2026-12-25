@@ -221,6 +221,8 @@ def journey(browser, folder, *, restart=None):
         "mission.created",
         "task.started",
         "tool.executed",
+        "handoff.issued",
+        "review.completed",
         "mission.finished",
     ):
         expect(b.get_by_text(event, exact=True)).to_be_visible(timeout=20000)

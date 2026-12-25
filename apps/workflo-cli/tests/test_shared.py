@@ -88,3 +88,30 @@ def test_mismatched_policy_blocks_submission(monkeypatch):
     )
     assert result.exit_code == 1
     assert "Policy digest mismatch" in result.output
+
+
+@pytest.mark.parametrize("scenario", ["ok", "wrong_run", "missing_review", "failed"])
+def test_inspect_requires_matching_paired_tasks(monkeypatch, scenario):
+    run, key = str(uuid4()), str(uuid4())
+
+    def send(client, request, **kwargs):
+        assert request.method == "POST"
+        assert request.url.path == f"/v2/runs/{run}/missions"
+        assert request.url.params["review"] == "true"
+        assert request.headers["Idempotency-Key"] == key
+        tasks = [
+            {"task_id": "admission-check", "status": "completed"},
+            {"task_id": "review-admission", "status": "completed"},
+        ]
+        if scenario == "failed":
+            tasks[1]["status"] = "failed"
+        if scenario == "missing_review":
+            tasks.pop()
+        return httpx.Response(201, request=request, json={
+            "run_id": run if scenario != "wrong_run" else str(uuid4()),
+            "status": "completed", "tasks": tasks,
+        })
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    result = invoke("https://api.test", "inspect", run, "--key", key)
+    assert result.exit_code == (0 if scenario == "ok" else 1)

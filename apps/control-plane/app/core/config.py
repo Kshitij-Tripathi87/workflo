@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     upstream_llm_api_key: str = ""
     upstream_llm_model: str = "qwen3-4b-4bit"
     upstream_llm_timeout: float = 60.0
+    inference_require_runner: bool = False  # Always required in production.
     inference_gateway_version: str = "0.3.0"
     # Organization-wide UTC-month inference caps. Requests reserve a
     # conservative input-byte + max-output-token estimate before dispatch.

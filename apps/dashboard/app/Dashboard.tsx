@@ -1168,7 +1168,7 @@ function MissionActivityList({ missionId, query }: { missionId: string; query: s
     </>
   );
 }
-function MissionPanel({ runId, query }: { runId: string; query: string }) {
+function MissionPanel({ runId, query, canInspect }: { runId: string; query: string; canInspect: boolean }) {
   const [tick, reload] = useState(0);
   const [list, setList] = useState<{ data?: Mission[]; error?: string }>();
   const [openId, open] = useState<string>();
@@ -1198,7 +1198,7 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
     try {
       pendingKey.current ??= crypto.randomUUID();
       const mission = await call<Mission>(
-        "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query,
+        "/v2/runs/" + encodeURIComponent(runId) + "/missions?" + query + "&review=true",
         "POST", undefined, pendingKey.current
       );
       pendingKey.current = null;
@@ -1216,13 +1216,15 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
     <section>
       <h2>Agent missions</h2>
       <p>
-        A bounded, deterministic inspection of this admission. Mission status is
-        separate from the run outcome: a successful agent report does not execute
-        code, evaluate QA or verify trust.
+        The admission inspector checks the commit and policy record. The evidence
+        reviewer then checks the saved report against this attempt. Neither agent
+        runs application tests or certifies isolation.
       </p>
-      <button onClick={start} disabled={busy}>
-        {busy ? "Inspecting…" : error ? "Retry inspection" : "Run admission inspection"}
-      </button>
+      {canInspect && (
+        <button onClick={start} disabled={busy}>
+          {busy ? "Inspecting…" : error ? "Retry inspection" : "Run admission inspection"}
+        </button>
+      )}
       {error && <Alert>{error}</Alert>}
       {!list ? (
         <p role="status">Loading missions…</p>
@@ -1275,6 +1277,13 @@ function MissionPanel({ runId, query }: { runId: string; query: string }) {
                     </div>
                   </div>
                 ))}
+                {mission.tasks.some(task => task.task_id === "review-admission") && (
+                  <p role="status">
+                    {mission.status === "completed"
+                      ? "Evidence matched the admission at review time."
+                      : "Evidence consistency was not established."}
+                  </p>
+                )}
                 <h3>Budget and usage</h3>
                 <div className="wf-outcomes">
                   {MISSION_USAGE.map(([field, label]) => (
@@ -1438,7 +1447,7 @@ function Runs({
                   <time>{when(e.occurred_at)}</time>
                 </div>
               ))}
-              <MissionPanel key={query + ":" + run.id} runId={run.id} query={query} />
+              <MissionPanel key={query + ":" + run.id} runId={run.id} query={query} canInspect={ctx.me.role === "developer"} />
             </>
           )}
         </Load>

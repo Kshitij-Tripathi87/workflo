@@ -70,7 +70,7 @@ class ControlClient:
             + encode(canonical_bytes(proof.model_dump()))
         )
         signature = encode(self.key.sign(message))
-        if not path.startswith("/v2/") or "?" in path or "#" in path:
+        if (not path.startswith("/v2/") and path != "/v1/inference/plan") or "?" in path or "#" in path:
             raise ValueError("Expected a control path")
         return self.http.build_request(
             method,
@@ -82,6 +82,18 @@ class ControlClient:
                 "Authorization": "Runner " + (message + b"." + signature).decode(),
             },
         )
+
+    def signed_plan(self, assignment: Assignment, body: dict, api_key: str):
+        """Build a one-use plan request. Keep both credentials on the host."""
+        if (str(assignment.project_id) != self.project_id
+                or str(assignment.runner_id) != self.runner_id):
+            raise ValueError("Assignment belongs to another runner")
+        key = f"{assignment.attempt_id}:{assignment.lease_id}:{assignment.generation}"
+        request = self.signed(
+            "/v1/inference/plan", {**body, "session_id": str(assignment.run_id)}, key
+        )
+        request.headers["X-Workflo-Key"] = api_key
+        return request
 
     async def request(self, path, body, key=None):
         return await self.http.send(

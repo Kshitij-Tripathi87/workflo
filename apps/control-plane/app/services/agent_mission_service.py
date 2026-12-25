@@ -9,6 +9,7 @@ dimensions: an agent's successful report never completes a run.
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 import uuid
 from datetime import UTC, datetime
@@ -183,10 +184,14 @@ class MissionService:
         org_id: str,
         user_id: str,
         idempotency_key: str,
+        review: bool = False,
     ) -> tuple[AgentMission, list[AgentMissionTask]]:
         mission_registry, MissionRequest, run_mission = _runtime()
         authority = await self._authority(run_id, project_id, org_id)
         request_digest = self._request_digest(authority)
+
+        if review:
+            request_digest = digest_of({"admission": request_digest, "review": "v1"})
 
         # A missing row cannot be locked with FOR UPDATE. Serialize only
         # matching project/key pairs until commit or rollback. The following
@@ -277,7 +282,7 @@ class MissionService:
             raise HTTPException(500, "MISSION_ERROR") from None
 
         try:
-            task = self._finalize(mission_row, outcome)
+            tasks = self._finalize(mission_row, outcome, authority if review else None)
         except OSError:
             # No usable evidence was published. Release the key for a retry.
             await self.db.rollback()
@@ -285,9 +290,9 @@ class MissionService:
                 503, detail={"code": "EVIDENCE_UNAVAILABLE", "schema_version": "2"}
             ) from None
         await self.db.commit()
-        return mission_row, ([task] if task is not None else [])
+        return mission_row, tasks
 
-    def _finalize(self, mission_row: AgentMission, outcome) -> AgentMissionTask | None:
+    def _finalize(self, mission_row: AgentMission, outcome, review_scope=None) -> list[AgentMissionTask]:
         status_map = {
             "completed": "completed",
             "failed": "failed",
@@ -382,12 +387,58 @@ class MissionService:
                 request_digest=event.request_digest,
                 output_digest=event.output_digest,
             )
+        tasks = [created_task] if created_task else []
+        if review_scope and mission_row.status == "completed":
+            from workflo_worker.mission.review import PROFILE, ReviewChannel, ReviewScope
+
+            started = _now()
+            scope = ReviewScope(
+                organization=mission_row.org_id, project=mission_row.project_id,
+                run=mission_row.run_id, attempt=mission_row.attempt_id, mission=mission_row.id,
+                commit=mission_row.source_commit, policy=mission_row.policy_digest,
+                admission=review_scope["event_digest"], plan=mission_row.plan_digest,
+                registry=mission_row.registry_digest, producer=mission_row.profile_digest,
+                evidence=mission_row.evidence_digest,
+            )
+            channel = ReviewChannel(scope)
+            ticket = channel.issue()
+            add("handoff.issued", "Admission inspector to evidence reviewer",
+                task_id=PROFILE["task"], request_digest=digest_of({"scope": vars(scope)}))
+            failure = None
+            result = None
+            try:
+                if not created_task or not outcome.evidence_bytes:
+                    raise ValueError("missing inspector output")
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as stream:
+                    if not stat.S_ISREG(os.fstat(fd).st_mode):
+                        raise ValueError("invalid evidence file")
+                    artifact = stream.read(PROFILE["max_bytes"] + 1)
+                result = channel.deliver(ticket, scope, artifact)
+            except (ValueError, RecursionError):
+                mission_row.status = "failed"
+                failure = mission_row.failure_code = "EVIDENCE_REVIEW_FAILED"
+            mission_row.updated_at = _now()
+            reviewer = AgentMissionTask(
+                id=str(uuid.uuid4()), mission_id=mission_row.id, project_id=mission_row.project_id,
+                task_id=PROFILE["task"], task_type="evidence_review", role="reviewer",
+                profile_id=PROFILE["profile_id"], profile_version=PROFILE["version"],
+                profile_digest=digest_of(PROFILE), status=mission_row.status, failure_code=failure,
+                budget_json={"max_tool_calls": 0, "max_tokens": 0},
+                usage_json={"tool_calls": 0, "tokens": 0, "inference_requests": 0},
+                started_at=started, finished_at=mission_row.updated_at,
+            )
+            self.db.add(reviewer)
+            tasks.append(reviewer)
+            add("review.failed" if failure else "review.completed",
+                "Evidence review failed" if failure else "Admission evidence matches the recorded attempt",
+                task_id=PROFILE["task"], request_digest=scope.evidence, output_digest=result)
         add(
             "mission.finished",
             f"mission finished {mission_row.status}"
             + (f" ({mission_row.failure_code})" if mission_row.failure_code else ""),
         )
-        return created_task
+        return tasks
 
     # -- reads -------------------------------------------------------------
 
@@ -485,6 +536,7 @@ def mission_body(row: AgentMission, tasks: list[AgentMissionTask]) -> dict:
         "tasks": [
             {
                 "task_id": task.task_id,
+                "profile_id": task.profile_id,
                 "status": task.status,
                 "failure_code": task.failure_code,
                 "started_at": task.started_at.isoformat() if task.started_at else None,

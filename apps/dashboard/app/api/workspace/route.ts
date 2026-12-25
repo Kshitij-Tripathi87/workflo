@@ -34,7 +34,7 @@ const allowed: Record<string, RegExp> = Object.fromEntries(
       org + "/(?:projects|invitations)",
       "/v2/runs" + query,
       "/v2/runs/" + id + "/cancel" + scope,
-      "/v2/runs/" + id + "/missions" + scope,
+      "/v2/runs/" + id + "/missions" + scope + "(?:&review=true)?",
     ],
     DELETE: [
       org + "/(?:members|invitations)/" + id,

@@ -30,6 +30,12 @@ class LocalSafety(unittest.TestCase):
             )
         )
 
+    def test_separate_local_assignment_key(self):
+        first = app.initialize()
+        self.assertEqual(first, app.initialize())
+        self.assertEqual(len(bytes.fromhex(first["assignment"]["key"])), 32)
+        self.assertNotIn(first["assignment"]["key"], first.values())
+
     def test_missing_key(self):
         (self.state / "cluster").mkdir()
         with self.assertRaisesRegex(RuntimeError, "Missing local keys"):

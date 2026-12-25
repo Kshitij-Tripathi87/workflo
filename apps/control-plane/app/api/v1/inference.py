@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db, set_tenant_context
 from app.db.models import ApiKey, Project
+from app.services.inference_authority import authorize_plan
 from app.services.inference_budget_service import (
     MAX_PROVIDER_OUTPUT_TOKENS,
     conservative_reservation,
@@ -222,11 +223,14 @@ async def create_plan(
             detail=f"gateway prompt exceeds {MAX_PROMPT_BYTES} bytes — reduce observations",
         )
 
+    project_id = str(api_key.project_id)
+    authority = await authorize_plan(db, http_request, project_id, body.session_id)
     reservation = await reserve_inference(
         db,
         organization_id=organization_id,
-        project_id=str(api_key.project_id),
-        session_id=body.session_id,
+        project_id=project_id,
+        session_id=(f"{authority.run_id}:{authority.attempt_id}:{authority.generation}"
+                    if authority else body.session_id),
         model=settings.upstream_llm_model,
         reserved_tokens=conservative_reservation(len(prompt_bytes)),
     )
@@ -255,6 +259,8 @@ async def create_plan(
         error_code=usage.get("error") if isinstance(usage, dict) else "provider_usage_unavailable",
     )
 
+    if authority:
+        await authority.check(db)
     try:
         plan = parse_plan_text(content)
     except ValueError:

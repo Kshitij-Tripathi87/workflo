@@ -98,7 +98,11 @@ def initialize():
                 ]
             },
         )
-    return json.loads(path.read_text())
+    # Separate file supports existing local clusters without rewriting keys.json.
+    assignment = STATE / "local-assignment.json"
+    if not assignment.exists():
+        save(assignment.name, {"id": "local-" + secrets.token_hex(8), "key": secrets.token_hex(32)})
+    return {**json.loads(path.read_text()), "assignment": json.loads(assignment.read_text())}
 
 
 def database(stack, keys):
@@ -288,6 +292,8 @@ def main(smoke):
         origin = "https://127.0.0.1:3247"
         cp = {
             "PRODUCTION": "true",
+            "RUNNER_ASSIGNMENT_SIGNING_KEY_ID": keys["assignment"]["id"],
+            "RUNNER_ASSIGNMENT_SIGNING_PRIVATE_KEY_HEX": keys["assignment"]["key"],
             "RLS_ENABLED": "true",
             "DISPATCHER_ENABLED": "true",
             "REQUIRE_IDEMPOTENCY_KEY": "true",

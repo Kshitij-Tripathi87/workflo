@@ -423,3 +423,49 @@ async def test_twelve_accounts_two_tenants_mission_permissions(
             for role, headers in members
         )
     )
+
+
+async def test_review_binds_attempt_and_replays_once(workspace, monkeypatch, tmp_path):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "agent_evidence_dir", str(tmp_path))
+    w = workspace
+    path = f"/v2/runs/{w.run_id}/missions"
+    headers = {**w.dev, "Idempotency-Key": "paired-review"}
+    params = dict(w.query, review="true")
+    responses = await asyncio.gather(*(
+        w.api.post(path, params=params, headers=headers) for _ in range(3)
+    ))
+    assert all(r.status_code == 201 for r in responses)
+    result = responses[0].json()
+    assert all(r.json() == result for r in responses)
+    assert result["status"] == "completed", result
+    assert [t["profile_id"] for t in result["tasks"]] == [
+        "admission-inspector", "evidence-reviewer"
+    ]
+    assert (await _mission(w, "paired-review")).status_code == 409
+    activity = await w.api.get(f"/v2/missions/{result['id']}/activity", params=w.query, headers=w.dev)
+    actions = [row["action"] for row in activity.json()["items"]]
+    assert actions[-3:] == ["handoff.issued", "review.completed", "mission.finished"]
+
+
+async def test_changed_artifact_blocks_review(workspace, monkeypatch, tmp_path):
+    from app.services import agent_mission_service as service
+    from pathlib import Path
+
+    monkeypatch.setattr(service.settings, "agent_evidence_dir", str(tmp_path))
+    publish = service._mission_evidence_artifact
+
+    def changed(*args):
+        path = publish(*args)
+        Path(path).write_bytes(b"{}")
+        return path
+
+    monkeypatch.setattr(service, "_mission_evidence_artifact", changed)
+    w = workspace
+    result = (await w.api.post(
+        f"/v2/runs/{w.run_id}/missions", params=dict(w.query, review="true"),
+        headers={**w.dev, "Idempotency-Key": "corrupt-review"},
+    )).json()
+    assert result["failure_code"] == "EVIDENCE_REVIEW_FAILED"
+    assert [t["status"] for t in result["tasks"]] == ["completed", "failed"]

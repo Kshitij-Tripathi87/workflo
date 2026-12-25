@@ -18,10 +18,12 @@ class SharedRuns:
     org: str
     project: str
 
-    def request(self, method, path, *, scoped=True, **kwargs):
+    def request(self, method, path, *, scoped=True, review=False, **kwargs):
         params = {"org": self.org}
         if scoped:
             params["project"] = self.project
+        if review:
+            params["review"] = "true"
         try:
             response = self.client.request(method, path, params=params, **kwargs)
             response.raise_for_status()
@@ -156,3 +158,26 @@ def evidence(api, run_id):
     detail = api.detail(run_id)
     missions = api.request("GET", f"/v2/runs/{run_id}/missions")
     click.echo(json.dumps({"run": detail, "missions": missions["items"]}))
+
+
+@shared.command()
+@click.argument("run_id", type=click.UUID)
+@click.option("--key", type=click.UUID, required=True, help="Reuse for the same inspection retry.")
+@click.pass_obj
+def inspect(api, run_id, key):
+    """Inspect admission and review development evidence without executing code."""
+    result = api.request(
+        "POST", f"/v2/runs/{run_id}/missions", review=True,
+        headers={"Idempotency-Key": str(key)},
+    )
+    if not isinstance(result, dict) or result.get("run_id") != str(run_id):
+        raise click.ClickException("Unexpected mission identity.")
+    click.echo(json.dumps(result))
+    tasks = result.get("tasks")
+    if (result.get("status") != "completed" or not isinstance(tasks, list)
+            or len(tasks) != 2 or not all(
+                isinstance(task, dict) and task.get("task_id") == expected
+                and task.get("status") == "completed"
+                for task, expected in zip(tasks, ("admission-check", "review-admission"))
+            )):
+        raise click.ClickException("Admission evidence review incomplete.")

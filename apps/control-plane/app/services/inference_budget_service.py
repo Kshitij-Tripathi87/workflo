@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -99,6 +99,45 @@ async def _insert_account_if_missing(
     await db.execute(statement)
 
 
+async def reconcile_stale(db: AsyncSession, organization_id: str, project_id: str) -> int:
+    """Charge abandoned reservations in the caller's transaction, never refund.
+
+    Lock events before accounts (same order as settlement). Limit work per
+    request, including prior months, and leave live settlements alone.
+    """
+    now = _now()
+    cutoff = now - timedelta(seconds=max(3600, 4 * settings.upstream_llm_timeout))
+    events = (await db.scalars(
+        select(InferenceUsageEvent).where(
+            InferenceUsageEvent.org_id == organization_id,
+            InferenceUsageEvent.project_id == project_id,
+            InferenceUsageEvent.status == "reserved",
+            InferenceUsageEvent.created_at < cutoff,
+        ).order_by(InferenceUsageEvent.period_key, InferenceUsageEvent.id)
+        .limit(64).with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )).all()
+    for event in events:
+        account = (await db.scalars(
+            select(InferenceBudgetAccount).where(
+                InferenceBudgetAccount.id == event.account_id,
+                InferenceBudgetAccount.org_id == organization_id,
+                InferenceBudgetAccount.period_key == event.period_key,
+            ).with_for_update()
+        )).one()
+        if account.tokens_reserved < event.reserved_tokens:
+            raise RuntimeError("inconsistent inference reservation balance")
+        account.tokens_reserved -= event.reserved_tokens
+        account.tokens_used += event.reserved_tokens
+        account.updated_at = now
+        event.status = "estimated"
+        event.error_code = "reservation_expired"
+        event.charged_tokens = event.reserved_tokens
+        event.settled_at = now
+    await db.flush()
+    return len(events)
+
+
 async def reserve_inference(
     db: AsyncSession,
     *,
@@ -124,6 +163,7 @@ async def reserve_inference(
 
     await set_inference_org_context(db, organization_id)
     await set_tenant_context(db, project_id)
+    recovered = await reconcile_stale(db, organization_id, project_id)
     period_key = _period()
     token_limit = max(0, int(settings.inference_monthly_token_limit))
     request_limit = max(0, int(settings.inference_monthly_request_limit))
@@ -141,6 +181,7 @@ async def reserve_inference(
                 InferenceBudgetAccount.org_id == organization_id,
                 InferenceBudgetAccount.period_key == period_key,
             )
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
     ).scalar_one()
@@ -151,13 +192,19 @@ async def reserve_inference(
     account.token_limit = min(account.token_limit, token_limit)
     account.request_limit = min(account.request_limit, request_limit)
     if account.tokens_used + account.tokens_reserved + reserved_tokens > account.token_limit:
-        await db.rollback()
+        if recovered:
+            await db.commit()
+        else:
+            await db.rollback()
         raise HTTPException(
             status_code=429,
             detail={"code": "INFERENCE_TOKEN_BUDGET_EXHAUSTED", "period": period_key},
         )
     if account.requests_used >= account.request_limit:
-        await db.rollback()
+        if recovered:
+            await db.commit()
+        else:
+            await db.rollback()
         raise HTTPException(
             status_code=429,
             detail={"code": "INFERENCE_REQUEST_BUDGET_EXHAUSTED", "period": period_key},
@@ -219,6 +266,7 @@ async def settle_inference(
                 InferenceUsageEvent.org_id == reservation.organization_id,
                 InferenceUsageEvent.project_id == reservation.project_id,
             )
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
     ).scalar_one_or_none()
@@ -240,6 +288,7 @@ async def settle_inference(
                 InferenceBudgetAccount.id == event.account_id,
                 InferenceBudgetAccount.org_id == reservation.organization_id,
             )
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
     ).scalar_one()
@@ -263,7 +312,9 @@ async def settle_inference(
         status = "estimated"
         error_code = error_code or "provider_usage_unavailable"
 
-    account.tokens_reserved = max(0, account.tokens_reserved - event.reserved_tokens)
+    if account.tokens_reserved < event.reserved_tokens:
+        raise RuntimeError("inconsistent inference reservation balance")
+    account.tokens_reserved -= event.reserved_tokens
     account.tokens_used += charged
     account.updated_at = _now()
     event.charged_tokens = charged

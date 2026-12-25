@@ -76,6 +76,12 @@ def compare_clients(page, developer, record, query, mission, origin, cert, reque
     assert cli(*args) == second and second["run_id"] != first
     run_id = second["run_id"]
     assert compare(run_id)["attempt_id"] == second["attempt_id"]
+    review_args = ("inspect", run_id, "--key", str(uuid4()))
+    paired = cli(*review_args)
+    assert cli(*review_args) == paired
+    status, web = request(page, {"method": "GET", "path": "/v2/missions/" + paired["id"] + query})
+    assert status == 200 and web == paired
+    print("PASS CLI paired review and retry match the dashboard mission")
     page.goto(origin + "/runs" + query + "&run=" + run_id)
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Cancel run").click()
