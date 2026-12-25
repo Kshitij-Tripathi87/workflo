@@ -4,11 +4,13 @@ import json
 import os
 import ssl
 from dataclasses import dataclass
+from pathlib import Path
 
 import click
 import httpx
 from pydantic import ValidationError
 from workflo_schema.contracts.canonical import digest_of
+from workflo_schema.contracts.agent_graph import Graph
 from workflo_schema.contracts.dispatch import Admission, Admitted, Policy
 
 
@@ -130,6 +132,41 @@ def submit(api, commit, key):
         raise click.ClickException(
             "Invalid admission response. Retry with the same key."
         ) from None
+
+
+@shared.command()
+@click.argument("run_id", type=click.UUID)
+@click.option(
+    "--graph",
+    "graph_file",
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    required=True,
+    help="JSON file containing a bounded graph validated against the shared schema.",
+)
+@click.option(
+    "--key",
+    type=click.UUID,
+    required=True,
+    help="Reuse this UUID when retrying the same graph schedule request.",
+)
+@click.pass_obj
+def schedule(api, run_id, graph_file, key):
+    """Schedule a bounded agent graph for an already admitted run."""
+    try:
+        graph_data = json.loads(graph_file.read_text(encoding="utf-8"))
+        graph = Graph.model_validate(graph_data)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValidationError):
+        raise click.ClickException("Graph file must contain a valid Workflo Graph JSON object.") from None
+
+    reply = api.request(
+        "POST",
+        f"/v2/runs/{run_id}/agent-graphs",
+        json=graph.model_dump(mode="json"),
+        headers={"Idempotency-Key": str(key)},
+    )
+    if not isinstance(reply, dict) or not reply.get("id"):
+        raise click.ClickException("Control plane returned an invalid graph schedule response.")
+    click.echo(json.dumps(reply, sort_keys=True))
 
 
 @shared.command()
