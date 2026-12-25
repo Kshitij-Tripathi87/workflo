@@ -74,6 +74,7 @@ def _make_run_result_with_evidence(sandbox_id: str, tmp_path: Path):
         "issued_at": datetime.now(UTC).isoformat(),
         "run_report": {
             "sandbox_id": sandbox_id,
+            "pytest_exit_code": 0,
             "total": 3,
             "passed": 3,
             "failed": 0,
@@ -158,6 +159,7 @@ class TestVerticalSlice:
 
         assert verify_result.exit_code == 0, f"{verify_result.output}\n{verify_result.exception}"
         assert "signature verified" in verify_result.output
+        assert "not independently verified" in verify_result.output
         assert "namespace teardown verified" in verify_result.output
         assert "canary confirms egress was blocked" in verify_result.output
         assert "evidence bundle verified" in verify_result.output

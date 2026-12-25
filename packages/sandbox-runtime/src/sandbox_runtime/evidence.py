@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
+import tempfile
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -123,7 +125,18 @@ class EvidenceCollector:
     def write_artifact(self, name: str, content: bytes) -> str:
         """Write artifact and return path."""
         artifact_path = self.artifacts_dir / name
-        artifact_path.write_bytes(content)
+        if Path(name).name != name or name in ("", ".", ".."):
+            raise ValueError("expected one artifact name")
+        # Write outside the workload bind, then replace the directory entry
+        # atomically. Never open a workload-selected link or FIFO for writing.
+        with tempfile.NamedTemporaryFile(dir=self.evidence_dir, delete=False) as tmp:
+            staging = Path(tmp.name)
+            try:
+                tmp.write(content)
+                tmp.close()
+                staging.replace(artifact_path)
+            finally:
+                staging.unlink(missing_ok=True)
         return str(artifact_path)
     
     def start(self) -> None:
@@ -146,7 +159,7 @@ class EvidenceCollector:
             return
         for directory in (self.logs_dir, self.traces_dir, self.artifacts_dir):
             for path in sorted(directory.rglob("*")):
-                if not path.is_file():
+                if not _regular_evidence_file(path):
                     continue
                 content = path.read_bytes()
                 commitment = {
@@ -233,6 +246,15 @@ class EvidenceCollector:
         }
 
 
+def _regular_evidence_file(path: Path) -> bool:
+    info = path.lstat()
+    if stat.S_ISDIR(info.st_mode):
+        return False
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("unsafe evidence entry")
+    return True
+
+
 def _hash_directory(dir_path: Path) -> str:
     """Compute SHA256 of all files in directory."""
     if not dir_path.exists():
@@ -240,8 +262,10 @@ def _hash_directory(dir_path: Path) -> str:
     
     hasher = hashlib.sha256()
     for f in sorted(dir_path.rglob("*")):
-        if f.is_file():
-            hasher.update(f.read_bytes())
+        if _regular_evidence_file(f):
+            with f.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(65536), b""):
+                    hasher.update(chunk)
     return hasher.hexdigest()
 
 

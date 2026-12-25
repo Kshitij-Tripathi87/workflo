@@ -126,7 +126,8 @@ def _execution_lines(trust: TrustContext) -> list[str]:
 
 def _tests_lines(trust: TrustContext) -> list[str]:
     rr = trust.receipt.run_report
-    lines = ["TESTS"]
+    from workflo_cli.qa_status import qa_notice
+    lines = ["TESTS", "  " + qa_notice(rr)]
     lines.append(
         f"  Total: {rr.total}  Passed: {rr.passed}  "
         f"Failed: {rr.failed}  Skipped: {rr.skipped}"
@@ -469,7 +470,10 @@ def _tests_json(trust: TrustContext) -> Optional[dict]:
     rr = trust.receipt.run_report if trust.receipt else None
     if rr is None:
         return None
+    from workflo_cli.qa_status import reported_outcome
     return {
+        "qa_outcome": reported_outcome(rr),
+        "independently_verified": False,
         "total": rr.total,
         "passed": rr.passed,
         "failed": rr.failed,

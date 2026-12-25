@@ -157,8 +157,8 @@ def _get_git_tracked_files(repo: Path) -> list[str]:
             cwd=repo, capture_output=True, text=True, check=True
         )
         return [f for f in result.stdout.split("\0") if f]
-    except subprocess.CalledProcessError:
-        return []
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("cannot enumerate tracked Git snapshot files") from exc
 
 
 def _filter_secrets(files: set, repo: Path, patterns: list[str]) -> tuple:

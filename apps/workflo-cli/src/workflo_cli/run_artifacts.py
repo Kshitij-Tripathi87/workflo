@@ -198,6 +198,8 @@ def materialize_run_artifacts(
             "events_count": receipt.teardown_proof.events_count,
             "findings_count": len(receipt.run_report.findings or []),
             "tests": {
+                "count_source": "workload_reported",
+                "independently_verified": False,
                 "total": receipt.run_report.total,
                 "passed": receipt.run_report.passed,
                 "failed": receipt.run_report.failed,

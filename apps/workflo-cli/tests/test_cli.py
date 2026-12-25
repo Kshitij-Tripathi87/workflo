@@ -86,6 +86,7 @@ def _fake_supervisor_run_result(
         "issued_at": datetime.now(UTC).isoformat(),
         "run_report": {
             "sandbox_id": sandbox_id,
+            "pytest_exit_code": int(bool(failed)),
             "total": total,
             "passed": passed,
             "failed": failed,
@@ -1469,3 +1470,23 @@ def test_local_manifest_plan_reports_offline_preparation(runner, tmp_path):
                                  "--dry-run", "--output", str(plan)])
     assert result.exit_code == 0, result.output
     assert json.loads(plan.read_text())["dependency_preparation"] == "offline_wheels"
+
+
+@pytest.mark.parametrize("code,passed,failed,expected,label", [
+    (0, 1, 0, 0, "PASS REPORTED"),
+    (1, 0, 1, 1, "FAILURES REPORTED"),
+    (0, 0, 0, 1, "INCOMPLETE"),
+    (None, 1, 0, 1, "INCOMPLETE"),
+    (159, 1, 0, 1, "INCOMPLETE"),
+    (1, 250, 0, 1, "INCOMPLETE"),
+])
+def test_run_distinguishes_execution_and_qa(runner, tmp_path, code, passed, failed, expected, label):
+    result = _fake_supervisor_run_result("qa-check", total=passed + failed,
+                                         passed=passed, failed=failed, evidence_root=tmp_path)
+    result.receipt_payload["run_report"]["pytest_exit_code"] = code
+    with _supervisor_run_returns(result):
+        run = runner.invoke(cli, ["run", "--repo", "https://github.com/example/repo.git", "--test"])
+    assert run.exit_code == expected, run.output
+    assert f"QA: {label}" in run.output
+    assert "not independently verified" in run.output
+    assert "Run complete: SUCCESS" not in run.output

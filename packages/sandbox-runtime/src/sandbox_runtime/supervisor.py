@@ -266,11 +266,16 @@ class Supervisor:
             self.register_process("test", test_result.get("proc"))
             self.emit("tests_completed", {
                 "returncode": test_result.get("returncode"),
+                "count_source": "workload_reported",
+                "qa_independently_verified": False,
                 "total": test_result.get("total", 0),
                 "passed": test_result.get("passed", 0),
                 "failed": test_result.get("failed", 0),
                 "duration_seconds": test_result.get("duration_seconds", 0.0),
             })
+
+            if test_result.get("collection_error"):
+                raise RuntimeError(test_result["collection_error"])
 
             # 10. Start app (if web/deep/security tier needs it)
             self._current_stage = "app"
@@ -915,6 +920,7 @@ class Supervisor:
                 "skipped": test_result.get("skipped", 0),
                 "duration_seconds": test_result.get("duration_seconds", 0.0),
                 "collection_error": collection_error,
+                "pytest_exit_code": test_result.get("returncode"),
                 # Judge output (Day 10/11): findings derived deterministically
                 # from the agent's governed records. Protected acceptance keeps
                 # only each finding's outcome and hash commitment.

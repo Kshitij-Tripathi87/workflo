@@ -1208,7 +1208,8 @@ def run(
         click.echo(f"Supervisor error: {type(e).__name__}: {e}", err=True)
         sys.exit(2)
 
-    click.echo(f"Run complete: {'SUCCESS' if result.success else 'FAILURE'}", err=True)
+    from workflo_cli.qa_status import qa_notice, reported_outcome
+    click.echo(f"Execution: {'COMPLETED' if result.success else 'FAILED'}", err=True)
     elapsed = getattr(result, "elapsed_seconds", None)
     if isinstance(elapsed, (int, float)):
         click.echo(f"  Duration: {elapsed:.2f}s", err=True)
@@ -1241,16 +1242,9 @@ def run(
             except OSError as e:
                 click.echo(f"Warning: could not persist receipt: {e}", err=True)
 
-    # Fallback: load receipt from path (e.g. daemon wrote it)
-    if receipt is None and result.receipt_path and result.receipt_path.exists():
-        from workflo_schema.sandbox import SignedReceipt
-        with open(result.receipt_path) as f:
-            receipt_data = json.load(f)
-        try:
-            receipt = SignedReceipt(**receipt_data)
-        except Exception as e:
-            click.echo(f"Warning: receipt file failed schema: {e}", err=True)
-            receipt = None
+    # An unsigned payload on disk is not a substitute for successful signing.
+    if receipt is None:
+        click.echo("QA: INCOMPLETE (no signed result)", err=True)
 
     # --- Exit-gate artifact set: project the signed receipt + evidence into
     # the run root (provenance.json, findings.json, teardown_attestation.json,
@@ -1274,7 +1268,9 @@ def run(
             click.echo(f"Warning: artifact materialization incomplete: {e}", err=True)
 
     if receipt:
-        click.echo(f"  Tests: {receipt.run_report.passed}/{receipt.run_report.total} passed", err=True)
+        click.echo(qa_notice(receipt.run_report), err=True)
+        if reported_outcome(receipt.run_report) != "incomplete":
+            click.echo(f"  Tests: {receipt.run_report.passed}/{receipt.run_report.total} reported passed", err=True)
         if isinstance(getattr(receipt.run_report, "failed", None), int) and receipt.run_report.failed > 0:
             click.echo(f"  Failed: {receipt.run_report.failed}", err=True)
         if getattr(receipt.run_report, "collection_error", None) and isinstance(receipt.run_report.collection_error, str):
@@ -1346,7 +1342,8 @@ def run(
     if receipt is not None:
         failed_tests = int(getattr(receipt.run_report, "failed", 0) or 0)
     sys.exit(classify_run_outcome(
-        result.success,
+        result.success and receipt is not None and receipt.run_status != "failed"
+        and reported_outcome(receipt.run_report) != "incomplete",
         failed_tests=failed_tests,
         findings_count=getattr(result, "findings_count", 0)
         or (len(receipt.run_report.findings)
@@ -1688,6 +1685,8 @@ def verify(receipt_path, receipt_arg, pubkey, fingerprint, control_plane, eviden
         sys.exit(1)
 
     click.echo("OK: receipt signature verified", err=True)
+    from workflo_cli.qa_status import qa_notice
+    click.echo(qa_notice(receipt.run_report), err=True)
 
     # --- Teardown claim checks (runtime-aware) ---
     tp = receipt.teardown_proof

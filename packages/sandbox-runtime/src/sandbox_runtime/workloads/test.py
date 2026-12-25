@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -90,6 +92,8 @@ async def run_test_workload(config: RunConfig, evidence: EvidenceCollector) -> d
 
     evidence.write_event("TESTS_COMPLETED", {
         "returncode": proc.returncode,
+        "count_source": "workload_reported",
+        "collection_error": results["collection_error"],
         "total": results.get("total", 0),
         "passed": results.get("passed", 0),
         "failed": results.get("failed", 0),
@@ -120,28 +124,70 @@ def _build_test_command(probe_groups: list) -> list[str]:
     return cmd
 
 
+_MAX_REPORT = 16 * 1024 * 1024
+
+
+def _unique_fields(items):
+    fields = dict(items)
+    if len(fields) != len(items):
+        raise ValueError("duplicate JSON field")
+    return fields
+
+
+def _report_counts(report: dict, returncode: int) -> dict:
+    """Check internal consistency only. The workload controls every JSON field."""
+    if not isinstance(report, dict) or type(report.get("exitcode")) is not int:
+        raise ValueError("missing report exit code")
+    if report["exitcode"] != returncode:
+        raise ValueError("conflicting exit codes")
+    summary, cases = report.get("summary"), report.get("tests")
+    if not isinstance(summary, dict) or not isinstance(cases, list) or not cases:
+        raise ValueError("missing test cases")
+    if any(type(n) is not int or n < 0 for n in summary.values()):
+        raise ValueError("invalid count")
+    if summary.get("total") != len(cases) or summary.get("collected") != len(cases):
+        raise ValueError("incomplete collection")
+    if any(summary.get(key, 0) for key in summary.keys() - {
+        "total", "collected", "passed", "failed", "skipped"
+    }):
+        raise ValueError("unsupported result category")
+    counts = dict(passed=0, failed=0, skipped=0)
+    seen = set()
+    for case in cases:
+        node, outcome = case["nodeid"], case["outcome"]
+        if not isinstance(node, str) or not node.strip() or node in seen:
+            raise ValueError("invalid test identity")
+        seen.add(node)
+        counts[outcome] += 1
+        if case["teardown"]["outcome"] != "passed":
+            raise ValueError("teardown error")
+        if outcome == "skipped" and case["setup"]["outcome"] == "skipped":
+            if "call" in case:
+                raise ValueError("unexpected call")
+        elif case["setup"]["outcome"] != "passed" or case["call"]["outcome"] != outcome:
+            raise ValueError("inconsistent test phases")
+    if any(summary.get(k, 0) != v for k, v in counts.items()):
+        raise ValueError("inconsistent summary")
+    if not counts["passed"] + counts["failed"] or bool(counts["failed"]) != bool(returncode):
+        raise ValueError("no executed tests or conflicting process status")
+    return dict(total=len(cases), **counts, collection_error=None)
+
+
 def _parse_test_output(artifacts_dir: Path, stdout: bytes, stderr: bytes, returncode: int) -> dict:
-    """Parse pytest JSON report from the host-side artifacts directory."""
-
-    results = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "collection_error": None}
-
-    report_path = artifacts_dir / "pytest-report.json"
-    if report_path.exists():
-        try:
-            data = json.loads(report_path.read_text())
-            summary = data.get("summary", {})
-            results["total"] = summary.get("total", 0)
-            results["passed"] = summary.get("passed", 0)
-            results["failed"] = summary.get("failed", 0)
-            results["skipped"] = summary.get("skipped", 0)
-        except Exception:
-            results["collection_error"] = "pytest JSON report existed but could not be parsed"
-    else:
-        # Nonzero exit with no report = collection failure (mirrors the
-        # Docker executor's RunReport.collection_error semantics).
-        if returncode != 0:
-            results["collection_error"] = (
-                f"pytest exited {returncode} without producing a JSON report"
-            )
-
-    return results
+    """Never infer success from console output or an uncorroborated summary."""
+    empty = dict(total=0, passed=0, failed=0, skipped=0)
+    if type(returncode) is not int or returncode not in (0, 1):
+        return dict(empty, collection_error=f"pytest did not complete (process exit {returncode})")
+    try:
+        path = artifacts_dir / "pytest-report.json"
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_REPORT:
+                raise ValueError("invalid report file")
+            raw = stream.read(_MAX_REPORT + 1)
+        if len(raw) > _MAX_REPORT:
+            raise ValueError("report too large")
+        return _report_counts(json.loads(raw, object_pairs_hook=_unique_fields), returncode)
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return dict(empty, collection_error="Missing, incomplete or inconsistent pytest evidence")

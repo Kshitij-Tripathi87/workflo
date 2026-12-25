@@ -392,14 +392,43 @@ class TestFailClosed:
         # verify command exits 1 on claims; covered there.)
 
     def test_missing_fixture_snapshot_fails(self, host_ready, tmp_path):
-        """A repo path that is not a git repo yields an empty snapshot —
-        pytest collects nothing and the receipt records it honestly."""
+        """A failed Git lookup aborts the snapshot before tests start."""
         empty_dir = tmp_path / "not-a-repo"
         empty_dir.mkdir()
 
         result, _ = _run_sandbox(tmp_path, empty_dir)
-        # The run may succeed with 0 tests, but the report must be honest
+        assert not result.success
+        assert result.receipt_payload["failure_stage"] == "snapshot"
         rr = result.receipt_payload["run_report"]
         assert rr["total"] == 0
-        # collection_error distinguishes "0 tests ran" from "nothing collected"
-        assert rr["collection_error"] is not None or rr["total"] == 0
+        assert rr["pytest_exit_code"] is None
+
+
+@pytest.mark.parametrize("scenario", ["forged", "empty", "failure"])
+def test_qa_outcomes_in_real_namespace(host_ready, tmp_path, scenario):
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    (repo / "test_fixture.py").write_text(
+        "# no tests\n" if scenario == "empty" else "def test_failure(): assert False\n"
+    )
+    if scenario == "forged":
+        (repo / "conftest.py").write_text(
+            "import atexit, pathlib, json\n"
+            "@atexit.register\ndef replace_report():\n"
+            "    pathlib.Path('/workflo/artifacts/pytest-report.json').write_text("
+            "json.dumps({'exitcode': 0, 'summary': {'total': 250, 'passed': 250}}))\n"
+        )
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    result, _ = _run_sandbox(tmp_path, repo)
+    payload = result.receipt_payload
+    rr = payload["run_report"]
+    assert result.teardown_verified
+    assert rr["pytest_exit_code"] == (5 if scenario == "empty" else 1)
+    assert rr["passed"] == 0
+    if scenario == "failure":
+        assert payload["run_status"] == "completed"
+        assert rr["failed"] == 1 and not rr["collection_error"]
+    else:
+        assert not result.success and payload["failure_stage"] == "tests"
+        assert rr["collection_error"] and rr["total"] == 0
