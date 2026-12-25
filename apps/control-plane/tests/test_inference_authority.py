@@ -1,4 +1,6 @@
 """Real PostgreSQL, simulated enrolled runner and loopback model fixture."""
+import pytest
+
 from app.core.config import settings
 from app.db import database
 from app.services.api_key_service import ApiKeyService
@@ -6,17 +8,28 @@ from test_inference_gateway import FakeUpstreamHandler, _valid_request, fake_ups
 from test_runner_control import postgres_api, pytestmark, workspace
 
 
-async def test_fenced_runner_plan(workspace, fake_upstream, monkeypatch):
+@pytest.fixture
+async def project_key(workspace):
+    # Each test uses its own ephemeral KEK. Do not leave ciphertext behind
+    # for other tests authenticating against this shared disposable database.
+    async with database.async_session_factory() as db:
+        raw, record = await ApiKeyService(db).create_key(workspace.pid)
+        try:
+            yield raw
+        finally:
+            await database.set_tenant_context(db, workspace.pid)
+            assert await ApiKeyService(db).revoke_key(record.id)
+
+
+async def test_fenced_runner_plan(workspace, fake_upstream, monkeypatch, project_key):
     w = workspace
     runner, _ = await w.runner()
     (await w.submit()).raise_for_status()
     job = await runner.claim()
-    async with database.async_session_factory() as db:
-        key, _ = await ApiKeyService(db).create_key(w.pid)
     monkeypatch.setattr(settings, "inference_require_runner", True)
 
     def signed(assignment=job):
-        return runner.signed_plan(assignment, _valid_request(), key)
+        return runner.signed_plan(assignment, _valid_request(), project_key)
 
     unsigned = signed()
     del unsigned.headers["Authorization"]
