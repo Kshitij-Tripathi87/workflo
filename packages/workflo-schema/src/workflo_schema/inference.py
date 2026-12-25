@@ -292,6 +292,7 @@ class InferenceProvenance(BaseModel):
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
     inference_seconds: float = Field(default=0.0, ge=0.0)
+    charged_tokens: int = Field(default=0, ge=0)
 
     @field_validator("gateway_url")
     @classmethod
