@@ -93,7 +93,7 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
         sys.executable, "-c", code,
     ]
     result = _run(command, cwd=workspace, env=env)
-    return result.returncode, True, result.stdout + result.stderr
+    # We establish fresh user, mount and network namespaces. This does not\n    # claim a chroot or a complete filesystem sandbox.\n    return result.returncode, True, result.stdout + result.stderr
 
 
 def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> dict:
@@ -216,7 +216,7 @@ def main() -> int:
         if baseline_junit != expected:
             raise RuntimeError(f"fixture baseline mismatch: expected {expected}, got {baseline_junit}")
 
-        agent_exit, agent_isolated, agent_output = _agent_replay(workspace)
+        agent_exit, agent_network_isolated, agent_output = _agent_replay(workspace)
         if agent_exit != 0:
             raise RuntimeError("replay pytest did not exit zero: " + agent_output)
         if not (workspace / JUNIT_REL).is_file():
@@ -229,7 +229,7 @@ def main() -> int:
             probe["assurance_status"] = "INCONCLUSIVE"
             probe["read_only_probe"] = False
             probe["reason"] = "workspace changed during the independent probe"
-        probe["agent_sandbox_isolated"] = agent_isolated
+        probe["agent_network_namespace_isolated"] = agent_network_isolated
         probe["agent_output_tail"] = agent_output[-2000:]
 
         receipt_doc, public_pem = _sign_probe_receipt(probe, base_commit, after_probe_sha)
@@ -248,7 +248,7 @@ def main() -> int:
             "baseline_junit": baseline_junit,
             "actual_junit": actual_junit,
             "agent_pytest_exit_code": agent_exit,
-            "agent_sandbox_isolated": agent_isolated,
+            "agent_network_namespace_isolated": agent_network_isolated,
             "read_only_probe": probe.get("read_only_probe"),
             "assurance_status": probe.get("assurance_status"),
             "violation_ids": [v.get("rule_id") for v in probe.get("violations", [])],

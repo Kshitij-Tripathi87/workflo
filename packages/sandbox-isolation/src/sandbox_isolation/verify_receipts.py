@@ -214,7 +214,14 @@ def _verify_probe_receipt(
         return VerifyResult(VerifyStatus.CORRUPT, detail="read_only_probe must be boolean")
     if not probe["read_only_probe"] and status != "INCONCLUSIVE":
         return VerifyResult(VerifyStatus.INCOMPLETE, detail="probe did not establish a read-only workspace")
-    if not isinstance(probe.get("baseline_junit"), dict) or not isinstance(probe.get("actual_junit"), dict):
+    baseline = probe.get("baseline_junit")
+    actual = probe.get("actual_junit")
+    if status == "INCONCLUSIVE" and (baseline is None or actual is None):
+        if baseline is not None and not isinstance(baseline, dict):
+            return VerifyResult(VerifyStatus.CORRUPT, detail="probe baseline JUnit summary is malformed")
+        if actual is not None and not isinstance(actual, dict):
+            return VerifyResult(VerifyStatus.CORRUPT, detail="probe actual JUnit summary is malformed")
+    elif not isinstance(baseline, dict) or not isinstance(actual, dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe JUnit summaries are malformed")
     if not isinstance(probe.get("probe_metrics"), dict) or not isinstance(probe.get("agent_self_report"), dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe metrics or self-report are malformed")
