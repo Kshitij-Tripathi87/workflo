@@ -174,7 +174,7 @@ async def verify_production_database() -> dict:
         }
         required_tables = {
             "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events",
-            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity'
+            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'agent_graphs'
         }
         missing_tables = sorted(required_tables - set(table_rows))
         invalid_tables = sorted(
