@@ -87,7 +87,7 @@ jobs:
           assert summary["actual_junit"]["passed"] == 18, summary
           assert summary["actual_junit"]["skipped"] == 6, summary
           assert summary["assurance_status"] == "UNVERIFIED", summary
-          assert summary["receipt_signature_status"] == "valid", summary
+          assert summary["receipt_signature_status"] == "VALID", summary
           assert summary["read_only_probe"] is True, summary
           print(json.dumps(summary, indent=2))
           PY
