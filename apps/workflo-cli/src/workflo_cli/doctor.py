@@ -159,7 +159,7 @@ def check_project_config(project_root: Optional[Path]) -> list[Check]:
 
 def check_ai() -> list[Check]:
     base = os.environ.get("WORKFLO_LLM_BASE_URL")
-    mode = os.environ.get("WORKFLO_LLM_MODE", "direct")
+    mode = os.environ.get("WORKFLO_LLM_MODE", "gateway")
     key = bool(os.environ.get("WORKFLO_LLM_API_KEY"))
     checks = []
     if base:
@@ -167,7 +167,7 @@ def check_ai() -> list[Check]:
         checks.append(Check("inference credentials",
                             OK if key else NOT_CONFIGURED,
                             "WORKFLO_LLM_API_KEY" if key
-                            else "needed only for direct mode"))
+                            else "configure credentials for this endpoint"))
     else:
         checks.append(Check("inference endpoint", NOT_CONFIGURED,
                             "agent tier disabled (task-spec fallback only)"))

@@ -31,6 +31,9 @@ isolation are healthy.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
+from workflo_schema.inference_route import validate_inference_route
 import os
 import time
 import urllib.error
@@ -106,31 +109,66 @@ class PlannerUnavailable(Exception):
     gracefully; the run proceeds with collected activity."""
 
 
+_planner_env = ContextVar("workflo_planner_env", default=None)
+
+
+@contextmanager
+def planner_credentials(settings):
+    """Run-local host settings. Never mutate global env or serialize to IPC."""
+    token = _planner_env.set(dict(settings))
+    try:
+        yield
+    finally:
+        _planner_env.reset(token)
+
+
+def _check_endpoint(mode, endpoint):
+    try:
+        validate_inference_route(mode, endpoint)
+    except ValueError as exc:
+        raise PlannerUnavailable(str(exc)) from exc
+
+
+class _RejectRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise PlannerUnavailable("Inference endpoint redirects are disabled")
+
+
+def _open_endpoint(request, timeout):
+    # No environment proxy or redirect may receive credentials or observations.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _RejectRedirect())
+    return opener.open(request, timeout=timeout)
+
+
 def llm_config_from_env() -> Optional[dict]:
-    """WORKFLO_LLM_* env vars (set by the CLI from `workflo config set-llm`).
+    """Use isolated CLI settings or the standalone planner environment.
 
     mode is 'gateway' (privacy-preserving control-plane proxy) or 'direct'
     (OpenAI-compatible model endpoint). gateway mode uses WORKFLO_LLM_BASE_URL
     as the CONTROL-PLANE inference gateway; the model API key is NOT used by
     the client and never enters the sandbox.
     """
-    base_url = os.environ.get("WORKFLO_LLM_BASE_URL", "").strip().rstrip("/")
+    env = _planner_env.get()
+    if env is None:
+        env = os.environ
+    base_url = env.get("WORKFLO_LLM_BASE_URL", "").strip().rstrip("/")
     if not base_url:
         return None
-    mode = os.environ.get("WORKFLO_LLM_MODE", "direct").strip().lower()
+    mode = env.get("WORKFLO_LLM_MODE", "gateway").strip().lower()
     if mode not in ("gateway", "direct"):
-        mode = "direct"
+        raise PlannerUnavailable("Invalid inference mode")
     cfg = {
         "base_url": base_url,
         "mode": mode,
-        "api_key": os.environ.get("WORKFLO_LLM_API_KEY", ""),
-        "model": os.environ.get("WORKFLO_LLM_MODEL", "qwen3-4b-4bit"),
-        "timeout": float(os.environ.get("WORKFLO_LLM_TIMEOUT", "60")),
+        "api_key": env.get("WORKFLO_LLM_API_KEY", ""),
+        "model": env.get("WORKFLO_LLM_MODEL", "qwen3-4b-4bit"),
+        "timeout": float(env.get("WORKFLO_LLM_TIMEOUT", "60")),
     }
     if mode == "gateway":
-        gw = os.environ.get("WORKFLO_LLM_GATEWAY_URL", "").strip().rstrip("/")
+        gw = env.get("WORKFLO_LLM_GATEWAY_URL", "").strip().rstrip("/")
         cfg["gateway_url"] = gw or base_url
-        cfg["gateway_key"] = os.environ.get("WORKFLO_LLM_API_KEY", "") or ""
+        cfg["gateway_key"] = env.get("WORKFLO_LLM_API_KEY", "") or ""
+    _check_endpoint(mode, cfg.get("gateway_url", base_url))
     return cfg
 
 
@@ -140,17 +178,19 @@ def llm_available(cfg: Optional[dict] = None, timeout: float = 8.0) -> bool:
     if not cfg:
         return False
     if cfg.get("mode") == "gateway":
+        _check_endpoint("gateway", cfg["gateway_url"])
         request = urllib.request.Request(
             cfg["gateway_url"] + "/v1/inference/health",
             headers=_gateway_headers(cfg),
         )
     else:
+        _check_endpoint(cfg.get("mode"), cfg["base_url"])
         request = urllib.request.Request(
             cfg["base_url"] + "/models",
             headers=_headers(cfg),
         )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as resp:
+        with _open_endpoint(request, timeout=timeout) as resp:
             return resp.status == 200
     except (urllib.error.URLError, urllib.error.HTTPError, OSError):
         return False
@@ -181,6 +221,7 @@ def call_llm(cfg: dict, messages: list) -> tuple[str, dict]:
     other minimal servers may omit it) and the wall-clock inference time —
     the run's cost/benchmark rail.
     """
+    _check_endpoint("direct", cfg["base_url"])
     started = time.monotonic()
     body = json.dumps({
         "model": cfg["model"],
@@ -193,7 +234,7 @@ def call_llm(cfg: dict, messages: list) -> tuple[str, dict]:
         data=body, headers=_headers(cfg), method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=cfg["timeout"]) as resp:
+        with _open_endpoint(request, timeout=cfg["timeout"]) as resp:
             payload = json.loads(resp.read())
     except (urllib.error.URLError, urllib.error.HTTPError, OSError,
             json.JSONDecodeError) as e:
@@ -242,11 +283,12 @@ def call_gateway(cfg: dict, app_url: str, observations: list,
         observations=observations,
     )
 
+    _check_endpoint("gateway", cfg["gateway_url"])
     body = json.dumps(request.model_dump(mode="json")).encode("utf-8")
     url = cfg["gateway_url"] + "/v1/inference/plan"
     req = urllib.request.Request(url, data=body, headers=_gateway_headers(cfg), method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=cfg["timeout"]) as resp:
+        with _open_endpoint(req, timeout=cfg["timeout"]) as resp:
             payload = json.loads(resp.read())
     except urllib.error.HTTPError as e:
         raise PlannerUnavailable(f"inference gateway HTTP {e.code}: {e.reason}")
@@ -413,7 +455,7 @@ def run_planner_loop(plan_dir: Path, app_url: str,
     tool_calls_used = 0
     seq = 0
     provenance: list[dict] = []
-    mode = cfg.get("mode", "direct")
+    mode = cfg["mode"]
 
     for batch in range(max_batches):
         batches_left = max_batches - batch

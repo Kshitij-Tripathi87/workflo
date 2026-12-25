@@ -100,7 +100,7 @@ fi
 workflo config set-llm \
   --base-url "http://127.0.0.1:9998" \
   --api-key "golden-test-key" \
-  --model "scripted-planner" \
+  --mode direct --model "scripted-planner" \
   >/dev/null
 workflo config test-llm
 

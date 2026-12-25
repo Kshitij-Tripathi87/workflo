@@ -71,6 +71,7 @@ def fake_llm(monkeypatch):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     FakeLLMHandler.plans = []
     FakeLLMHandler.calls = []
+    monkeypatch.setenv("WORKFLO_LLM_MODE", "direct")
     monkeypatch.setenv("WORKFLO_LLM_BASE_URL", f"http://127.0.0.1:{httpd.server_port}")
     monkeypatch.setenv("WORKFLO_LLM_API_KEY", "test-key")
     monkeypatch.setenv("WORKFLO_LLM_MODEL", "fake-model")

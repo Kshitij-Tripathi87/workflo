@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from workflo_schema.inference_route import validate_inference_route
+
 DEFAULT_CONFIG_DIR = Path.home() / ".config" / "workflo"
 DEFAULT_CONFIG_FILE = DEFAULT_CONFIG_DIR / "config.json"
 DEFAULT_KEY_FILE = DEFAULT_CONFIG_DIR / "llm.key"  # credential-store fallback
@@ -45,7 +47,7 @@ class LLMConfig:
     model: str
     timeout_seconds: int
     api_key: Optional[str]  # None when the key-store lookup missed
-    mode: str = "direct"          # 'direct' (model endpoint) | 'gateway' (control-plane proxy)
+    mode: str = "gateway"          # 'direct' (model endpoint) | 'gateway' (control-plane proxy)
     gateway_url: Optional[str] = None  # inference gateway base URL (gateway mode)
 
     def is_placeholder(self) -> bool:
@@ -127,12 +129,23 @@ def _load_key() -> Optional[str]:
     return None
 
 
+def _check_route(mode, base_url, gateway_url):
+    try:
+        validate_inference_route(mode, base_url)
+        if gateway_url:
+            if mode != "gateway":
+                raise ValueError("A separate gateway URL requires gateway mode")
+            validate_inference_route(mode, gateway_url)
+    except ValueError as exc:
+        raise LLMConfigError(str(exc)) from exc
+
+
 def set_llm_config(
     base_url: str,
     api_key: str,
     model: str = DEFAULT_MODEL,
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
-    mode: str = "direct",
+    mode: str = "gateway",
     gateway_url: Optional[str] = None,
 ) -> str:
     """Persist LLM settings. Returns a note describing where the key landed.
@@ -151,7 +164,7 @@ def set_llm_config(
         raise LLMConfigError("api_key must not be empty")
     if timeout_seconds < 5 or timeout_seconds > 600:
         raise LLMConfigError("timeout_seconds must be 5..600")
-    mode = (mode or "direct").strip().lower()
+    mode = (mode or "").strip().lower()
     if mode not in ("direct", "gateway"):
         raise LLMConfigError("mode must be 'direct' or 'gateway'")
     gateway_url = (gateway_url or "").strip().rstrip("/") or None
@@ -159,6 +172,7 @@ def set_llm_config(
         if not (gateway_url.startswith("http://") or gateway_url.startswith("https://")):
             raise LLMConfigError("gateway_url must start with http:// or https://")
 
+    _check_route(mode, base_url, gateway_url)
     data = _read_json(_config_path())
     data["llm"] = {
         "base_url": base_url,
@@ -181,7 +195,7 @@ def load_llm_config(include_key: bool = True) -> Optional[LLMConfig]:
         model=data.get("model", "") or DEFAULT_MODEL,
         timeout_seconds=int(data.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS)),
         api_key=_load_key() if include_key else None,
-        mode=data.get("mode", "direct") or "direct",
+        mode=data.get("mode") or "unconfigured",
         gateway_url=data.get("gateway_url") or None,
     )
 
@@ -242,12 +256,16 @@ def validate_llm_key(cfg: Optional[LLMConfig] = None, timeout: float = 10.0) -> 
     if not cfg.api_key:
         return False, "LLM api_key missing from credential store — re-run: workflo config set-llm"
 
+    try:
+        _check_route(cfg.mode, cfg.base_url, cfg.gateway_url)
+    except LLMConfigError as exc:
+        return False, str(exc)
     if cfg.mode == "gateway":
         gateway_base = (cfg.gateway_url or cfg.base_url).rstrip("/")
         url = gateway_base + "/v1/inference/health"
         headers = {"X-API-Key": cfg.api_key}
         try:
-            with httpx.Client(timeout=timeout) as client:
+            with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
                 resp = client.get(url, headers=headers)
         except httpx.TimeoutException:
             return False, f"timeout contacting {url} (>{timeout}s)"
@@ -271,7 +289,7 @@ def validate_llm_key(cfg: Optional[LLMConfig] = None, timeout: float = 10.0) -> 
     for path in ("/models", "/v1/models", "/health", "/v1/health"):
         url = cfg.base_url + path
         try:
-            with httpx.Client(timeout=timeout) as client:
+            with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
                 resp = client.get(url, headers=headers)
         except httpx.TimeoutException:
             return False, f"timeout contacting {url} (>{timeout}s)"
@@ -285,7 +303,7 @@ def validate_llm_key(cfg: Optional[LLMConfig] = None, timeout: float = 10.0) -> 
 
 
 def llm_env_for_run(cfg: Optional[LLMConfig] = None) -> dict[str, str]:
-    """Env vars the host-side planner reads for a run.
+    """Host-only settings for the planner context. Never export these to children.
 
     gateway mode: WORKFLO_LLM_BASE_URL points at the CONTROL-PLANE
     inference gateway; WORKFLO_LLM_API_KEY carries the workflo API key
@@ -297,6 +315,7 @@ def llm_env_for_run(cfg: Optional[LLMConfig] = None) -> dict[str, str]:
     cfg = cfg or load_llm_config()
     if cfg is None or cfg.is_placeholder() or not cfg.api_key:
         return {}
+    _check_route(cfg.mode, cfg.base_url, cfg.gateway_url)
     env = {
         "WORKFLO_LLM_BASE_URL": cfg.base_url,
         "WORKFLO_LLM_MODEL": cfg.model,

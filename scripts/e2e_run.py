@@ -383,6 +383,8 @@ def run_e2e(*, demo: bool, repo: str | None, instruction: str,
             threading.Thread(target=llm_server.serve_forever,
                              daemon=True).start()
             _ScriptedLLM.plans = _scripted_plans(base_url)
+            os.environ["WORKFLO_LLM_MODE"] = "direct"
+            os.environ["WORKFLO_LLM_API_KEY"] = "synthetic-demo"
             os.environ["WORKFLO_LLM_BASE_URL"] = \
                 f"http://127.0.0.1:{llm_server.server_port}"
             os.environ.setdefault("WORKFLO_LLM_MODEL", "workflo-agent-v1")

@@ -234,8 +234,10 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
             planner_events.append({"note": note, **data})
 
         app_url = f"http://app.workflo.internal:{config.port or 3000}"
+        from contextvars import copy_context
+        context = copy_context()
         planner_future = loop.run_in_executor(
-            None, lambda: run_planner_loop(
+            None, lambda: context.run(run_planner_loop,
                 evidence.artifacts_dir, app_url, on_event=_planner_event,
                 mission=getattr(config, "mission", None))
         )

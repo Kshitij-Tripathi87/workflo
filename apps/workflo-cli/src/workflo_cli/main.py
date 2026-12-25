@@ -949,12 +949,8 @@ def run(
     if security:
         run_env["WORKFLO_SECURITY_START_COMMAND"] = str(start_command)
         run_env["WORKFLO_SECURITY_PORT"] = str(port)
-    # Cloud-LLM settings for deep tiers — the executor forwards run_spec env
-    # into the sealed container, and the worker's model stage reads these.
-    # Values are never printed (dry-run plan shows the redacted summary).
-    if deep or aggressive:
-        run_env.update(llm_env_for_run(load_llm_config()))
-
+    # Planner credentials belong only to the host-side inference client.
+    # Never include them in a workload spec or child process environment.
     run_spec = {
         "goal": "security" if security else "functional",
         # NOTE: `markers` here are workflo's internal probe tiers (surface/deep/etc.)
@@ -1021,22 +1017,29 @@ def run(
     # on record, however, is always a misconfiguration — the worker would attempt
     # an HTTP call to a fake URL and fail confusingly deep inside the sandbox.
     # Detect that here, before any tmpfs mount or Docker create happens.
+    planner_env = {}
     llm_cfg = None
     if deep or aggressive:
         llm_cfg = load_llm_config()
         if llm_cfg is not None and (llm_cfg.is_placeholder() or not llm_cfg.api_key):
             why = (
-                f"configured base_url {llm_cfg.base_url!r} is still a placeholder"
+                "configured base_url is still a placeholder"
                 if llm_cfg.is_placeholder()
                 else "the stored endpoint has no API key in the credential store"
             )
             raise click.ClickException(
                 f"LLM endpoint not usable: {why}.\n{LLM_NOT_CONFIGURED_HINT}"
             )
+        if llm_cfg is not None:
+            from workflo_cli.llm_config import LLMConfigError
+            try:
+                planner_env = llm_env_for_run(llm_cfg)
+            except LLMConfigError as exc:
+                raise click.ClickException(str(exc)) from exc
         if llm_cfg is None:
             click.echo(
-                "note: no LLM endpoint configured — the deep-tier run will use the "
-                "embedded sandbox model. To use a hosted model: " + LLM_NOT_CONFIGURED_HINT,
+                "No planner endpoint configured. The local namespace agent uses "
+                "deterministic task-spec mode. " + LLM_NOT_CONFIGURED_HINT,
                 err=True,
             )
 
@@ -1119,14 +1122,7 @@ def run(
     # LLM planner mode for deep tiers: the LLM endpoint must be configured
     # AND reachable (cheap pre-flight) — otherwise the agent falls back to
     # the deterministic task-spec mode inside the sandbox.
-    agent_planner = False
-    if needs_deep_image:
-        llm_cfg = load_llm_config()
-        if llm_cfg and not llm_cfg.is_placeholder() and llm_cfg.api_key:
-            # Set the env vars the host-side planner reads. These stay in
-            # this process — secrets never enter RunConfig or the evidence.
-            os.environ.update(llm_env_for_run(llm_cfg))
-            agent_planner = True
+    agent_planner = bool(needs_deep_image and planner_env)
 
     click.echo(f"Sandbox ID: {sandbox_id}", err=True)
     if repo:
@@ -1200,7 +1196,9 @@ def run(
     )
 
     try:
-        result = supervisor_client.run(run_config)
+        from sandbox_runtime.planner import planner_credentials
+        with planner_credentials(planner_env):
+            result = supervisor_client.run(run_config)
     except KeyboardInterrupt:
         click.echo("Interrupted - sandbox may not be fully torn down.", err=True)
         sys.exit(130)

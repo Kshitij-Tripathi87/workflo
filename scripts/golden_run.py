@@ -152,6 +152,7 @@ def main() -> int:
         ]
 
         import os
+        os.environ["WORKFLO_LLM_MODE"] = "direct"
         os.environ["WORKFLO_LLM_BASE_URL"] = f"http://127.0.0.1:{llm.server_port}"
         os.environ["WORKFLO_LLM_API_KEY"] = "golden"
         os.environ["WORKFLO_LLM_MODEL"] = "workflo-agent-v1"

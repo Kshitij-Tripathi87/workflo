@@ -106,14 +106,22 @@ class TestConfigure:
         monkeypatch.setattr(
             "workflo_cli.repl.click.prompt",
             self._prompt_answerer(
-                base_url="https://model2.test/v1", key="", model="qwen4"
+                base_url="https://model.test/v1", key="", model="qwen4"
             ),
         )
         repl_mod.interactive_configure()
 
         cfg = load_llm_config()
-        assert cfg.base_url == "https://model2.test/v1"
+        assert cfg.base_url == "https://model.test/v1"
+        assert cfg.model == "qwen4"
         assert cfg.api_key == "sk-first"  # kept
+
+    def test_different_gateway_requires_new_key(self, isolated_config, monkeypatch):
+        for url, key in [("https://first.test", "fake"), ("https://second.test", "")]:
+            monkeypatch.setattr("workflo_cli.repl.click.prompt", self._prompt_answerer(
+                base_url=url, key=key, model="example"))
+            repl_mod.interactive_configure()
+        assert load_llm_config().base_url == "https://first.test"
 
     def test_blank_key_without_prior_key_refuses(self, isolated_config, monkeypatch, capsys):
         monkeypatch.setattr(

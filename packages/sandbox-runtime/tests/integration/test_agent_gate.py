@@ -241,6 +241,7 @@ class TestLLMPlannerGate:
         ])
 
         llm_env = {
+            "WORKFLO_LLM_MODE": "direct",
             "WORKFLO_LLM_BASE_URL": f"http://127.0.0.1:{httpd.server_port}",
             "WORKFLO_LLM_API_KEY": "test",
             "WORKFLO_LLM_MODEL": "fake",

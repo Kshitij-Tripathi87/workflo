@@ -57,9 +57,9 @@ def interactive_configure() -> None:
     base_url_default = current.base_url if current else ""
     model_default = current.model if current else DEFAULT_MODEL
 
-    base_url = click.prompt("LLM base URL", default=base_url_default)
+    base_url = click.prompt("Workflo gateway URL", default=base_url_default)
     api_key = click.prompt(
-        "LLM API key (blank = keep existing)",
+        "Workflo gateway key (blank keeps key for same gateway)",
         default="",
         hide_input=True,
         show_default=False,
@@ -69,6 +69,10 @@ def interactive_configure() -> None:
     key = api_key.strip()
     if not key:
         if current and current.api_key:
+            if (current.mode != "gateway" or current.gateway_url
+                    or base_url.strip().rstrip("/") != current.base_url):
+                click.echo("Endpoint changed. Provide a new gateway key to save.")
+                return
             key = current.api_key
         else:
             click.echo("No API key on file — re-run /configure with a key.")

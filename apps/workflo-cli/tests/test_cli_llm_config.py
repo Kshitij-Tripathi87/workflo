@@ -55,6 +55,7 @@ class TestConfigLLM:
         assert out.exit_code == 0
         data = json.loads(out.output)
         assert data["llm"]["configured"] is True
+        assert data["llm"]["mode"] == "gateway"
         assert data["llm"]["base_url"] == "https://inference.acme.com/v1"
         # The full key must never appear in any display surface.
         assert "wf_live_secret123" not in out.output
@@ -102,14 +103,14 @@ class TestDeepTestPlaceholderFailFast:
         assert result.exit_code != 0
         assert "workflo config set-llm" in result.output
 
-    def test_no_config_uses_embedded_llamacpp_path(self, runner, clean_llm_config):
-        """No hosted config uses the pinned embedded model; do not hard-fail."""
+    def test_no_config_identifies_task_spec(self, runner, clean_llm_config):
+        """No hosted config selects deterministic task-spec mode."""
         result = runner.invoke(
             cli,
             ["run", "--repo", "https://github.com/pallets/click.git", "--deep-test", "--dry-run"],
         )
         assert result.exit_code == 0
-        # stdout holds the plan JSON; stderr identifies the embedded model path.
+        assert "deterministic task-spec" in result.output
         assert '"mode": "dry-run"' in result.output
         assert '"configured": false' in result.output
 
@@ -146,7 +147,8 @@ class TestGatewayModeEndpointValidation:
                 return {"status": "configured", "model": "qa-model"}
 
         class Client:
-            def __init__(self, timeout):
+            def __init__(self, timeout, trust_env, follow_redirects):
+                assert not trust_env and not follow_redirects
                 seen["timeout"] = timeout
 
             def __enter__(self):
@@ -187,7 +189,8 @@ class TestGatewayModeEndpointValidation:
             status_code = 401
 
         class Client:
-            def __init__(self, timeout):
+            def __init__(self, timeout, trust_env, follow_redirects):
+                assert not trust_env and not follow_redirects
                 pass
 
             def __enter__(self):
@@ -214,3 +217,43 @@ class TestGatewayModeEndpointValidation:
         assert ok is False
         assert "rejected" in message
         assert "401" in message
+
+
+def test_deep_run_does_not_export_credentials(runner, clean_llm_config, monkeypatch):
+    import os
+    from unittest.mock import patch
+    from workflo_cli import main
+    from sandbox_runtime.planner import llm_config_from_env
+
+    clean_llm_config.set_llm_config("https://control.test", "fixture-credential")
+    monkeypatch.setenv("WORKFLO_LLM_API_KEY", "preexisting")
+    monkeypatch.setenv("WORKFLO_LLM_GATEWAY_URL", "https://stale.test")
+    calls = []
+
+    def observe(config):
+        calls.append(llm_config_from_env())
+        assert "fixture-credential" not in repr(config)
+        assert os.environ["WORKFLO_LLM_API_KEY"] == "preexisting"
+        raise RuntimeError("stop after credential boundary")
+
+    with patch.object(main, "SandboxSpec", wraps=main.SandboxSpec) as spec, \
+            patch.object(main, "_persist_signing_pubkey"), \
+            patch.object(main, "create_supervisor_client") as client:
+        client.return_value.run.side_effect = observe
+        result = runner.invoke(cli, ["run", "--repo", "https://github.com/example/demo.git",
+                                     "--deep-test"])
+    assert result.exit_code == 2 and "stop after credential boundary" in result.output
+    assert "fixture-credential" not in result.output
+    assert "fixture-credential" not in repr(spec.call_args)
+    assert calls[0]["gateway_url"] == "https://control.test"
+    assert calls[0]["gateway_key"] == "fixture-credential"
+    assert os.environ["WORKFLO_LLM_API_KEY"] == "preexisting"
+
+
+@pytest.mark.parametrize("mode", ["", "unknown", "direct"])
+def test_unapproved_remote_route_never_contacts_model(clean_llm_config, mode):
+    cfg = clean_llm_config.LLMConfig("https://remote.test", "demo", 10, "fixture", mode)
+    with pytest.raises(clean_llm_config.LLMConfigError):
+        clean_llm_config.llm_env_for_run(cfg)
+    ok, _ = clean_llm_config.validate_llm_key(cfg)
+    assert not ok
