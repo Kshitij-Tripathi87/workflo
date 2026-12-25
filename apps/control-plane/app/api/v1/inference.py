@@ -195,6 +195,10 @@ async def create_plan(
         raise HTTPException(status_code=409, detail="planner budget exhausted")
     if not settings.upstream_llm_base_url:
         raise HTTPException(status_code=503, detail="inference gateway upstream not configured")
+    try:
+        validate_inference_route("gateway", settings.upstream_llm_base_url)
+    except ValueError:
+        raise HTTPException(status_code=503, detail="invalid upstream inference endpoint")
 
     project = (
         await db.execute(select(Project).where(Project.id == api_key.project_id))
