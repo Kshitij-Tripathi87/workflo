@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS inference_usage_events (
     id varchar(36) PRIMARY KEY,
     request_id varchar(36) NOT NULL UNIQUE,
     account_id varchar(36) NOT NULL REFERENCES inference_budget_accounts(id) ON DELETE CASCADE,
-    org_id varchar(36) NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    project_id varchar(36) NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    org_id varchar(36) NOT NULL,
+    project_id varchar(36) NOT NULL,
     period_key varchar(7) NOT NULL,
     session_id varchar(128) NOT NULL,
     model varchar(128) NOT NULL,
@@ -30,7 +30,10 @@ CREATE TABLE IF NOT EXISTS inference_usage_events (
         CHECK (status IN ('reserved', 'settled', 'estimated')),
     error_code varchar(64),
     created_at timestamp NOT NULL DEFAULT (now() at time zone 'utc'),
-    settled_at timestamp
+    settled_at timestamp,
+    CONSTRAINT fk_inference_usage_org_project
+        FOREIGN KEY (org_id, project_id)
+        REFERENCES projects(org_id, id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS ix_inference_usage_events_account_id
