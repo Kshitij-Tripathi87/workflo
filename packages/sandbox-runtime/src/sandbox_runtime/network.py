@@ -535,15 +535,19 @@ def teardown_network(config: NetworkConfig) -> None:
             (state_dir / name).unlink(missing_ok=True)
         except OSError:
             pass
-    _release_run_network(config)
+    # Release the address block only after observing both resources gone.
+    # Keep the resolver file too if a failed deletion leaves a namespace
+    # behind; otherwise the still-running namespace would silently lose DNS.
+    released = _release_run_network(config)
 
-    # 4. Per-netns resolver config (written by setup)
-    netns_etc = Path(f"/etc/netns/{config.netns_name}")
-    try:
-        (netns_etc / "resolv.conf").unlink(missing_ok=True)
-        netns_etc.rmdir()
-    except OSError:
-        pass  # other config files present — leave the dir
+    # 4. Per-netns resolver config (written by setup), only after release.
+    if released:
+        netns_etc = Path(f"/etc/netns/{config.netns_name}")
+        try:
+            (netns_etc / "resolv.conf").unlink(missing_ok=True)
+            netns_etc.rmdir()
+        except OSError:
+            pass  # other config files present — leave the dir
 
 
 def _write_netns_resolv_conf(config: NetworkConfig) -> None:
