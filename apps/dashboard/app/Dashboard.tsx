@@ -1327,6 +1327,88 @@ function MissionPanel({ runId, query, canInspect }: { runId: string; query: stri
     </section>
   );
 }
+type GraphList = { items: {
+  id: string; state: string; attempt_id: string; standby: string | null;
+  tasks: {
+    name: string; kind: string; state: string; needs: string[]; runner_id: string;
+    generation: number; input_digest?: string;
+    result?: { consistent: boolean; artifact_digest: string };
+    history: { runner_id?: string; status: string }[];
+  }[];
+}[] };
+
+function pollGraph(list: GraphList) {
+  return list.items.some(graph => graph.state === "active") || !list.items.length;
+}
+
+function GraphPanel({ run, query, developer }: { run: Detail; query: string; developer: boolean }) {
+  const [revision, refresh] = useState(0);
+  const pending = useRef<{ spec: string; key: string } | null>(null);
+  const path = "/v2/runs/" + encodeURIComponent(run.id) + "/agent-graphs?" + query;
+  const live = run.state === "ready" || run.state === "leased";
+
+  async function schedule(fields: FormData) {
+    const primary = String(fields.get("runner")).trim().toLowerCase();
+    const standby = String(fields.get("standby")).trim().toLowerCase();
+    const digest = String(fields.get("digest")).trim();
+    if (standby === primary) throw new Error("Choose a different standby runner.");
+    const nodes = [
+      { name: "source", kind: "source-binding", runner_id: primary },
+      { name: "policy", kind: "policy-binding", runner_id: primary },
+      ...(digest ? [{ name: "manifest", kind: "json-manifest", runner_id: primary, input_digest: digest }] : []),
+    ];
+    const body = {
+      schema_version: "2", ...(standby ? { standby } : {}),
+      nodes: [...nodes, { name: "review", kind: "review", runner_id: primary, needs: nodes.map(n => n.name) }],
+    };
+    const spec = JSON.stringify(body);
+    if (pending.current?.spec !== spec) pending.current = { spec, key: crypto.randomUUID() };
+    await call(path, "POST", body, pending.current.key);
+    refresh(n => n + 1);
+  }
+
+  return (
+    <section aria-label="Task graph">
+      <h2>Task graph</h2>
+      <p>Workers check the source and policy bindings before review. Optional JSON validation reads a staged file. Runner reports do not establish a QA verdict or isolation.</p>
+      <button onClick={() => refresh(n => n + 1)}>Refresh graph</button>
+      <Load<GraphList> key={revision} path={path} poll={live ? pollGraph : undefined}>
+        {({ items }) => (
+          <>
+            {!items.length && <Empty>No graph scheduled.</Empty>}
+            {developer && live && !items.some(g => g.attempt_id === run.attempt_id) && (
+              <Action label="Schedule graph" run={schedule}>
+                <label>Primary runner UUID<input required name="runner" pattern="[0-9a-fA-F-]{36}" /></label>
+                <label>Standby runner UUID (optional)<input name="standby" pattern="[0-9a-fA-F-]{36}" /></label>
+                <label>Staged JSON digest (optional)<input name="digest" placeholder="sha256:…" pattern="sha256:[0-9a-f]{64}" /></label>
+                <small>Use enrolled runners from this policy pool. A standby may claim pending work after 60 seconds or take over expired leases.</small>
+              </Action>
+            )}
+            {items.map(g => (
+              <div key={g.id}>
+                <h3>Graph {g.state}</h3>
+                <code>{g.id}</code>
+                <p>Attempt {short(g.attempt_id)} · Standby {g.standby ? short(g.standby) : "disabled"}</p>
+                {g.tasks.map(t => (
+                  <details key={t.name}>
+                    <summary>{t.name} · {t.state} · {t.generation} leases
+                      {t.result && (t.result.consistent ? " · consistent" : " · check failed")}
+                    </summary>
+                    <p>{t.kind} · Primary {short(t.runner_id)} · Requires {t.needs.join(", ") || "no inputs"}</p>
+                    {t.input_digest && <p>Staged input <code>{t.input_digest}</code></p>}
+                    {t.history.map((h, i) => <p key={i}>Lease {i+1} · {h.runner_id || t.runner_id} · {h.status}</p>)}
+                    {t.result && <p>Result digest <code>{t.result.artifact_digest}</code></p>}
+                  </details>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+      </Load>
+    </section>
+  );
+}
+
 function activeRun(run: Detail) {
   return ["ready", "leased", "stopping", "lost"].includes(run.state);
 }
@@ -1447,6 +1529,7 @@ function Runs({
                   <time>{when(e.occurred_at)}</time>
                 </div>
               ))}
+              <GraphPanel key={"graph:" + query + run.attempt_id} run={run} query={query} developer={ctx.me.role === "developer"} />
               <MissionPanel key={query + ":" + run.id} runId={run.id} query={query} canInspect={ctx.me.role === "developer"} />
             </>
           )}

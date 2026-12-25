@@ -66,6 +66,9 @@ def compare_clients(page, developer, record, query, mission, origin, cert, reque
         return web
 
     first = record["run_id"]
+    status, graphs = request(page, {"method": "GET", "path": "/v2/runs/" + first + "/agent-graphs" + query})
+    assert status == 200 and cli("graph", graphs["items"][0]["id"]) == graphs["items"][0]
+    print("PASS shared CLI graph equals dashboard graph")
     detail = compare(first)
     exported = cli("evidence", first)
     assert exported["run"] == detail

@@ -196,7 +196,7 @@ def schedule(api, run_id, key, graph):
     if len(raw) > 16384:
         raise click.ClickException("Graph exceeds 16 KiB.")
     try:
-        spec = Graph.model_validate_json(raw).model_dump(mode="json")
+        spec = Graph.model_validate_json(raw).model_dump(mode="json", exclude_none=True)
     except ValidationError:
         raise click.ClickException("Invalid task graph or dependencies.") from None
     result = api.request("POST", f"/v2/runs/{run_id}/agent-graphs", json=spec,

@@ -172,6 +172,10 @@ def journey(browser, folder, *, restart=None):
     b.reload()
     expect(b.get_by_text("Agent missions", exact=True)).to_be_visible(timeout=20000)
     expect(b.get_by_text("No agent mission has run on this attempt.")).to_be_visible()
+    if os.getenv("WORKFLO_TEST_SHARED_CLI") == "1":
+        from local_graph_journey import exercise
+
+        graph = exercise(b, owner, org, record, CERT, query, request)
     if restart:
         # Discard one successful response at the browser boundary. Every
         # request still goes through the real proxy, API and database.
@@ -266,6 +270,10 @@ def journey(browser, folder, *, restart=None):
         a, b = restart(a, b)
         a.on("dialog", lambda d: d.accept())
         assert snapshot(b, "after.sha256") == before
+        if os.getenv("WORKFLO_TEST_SHARED_CLI") == "1":
+            status, graphs = request(b, {"method":"GET","path":"/v2/runs/"+record["run_id"]+"/agent-graphs"+query})
+            assert status == 200 and graphs["items"] == [graph]
+            print("PASS graph and all lease results survived restart")
         print("PASS full restart preserved session, run, mission, tasks and activity")
     # Reload is a fresh server read: the mission is persisted, not page state.
     b.reload()

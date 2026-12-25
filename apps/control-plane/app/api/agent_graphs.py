@@ -15,7 +15,7 @@ from workflo_schema.contracts.agent_graph import (
     ticket_message,
 )
 from workflo_schema.contracts.canonical import digest_of, model_digest
-from workflo_schema.contracts.dispatch import Wire
+from workflo_schema.contracts.dispatch import Digest, Wire
 
 from app.api.dispatch import DB, RUNNER, USER, ControlRoute, one, require, scope
 from app.api.v2_missions import KEY
@@ -32,6 +32,7 @@ def view(row):
         "attempt_id": row["attempt_id"],
         "classification": "DEVELOPMENT_ONLY",
         "state": doc["state"],
+        "standby": doc.get("standby"),
         "graph_digest": row["spec_digest"],
         "tasks": [
             {
@@ -61,7 +62,7 @@ async def persist(db, row):
 async def load(db, graph_id):
     row = await one(
         db,
-        """SELECT * FROM agent_graphs
+        """SELECT *, floor(extract(epoch FROM created_at))::bigint AS born FROM agent_graphs
         WHERE project_id=wf_dispatch_project() AND id=:g FOR UPDATE""",
         g=graph_id,
     )
@@ -113,7 +114,7 @@ async def schedule(
     db: AsyncSession = DB,
 ):
     await scope(db, uid, org, project, "runs.submit")
-    graph_digest = model_digest(body)
+    graph_digest = digest_of(body.model_dump(mode="json", exclude_none=True))
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
         {"key": f"graph:{project}:{uid}:{key}"},
@@ -143,7 +144,10 @@ async def schedule(
     require(parent, 404, "ATTEMPT_UNAVAILABLE")
     spec = parent["payload"]["spec"]
     require(spec["org"] == str(org), 403, "DENIED")
-    for rid in {n.runner_id for n in body.nodes}:
+    recipients = {n.runner_id for n in body.nodes}
+    if body.standby:
+        recipients.add(body.standby)
+    for rid in recipients:
         runner = await one(
             db,
             """SELECT * FROM enrolled_runners WHERE id=:id
@@ -153,6 +157,7 @@ async def schedule(
         require(runner and eligible(runner, spec["policy"]), 403, "RUNNER_UNAVAILABLE")
     doc = {
         "state": "active",
+        "standby": str(body.standby) if body.standby else None,
         "nodes": body.model_dump(mode="json")["nodes"],
         "tasks": {n.name: {"state": "pending", "history": []} for n in body.nodes},
     }
@@ -173,6 +178,64 @@ async def schedule(
     require(row, 409, "GRAPH_ALREADY_SCHEDULED")
     await db.commit()
     return view(row)
+
+
+@router.get("/runs/{run_id}/agent-graphs")
+async def graphs(
+    run_id: UUID, org: UUID, project: UUID, uid: str = USER, db: AsyncSession = DB
+):
+    await scope(db, uid, org, project, "projects.read")
+    ids = await db.scalars(
+        text("""SELECT id FROM agent_graphs
+        WHERE project_id=wf_dispatch_project() AND run_id=:run
+        ORDER BY created_at DESC LIMIT 3"""),
+        {"run": str(run_id)},
+    )
+    return {"items": [view((await load(db, gid))[0]) for gid in ids]}
+
+
+class Poll(Wire):
+    org_id: UUID
+    policy_digest: Digest
+    manifests: bool = False
+
+
+@router.post("/agent-graphs/discover")
+async def discover(body: Poll, runner=RUNNER, db: AsyncSession = DB):
+    """Return one ready graph ID. Claim rechecks permissions and capacity under lock."""
+    require(runner["status"] == "active", 403, "RUNNER_DRAINED")
+    row = await one(
+        db,
+        """
+        SELECT g.id FROM agent_graphs g
+        JOIN dispatch_outbox o ON g.project_id=o.project_id AND g.attempt_id=o.attempt_id
+        CROSS JOIN LATERAL jsonb_array_elements(g.document->'nodes') n
+        CROSS JOIN LATERAL (SELECT g.document->'tasks'->(n->>'name') AS t) task
+        WHERE g.project_id=wf_dispatch_project() AND g.document->>'state'='active'
+          AND o.event_type='runner.dispatch' AND o.state IN ('ready','leased')
+          AND o.payload->'spec'->>'org'=:org
+          AND o.payload->'spec'->'request'->>'policy_digest'=:digest
+          AND o.payload->'spec'->'policy'->>'pool'=:pool
+          AND o.payload->'spec'->'policy'->>'profile'=:profile
+          AND o.payload->'spec'->'policy'->>'image'=:image
+          AND (:manifests OR n->>'kind'<>'json-manifest')
+          AND (n->>'runner_id'=:rid OR (g.document->>'standby'=:rid AND
+               (jsonb_array_length(t->'history')>0 OR g.created_at <= now()-interval '60 seconds')))
+          AND (t->>'state'='pending' OR (t->>'state'='leased' AND
+               CAST(t->'history'->-1->>'expires' AS bigint)<=extract(epoch FROM now())))
+          AND NOT EXISTS (SELECT FROM jsonb_array_elements_text(n->'needs') d(name)
+               WHERE g.document->'tasks'->d.name->>'state' IS DISTINCT FROM 'completed')
+        ORDER BY g.created_at, g.id LIMIT 1""",
+        rid=str(runner["id"]),
+        org=str(body.org_id),
+        digest=body.policy_digest,
+        pool=str(runner["pool"]),
+        image=runner["image"],
+        profile=runner["profile"],
+        manifests=body.manifests,
+    )
+    await db.commit()
+    return {"graph_id": row["id"]} if row else Response(status_code=204)
 
 
 @router.get("/agent-graphs/{graph_id}")
@@ -201,9 +264,13 @@ def envelope(ticket):
     }
 
 
+class Claim(Wire):
+    manifests: bool = False
+
+
 @router.post("/agent-graphs/{graph_id}/claim")
 async def claim(
-    graph_id: UUID, body: Wire, key: str = KEY, runner=RUNNER, db: AsyncSession = DB
+    graph_id: UUID, body: Claim, key: str = KEY, runner=RUNNER, db: AsyncSession = DB
 ):
     row, parent, now = await load(db, graph_id)
     doc = row["document"]
@@ -239,7 +306,14 @@ async def claim(
         task = tasks[node["name"]]
         if (
             active >= runner["slots"]
-            or node["runner_id"] != rid
+            or (node["kind"] == "json-manifest" and not body.manifests)
+            or not (
+                node["runner_id"] == rid
+                or (
+                    doc.get("standby") == rid
+                    and (task["history"] or now >= row["born"] + 60)
+                )
+            )
             or task["state"] != "pending"
         ):
             continue
@@ -253,7 +327,7 @@ async def claim(
             project_id=row["project_id"],
             run_id=row["run_id"],
             attempt_id=row["attempt_id"],
-            task=node,
+            task={**node, "runner_id": rid},
             lease_id=uuid4(),
             generation=len(task["history"]) + 1,
             expires=now + 60,
@@ -270,6 +344,7 @@ async def claim(
         task["history"].append(
             {
                 "status": "leased",
+                "runner_id": rid,
                 "claim": identity,
                 "expires": ticket.expires,
                 "ticket_digest": model_digest(ticket),
@@ -299,7 +374,11 @@ async def complete(
     ticket = Ticket.model_validate(task["ticket"])
     require(ticket.task.runner_id == runner["id"], 403, "WRONG_AGENT")
     require(body.ticket_digest == model_digest(ticket), 409, "LEASE_STALE")
-    require(body.result == evaluate(ticket), 409, "ARTIFACT_MISMATCH")
+    require(
+        body.result == evaluate(ticket, manifest_ok=body.result.consistent),
+        409,
+        "ARTIFACT_MISMATCH",
+    )
     ack = {"task": ticket.task.name, "artifact_digest": body.result.artifact_digest}
     if task["state"] == "completed":
         return ack
