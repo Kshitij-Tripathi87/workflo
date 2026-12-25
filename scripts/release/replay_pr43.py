@@ -93,7 +93,9 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
         sys.executable, "-c", code,
     ]
     result = _run(command, cwd=workspace, env=env)
-    # We establish fresh user, mount and network namespaces. This does not\n    # claim a chroot or a complete filesystem sandbox.\n    return result.returncode, True, result.stdout + result.stderr
+    # We establish fresh user, mount and network namespaces. This does not
+    # claim a chroot or a complete filesystem sandbox.
+    return result.returncode, True, result.stdout + result.stderr
 
 
 def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> dict:
