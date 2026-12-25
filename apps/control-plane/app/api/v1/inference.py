@@ -48,7 +48,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.database import get_db
+from app.db.database import get_db, set_tenant_context
 from app.db.models import ApiKey, Project
 from app.services.inference_budget_service import (
     MAX_PROVIDER_OUTPUT_TOKENS,
@@ -200,6 +200,7 @@ async def create_plan(
     except ValueError:
         raise HTTPException(status_code=503, detail="invalid upstream inference endpoint")
 
+    await set_tenant_context(db, str(api_key.project_id))
     project = (
         await db.execute(select(Project).where(Project.id == api_key.project_id))
     ).scalar_one_or_none()
@@ -293,6 +294,7 @@ async def get_inference_usage(
     db: AsyncSession = Depends(get_db),
 ):
     """Return monthly organization quota and current-project usage detail."""
+    await set_tenant_context(db, str(api_key.project_id))
     project = (
         await db.execute(select(Project).where(Project.id == api_key.project_id))
     ).scalar_one_or_none()
