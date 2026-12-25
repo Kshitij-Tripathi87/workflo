@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     upstream_llm_model: str = "qwen3-4b-4bit"
     upstream_llm_timeout: float = 60.0
     inference_gateway_version: str = "0.3.0"
+    # Organization-wide UTC-month inference caps. Requests reserve a
+    # conservative input-byte + max-output-token estimate before dispatch.
+    inference_monthly_token_limit: int = 250_000
+    inference_monthly_request_limit: int = 1_000
 
     # Dashboard cross-origin access. Set an explicit comma-separated allow-list
     # in hosted deployments; do not use wildcard origins with credentials.
