@@ -88,6 +88,7 @@ _PRODUCTION_RLS_POLICIES = {
     ("run_events", "immutable_history"),
     ("run_events", "retain_history"),
     ("agent_missions", "dispatch_scope"),
+    ("agent_graphs", "dispatch_scope"),
     ("agent_mission_tasks", "dispatch_scope"),
     ("agent_activity", "dispatch_scope"),
     ("agent_activity", "immutable_history"),
@@ -188,7 +189,7 @@ async def verify_production_database() -> dict:
             "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
             "WHERE n.nspname = current_schema() AND c.relkind = 'r' "
             "AND c.relname IN "
-            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'inference_budget_accounts', 'inference_usage_events')"
+            "('projects', 'api_keys', 'test_runs', 'run_attempts', 'test_results', 'artifacts', 'audit_events', 'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'agent_graphs', 'inference_budget_accounts', 'inference_usage_events')"
         ))
         table_rows = {
             str(row[0]): (bool(row[1]), bool(row[2]), str(row[3]))
@@ -196,7 +197,7 @@ async def verify_production_database() -> dict:
         }
         required_tables = {
             "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events",
-            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'inference_budget_accounts', 'inference_usage_events'
+            'organization_memberships', 'organizations', 'project_memberships', 'users', 'workspace_audit', 'workspace_invitations', 'runner_policies', 'enrolled_runners', 'runner_nonces', 'run_events', 'dispatch_outbox', 'agent_missions', 'agent_mission_tasks', 'agent_activity', 'agent_graphs', 'inference_budget_accounts', 'inference_usage_events'
         }
         missing_tables = sorted(required_tables - set(table_rows))
         invalid_tables = sorted(

@@ -18,10 +18,12 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
 dev-docker = ["httpx>=0.26"]
+graph = ["httpx>=0.26"]
 
 [project.scripts]
 workflo-dev-docker-enroll = "workflo_worker_host.dev_enroll:main"
 workflo-dev-docker-runner = "workflo_worker_host.dev_runner:main"
+workflo-graph-worker = "workflo_worker_host.agent_graph:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

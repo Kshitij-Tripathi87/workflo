@@ -19,6 +19,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.services.inference_cost import charge_money, reserve_money
 from app.db.database import set_inference_org_context, set_tenant_context
 from app.db.models import InferenceBudgetAccount, InferenceUsageEvent
 
@@ -131,6 +132,7 @@ async def reconcile_stale(db: AsyncSession, organization_id: str, project_id: st
         account.tokens_used += event.reserved_tokens
         account.updated_at = now
         event.status = "estimated"
+        charge_money(account, event)
         event.error_code = "reservation_expired"
         event.charged_tokens = event.reserved_tokens
         event.settled_at = now
@@ -210,6 +212,14 @@ async def reserve_inference(
             detail={"code": "INFERENCE_REQUEST_BUDGET_EXHAUSTED", "period": period_key},
         )
 
+    try:
+        pricing, funds = reserve_money(account, model, reserved_tokens)
+    except HTTPException:
+        if recovered:
+            await db.commit()
+        else:
+            await db.rollback()
+        raise
     request_id = str(uuid.uuid4())
     event = InferenceUsageEvent(
         id=str(uuid.uuid4()),
@@ -218,6 +228,8 @@ async def reserve_inference(
         org_id=organization_id,
         project_id=project_id,
         period_key=period_key,
+        pricing=pricing,
+        reserved_nusd=funds,
         session_id=session_id,
         model=model,
         reserved_tokens=reserved_tokens,
@@ -321,6 +333,7 @@ async def settle_inference(
     event.input_tokens = input_tokens
     event.output_tokens = output_tokens
     event.status = status
+    charge_money(account, event)
     event.error_code = (error_code or "")[:64] or None
     event.settled_at = _now()
     await db.commit()
@@ -361,6 +374,7 @@ async def inference_usage_snapshot(
                 InferenceUsageEvent.status,
                 func.count(InferenceUsageEvent.id),
                 func.coalesce(func.sum(InferenceUsageEvent.charged_tokens), 0),
+                func.sum(InferenceUsageEvent.charged_nusd),
             )
             .where(
                 InferenceUsageEvent.org_id == organization_id,
@@ -376,7 +390,16 @@ async def inference_usage_snapshot(
     tokens_used = account.tokens_used if account else 0
     tokens_reserved = account.tokens_reserved if account else 0
     requests_used = account.requests_used if account else 0
+    limit = account.limit_nusd if account else settings.inference_monthly_limit_nusd
+    if limit is not None and settings.inference_monthly_limit_nusd is not None:
+        limit = min(limit, settings.inference_monthly_limit_nusd)
     return {
+        "cost": {
+            "unit": "nanoUSD",
+            "limit": limit,
+            "reserved": (account.reserved_nusd if account else 0) if limit is not None else None,
+            "charged": (account.charged_nusd if account else 0) if limit is not None else None,
+        },
         "period": period_key,
         "scope": "organization",
         "token_limit": token_limit,
@@ -387,7 +410,8 @@ async def inference_usage_snapshot(
         "requests_used": requests_used,
         "requests_remaining": max(0, request_limit - requests_used),
         "project_events": [
-            {"status": status, "requests": count, "charged_tokens": int(charged)}
-            for status, count, charged in rows
+            {"status": status, "requests": count, "charged_tokens": int(charged),
+             **({"charged_nusd": int(cost)} if cost is not None else {})}
+            for status, count, charged, cost in rows
         ],
     }

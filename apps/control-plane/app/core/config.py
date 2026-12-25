@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # conservative input-byte + max-output-token estimate before dispatch.
     inference_monthly_token_limit: int = 250_000
     inference_monthly_request_limit: int = 1_000
+    inference_monthly_limit_nusd: int | None = None
+    inference_price: dict | None = None
 
     # Dashboard cross-origin access. Set an explicit comma-separated allow-list
     # in hosted deployments; do not use wildcard origins with credentials.

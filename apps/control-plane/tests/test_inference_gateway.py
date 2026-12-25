@@ -537,3 +537,31 @@ def test_projects_share_org_quota_but_usage_detail_and_settlement_are_scoped(
     assert snapshot_b["project_events"] == [
         {"status": "settled", "requests": 1, "charged_tokens": 5}
     ]
+
+
+def test_financial_settlement_and_pre_dispatch_limit(client, fake_upstream, monkeypatch):
+    from app.core.config import settings
+
+    headers = _demo_headers(client)
+    price = dict(provider="fixture", revision="v1", model="qa-model", input_nusd=11, output_nusd=23)
+    monkeypatch.setattr(settings, "inference_price", price)
+    monkeypatch.setattr(settings, "inference_monthly_limit_nusd", 10**7)
+    response = client.post("/v1/inference/plan", json=_valid_request(), headers=headers)
+    assert response.status_code == 200, response.text
+    cost = 121 * 11 + 30 * 23
+    usage = client.get("/v1/inference/usage", headers=headers).json()
+    assert usage["cost"] == {"unit": "nanoUSD", "limit": 10**7, "charged": cost, "reserved": 0}
+    assert usage["project_events"][0]["charged_nusd"] == cost
+    monkeypatch.setattr(settings, "inference_monthly_limit_nusd", cost)
+    assert client.post("/v1/inference/plan", json=_valid_request(), headers=headers).status_code == 429
+    assert len(FakeUpstreamHandler.calls) == 1
+    _, events = _inference_db_snapshot()
+    assert len(events) == 1 and events[0].pricing == price
+
+
+def test_missing_price_fails_before_dispatch(client, fake_upstream, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "inference_monthly_limit_nusd", 100)
+    result = client.post("/v1/inference/plan", json=_valid_request(), headers=_demo_headers(client))
+    assert result.status_code == 503 and not FakeUpstreamHandler.calls

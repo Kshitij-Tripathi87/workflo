@@ -31,11 +31,16 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.asyncio
-async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monkeypatch, api):
+@pytest.mark.parametrize("token_limit,money_limit", [(1000, 10000), (10000, 5000)])
+async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monkeypatch, api, token_limit, money_limit):
     """Concurrent projects cannot double-spend one organization's monthly cap."""
 
     monkeypatch.setattr(settings, "rls_enabled", True)
-    monkeypatch.setattr(settings, "inference_monthly_token_limit", 1_000)
+    monkeypatch.setattr(settings, "inference_monthly_token_limit", token_limit)
+    monkeypatch.setattr(settings, "inference_price", dict(
+        provider="test", revision="first", model="budget-test-model", input_nusd=2, output_nusd=5
+    ))
+    monkeypatch.setattr(settings, "inference_monthly_limit_nusd", money_limit)
     monkeypatch.setattr(settings, "inference_monthly_request_limit", 10)
 
     user, headers, _ = await account(api)
@@ -82,6 +87,7 @@ async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monk
         assert len(admitted) == 1, results
         assert len(denied) == 1, results
         reservation = admitted[0]
+        monkeypatch.setattr(settings, "inference_price", None)
 
         async with sessions() as db:
             settlement = await settle_inference(
@@ -113,6 +119,7 @@ async def test_concurrent_projects_share_one_atomic_budget_and_scoped_usage(monk
                 db, organization_id=organization_id, project_id=project_b_id
             )
 
+        assert account_a.charged_nusd == 190 and account_a.reserved_nusd == 0
         assert account_a.tokens_used == 50
         assert account_a.tokens_reserved == 0
         assert account_a.requests_used == 1
@@ -134,6 +141,10 @@ async def test_crash_recovery_is_scoped_and_never_refunds(api, monkeypatch):
     from app.services import inference_budget_service as service
 
     monkeypatch.setattr(settings, "inference_monthly_token_limit", 1000)
+    monkeypatch.setattr(settings, "inference_price", dict(
+        provider="test", revision="second", model="fixture", input_nusd=2, output_nusd=5
+    ))
+    monkeypatch.setattr(settings, "inference_monthly_limit_nusd", 5000)
     user, _, _ = await account(api)
     args = dict(organization_id=user["org_id"], project_id=user["project_id"])
     engine = create_async_engine(RUNTIME_DSN)
@@ -158,6 +169,7 @@ async def test_crash_recovery_is_scoped_and_never_refunds(api, monkeypatch):
             )
             assert late.status == "estimated" and late.charged_tokens == 600
             snapshot = await inference_usage_snapshot(db, **args)
+            assert snapshot["cost"]["charged"] == 3000
             assert snapshot["tokens_reserved"] == 0
             assert snapshot["tokens_used"] == 600
             assert snapshot["requests_used"] == 1

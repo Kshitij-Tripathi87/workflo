@@ -13,7 +13,7 @@ RLS_TABLES = (
     "users", "organizations", "organization_memberships", "project_memberships",
     "workspace_audit", "workspace_invitations",
     "projects", "api_keys", "test_runs", "run_attempts", "test_results", "artifacts", "audit_events",
-    "inference_budget_accounts", "inference_usage_events",
+    "agent_graphs", "inference_budget_accounts", "inference_usage_events",
 )
 RLS_POLICIES = (
     ("organization_memberships", "roster_read"),
@@ -39,6 +39,7 @@ RLS_POLICIES = (
     ("run_events", "immutable_history"),
     ("run_events", "retain_history"),
     ("agent_missions", "dispatch_scope"),
+    ("agent_graphs", "dispatch_scope"),
     ("agent_mission_tasks", "dispatch_scope"),
     ("agent_activity", "dispatch_scope"),
     ("agent_activity", "immutable_history"),
@@ -110,7 +111,7 @@ async def test_production_database_guard_accepts_fully_protected_schema(monkeypa
     result = await database.verify_production_database()
     assert result["status"] == "verified"
     assert result["runtime_role"] == "workflo_runtime"
-    assert result["rls_policies"] == 40
+    assert result["rls_policies"] == 41
     assert set(result["rls_tables"]) == set(RLS_TABLES)
 
 

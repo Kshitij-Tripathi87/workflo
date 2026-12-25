@@ -181,3 +181,38 @@ def inspect(api, run_id, key):
                 for task, expected in zip(tasks, ("admission-check", "review-admission"))
             )):
         raise click.ClickException("Admission evidence review incomplete.")
+
+
+@shared.command()
+@click.argument("run_id", type=click.UUID)
+@click.option("--key", type=click.UUID, required=True)
+@click.option("--graph", type=click.File("rb"), required=True)
+@click.pass_obj
+def schedule(api, run_id, key, graph):
+    """Schedule an advisory DAG on explicitly selected enrolled runners."""
+    from workflo_schema.contracts.agent_graph import Graph
+
+    raw = graph.read(16385)
+    if len(raw) > 16384:
+        raise click.ClickException("Graph exceeds 16 KiB.")
+    try:
+        spec = Graph.model_validate_json(raw).model_dump(mode="json")
+    except ValidationError:
+        raise click.ClickException("Invalid task graph or dependencies.") from None
+    result = api.request("POST", f"/v2/runs/{run_id}/agent-graphs", json=spec,
+                         headers={"Idempotency-Key": str(key)})
+    if (not isinstance(result, dict) or result.get("run_id") != str(run_id)
+            or result.get("graph_digest") != digest_of(spec)):
+        raise click.ClickException("Unexpected graph identity.")
+    click.echo(json.dumps(result))
+
+
+@shared.command()
+@click.argument("graph_id", type=click.UUID)
+@click.pass_obj
+def graph(api, graph_id):
+    """Inspect advisory tasks, lease history and artifact digests."""
+    result = api.request("GET", f"/v2/agent-graphs/{graph_id}")
+    if not isinstance(result, dict) or result.get("id") != str(graph_id):
+        raise click.ClickException("Unexpected graph identity.")
+    click.echo(json.dumps(result))
