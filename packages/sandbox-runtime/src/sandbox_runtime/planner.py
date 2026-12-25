@@ -59,7 +59,7 @@ def _atomic_write_json(path: Path, payload: dict) -> None:
         f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp"
     )
     try:
-        with tmp_path.open("w", encoding="utf-8") as handle:
+        with tmp_path.open("x", encoding="utf-8") as handle:
             json.dump(payload, handle, sort_keys=True)
             handle.write("\n")
             handle.flush()
@@ -500,8 +500,18 @@ def run_planner_loop(plan_dir: Path, app_url: str,
                    if metrics["request_id"] else {}),
             })
 
-        seq += 1
         steps = plan.get("steps", [])
+        if len(steps) > calls_left:
+            _note("plan rejected: tool-call budget exceeded", {
+                "requested": len(steps), "remaining": calls_left,
+            })
+            # Do not publish a partial sequence. It may omit required checks.
+            _atomic_write_json(plan_path, {"seq": seq + 1, "done": True, "steps": []})
+            raise PlannerUnavailable("plan exceeds remaining tool budget")
+        # Reserve issued steps before publication. Untrusted observations can
+        # never restore the budget by reporting fewer calls than were issued.
+        tool_calls_used += len(steps)
+        seq += 1
         _atomic_write_json(plan_path, {
             "seq": seq,
             "done": bool(plan.get("done")) or batch == max_batches - 1,
@@ -519,7 +529,10 @@ def run_planner_loop(plan_dir: Path, app_url: str,
             _note("observation timeout", {"seq": seq})
             break
         observations = got.get("observations", [])
-        tool_calls_used = got.get("tool_calls", tool_calls_used)
+        reported = got.get("tool_calls", 0)
+        if type(reported) is not int or reported < 0:
+            raise PlannerUnavailable("invalid agent tool count")
+        tool_calls_used = max(tool_calls_used, reported)
 
     # Final done-plan so the waiting agent exits promptly
     seq += 1

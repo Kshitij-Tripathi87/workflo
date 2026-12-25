@@ -37,7 +37,9 @@ treats that as a planner-unavailable condition and ends gracefully.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 import uuid
 import urllib.error
 import urllib.request
@@ -47,6 +49,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.db.models import ApiKey
 from app.core.config import settings
 from app.core.security import require_scope
+from workflo_schema.inference_route import validate_inference_route
 from workflo_schema.inference import (
     INFERENCE_PROTOCOL_VERSION,
     InferenceGatewayRequest,
@@ -102,9 +105,13 @@ def _build_messages(request: InferenceGatewayRequest) -> list[dict]:
     ]
 
 
-def _call_upstream(messages: list[dict]) -> str:
-    """Forward the gateway-built prompt to the upstream model, returning
-    the raw assistant content."""
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise HTTPException(status_code=502, detail="upstream redirects are disabled")
+
+
+def _call_upstream(messages: list[dict]) -> tuple[str, dict]:
+    """Return the validated response and provider-reported usage, if available."""
     if not settings.upstream_llm_base_url:
         raise HTTPException(
             status_code=503,
@@ -123,27 +130,40 @@ def _call_upstream(messages: list[dict]) -> str:
         headers["Authorization"] = f"Bearer {settings.upstream_llm_api_key}"
 
     url = settings.upstream_llm_base_url.rstrip("/") + "/chat/completions"
-    if not url.startswith(("https://", "http://")):
-        raise HTTPException(
-            status_code=500,
-            detail="upstream_llm_base_url must use http(s) — other schemes are rejected",
-        )
+    try:
+        validate_inference_route("gateway", settings.upstream_llm_base_url)
+    except ValueError:
+        raise HTTPException(status_code=503, detail="invalid upstream inference endpoint")
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
 
     try:
-        # Scheme validated above; base_url is server-side config, not caller input.
-        with urllib.request.urlopen(req, timeout=settings.upstream_llm_timeout) as resp:  # nosec B310
-            payload = json.loads(resp.read())
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+        with opener.open(req, timeout=settings.upstream_llm_timeout) as resp:
+            data = resp.read(1048577)
+            if len(data) > 1048576:
+                raise HTTPException(status_code=502, detail="upstream response exceeds 1 MiB")
+            payload = json.loads(data)
     except urllib.error.HTTPError as e:
         raise HTTPException(
             status_code=502,
             detail=f"upstream model rejected the request (HTTP {e.code})",
         )
-    except (urllib.error.URLError, OSError, json.JSONDecodeError) as e:
-        raise HTTPException(status_code=502, detail=f"upstream model unreachable: {e}")
+    except (urllib.error.URLError, OSError, ValueError, RecursionError):
+        raise HTTPException(status_code=502, detail="upstream model unavailable or invalid")
 
     try:
-        return payload["choices"][0]["message"]["content"]
+        content = payload["choices"][0]["message"]["content"]
+        if not isinstance(content, str):
+            raise TypeError
+        usage = payload.get("usage")
+        if usage is None:
+            return content, {"error": "provider usage unavailable"}
+        if not isinstance(usage, dict):
+            raise TypeError
+        counts = (usage["prompt_tokens"], usage["completion_tokens"])
+        if any(type(n) is not int or n < 0 or n > 2**63 - 1 for n in counts):
+            raise TypeError
+        return content, {"input_tokens": counts[0], "output_tokens": counts[1]}
     except (KeyError, IndexError, TypeError):
         raise HTTPException(status_code=502, detail="upstream model response malformed")
 
@@ -155,6 +175,8 @@ async def create_plan(
     api_key: ApiKey = Depends(require_scope("run_tests")),
 ):
     """Turn bounded runtime observations into a validated tool plan."""
+    if not body.budget.batches_left or not body.budget.tool_calls_left:
+        raise HTTPException(status_code=409, detail="planner budget exhausted")
     request_id = str(uuid.uuid4())
     observations = [obs.model_dump(mode="json") for obs in body.observations]
     sanitized_input = canonical_json(
@@ -170,11 +192,15 @@ async def create_plan(
             detail=f"gateway prompt exceeds {MAX_PROMPT_BYTES} bytes — reduce observations",
         )
 
-    content = _call_upstream(messages)
+    started = time.monotonic()
+    content, usage = await asyncio.to_thread(_call_upstream, messages)
+    elapsed = time.monotonic() - started
     try:
         plan = parse_plan_text(content)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"upstream model returned an invalid plan: {e}")
+    except ValueError:
+        raise HTTPException(status_code=502, detail="upstream model returned an invalid plan")
+    if len(plan.steps) > body.budget.tool_calls_left:
+        raise HTTPException(status_code=502, detail="plan exceeds remaining tool budget")
 
     provenance = InferenceProvenance(
         mode="gateway",
@@ -190,6 +216,8 @@ async def create_plan(
         prompt_sha256=sha256_json(messages),
         response_sha256=sha256_json(content),
         request_ids=[request_id],
+        inference_seconds=elapsed,
+        **usage,
     )
 
     return InferenceGatewayResponse(

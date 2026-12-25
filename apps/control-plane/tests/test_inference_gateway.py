@@ -35,7 +35,7 @@ class FakeUpstreamHandler(BaseHTTPRequestHandler):
             FakeUpstreamHandler.calls.append(payload)
             body = json.dumps({"choices": [{"message": {
                 "role": "assistant", "content": FakeUpstreamHandler.content,
-            }}]}).encode()
+            }}], "usage": FakeUpstreamHandler.usage}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -53,6 +53,8 @@ def fake_upstream(monkeypatch):
     httpd = HTTPServer(("127.0.0.1", 0), FakeUpstreamHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     FakeUpstreamHandler.calls = []
+    FakeUpstreamHandler.content = '{"done":true,"steps":[]}'
+    FakeUpstreamHandler.usage = {"prompt_tokens": 121, "completion_tokens": 30}
     monkeypatch.setattr(
         "app.core.config.settings.upstream_llm_base_url",
         f"http://127.0.0.1:{httpd.server_port}",
@@ -101,6 +103,8 @@ class TestGatewayPrivacy:
         assert prov["mode"] == "gateway"
         assert prov["source_code_included"] is False
         assert prov["requests"] == 1
+        assert prov["input_tokens"] == 121 and prov["output_tokens"] == 30
+        assert prov["inference_seconds"] > 0
         assert prov["observations_sent"] == 1
         assert len(prov["observation_sha256"]) == 64
         assert len(prov["prompt_sha256"]) == 64
@@ -311,3 +315,41 @@ class TestGatewayMission:
             headers=headers,
         )
         assert resp.status_code == 422
+
+@pytest.mark.parametrize("batches,calls", [(0, 2), (2, 0)])
+def test_exhausted_request_never_contacts_provider(client, fake_upstream, batches, calls):
+    request = _valid_request(budget={"batches_left": batches, "tool_calls_left": calls})
+    response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=request)
+    assert response.status_code == 409
+    assert FakeUpstreamHandler.calls == []
+
+
+def test_overbudget_steps_are_not_released(client, fake_upstream):
+    FakeUpstreamHandler.content = json.dumps({"done": False, "steps": [
+        {"tool": "http_get", "args": {"url": "http://app.workflo.internal:3000/"}, "reason": "health"}
+    ] * 2})
+    request = _valid_request(budget={"batches_left": 2, "tool_calls_left": 1})
+    response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=request)
+    assert response.status_code == 502
+    assert "remaining tool budget" in response.text
+
+
+@pytest.mark.parametrize("bad", [-1, True, "5", 1.5])
+def test_malformed_token_usage_rejected(client, fake_upstream, bad):
+    FakeUpstreamHandler.usage["prompt_tokens"] = bad
+    response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=_valid_request())
+    assert response.status_code == 502
+
+
+def test_missing_usage_explicitly_marked(client, fake_upstream):
+    FakeUpstreamHandler.usage = None
+    response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=_valid_request())
+    assert response.status_code == 200
+    assert response.json()["provenance"]["error"] == "provider usage unavailable"
+
+
+def test_insecure_remote_upstream_refused(client, fake_upstream, monkeypatch):
+    monkeypatch.setattr("app.core.config.settings.upstream_llm_base_url", "http://remote.test")
+    response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=_valid_request())
+    assert response.status_code == 503
+    assert not FakeUpstreamHandler.calls

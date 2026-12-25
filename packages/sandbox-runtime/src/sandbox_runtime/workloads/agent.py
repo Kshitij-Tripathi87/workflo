@@ -18,7 +18,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from sandbox_runtime.process_cleanup import kill_and_reap
+from sandbox_runtime.process_cleanup import kill_and_reap, stop_process_group
 from sandbox_runtime.config import NetworkConfig, BwrapConfig, RunConfig, WorkloadType, NetworkMode
 from sandbox_runtime.bwrap import run_bwrap
 from sandbox_runtime.seccomp import get_seccomp_profile
@@ -255,7 +255,14 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
     for f in done:
         exc = f.exception()
         if exc is not None and f is not communicate_future:
-            raise RuntimeError(f"planner loop failed: {exc}")
+            # A rejected plan must not leave the agent waiting for a batch.
+            # The executor thread already owns communicate() and its pipes.
+            if not communicate_future.done():
+                stop_process_group(proc)
+                await asyncio.wait([communicate_future], timeout=2)
+            if communicate_future.done() and not communicate_future.cancelled():
+                communicate_future.exception()
+            raise RuntimeError("planner loop failed before agent completion") from exc
         if f is not communicate_future and planner_future is not None:
             try:
                 planner_result = f.result()

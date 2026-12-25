@@ -7,12 +7,8 @@ import signal
 import subprocess
 
 
-def kill_and_reap(proc: subprocess.Popen, timeout: float = 2.0) -> None:
-    """Kill the session created by run_bwrap and bound the final pipe drain.
-
-    A descendant can leave the process group, so this is not teardown proof.
-    The supervisor still needs to drain and verify the run's cgroup.
-    """
+def stop_process_group(proc: subprocess.Popen) -> None:
+    """Signal the owned workload without starting a second pipe reader."""
     try:
         if isinstance(proc.pid, int) and proc.pid > 1 and proc.pid != os.getpgrp():
             os.killpg(proc.pid, signal.SIGKILL)
@@ -27,6 +23,15 @@ def kill_and_reap(proc: subprocess.Popen, timeout: float = 2.0) -> None:
             proc.kill()
         except ProcessLookupError:
             pass
+
+
+def kill_and_reap(proc: subprocess.Popen, timeout: float = 2.0) -> None:
+    """Kill the session created by run_bwrap and bound the final pipe drain.
+
+    A descendant can leave the process group, so this is not teardown proof.
+    The supervisor still needs to drain and verify the run's cgroup.
+    """
+    stop_process_group(proc)
     try:
         proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
