@@ -105,4 +105,22 @@ CREATE POLICY tenant_isolation_audit_insert ON audit_events
     FOR INSERT
     WITH CHECK (true);
 
+-- Inference budgets are organization-wide, but organization identity is
+-- derived from the authenticated API key's project by the control plane.
+-- It is not accepted from the inference request payload.
+ALTER TABLE inference_budget_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inference_budget_accounts FORCE ROW LEVEL SECURITY;
+ALTER TABLE inference_usage_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inference_usage_events FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS inference_budget_org_scope ON inference_budget_accounts;
+CREATE POLICY inference_budget_org_scope ON inference_budget_accounts
+    USING (org_id = NULLIF(current_setting('app.inference_org_id', true), ''))
+    WITH CHECK (org_id = NULLIF(current_setting('app.inference_org_id', true), ''));
+
+DROP POLICY IF EXISTS inference_usage_org_scope ON inference_usage_events;
+CREATE POLICY inference_usage_org_scope ON inference_usage_events
+    USING (org_id = NULLIF(current_setting('app.inference_org_id', true), ''))
+    WITH CHECK (org_id = NULLIF(current_setting('app.inference_org_id', true), ''));
+
 COMMIT;
