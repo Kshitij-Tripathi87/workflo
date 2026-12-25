@@ -324,3 +324,112 @@ async def test_global_advisory_slots_retry_ceiling_and_foreign_scope(workspace):
     ).json()
     assert failed["state"] == "failed"
     assert (await claim(waiting)).status_code == 200
+
+
+async def test_discover_manifest_and_failover(workspace, tmp_path):  # noqa: F811
+    from hashlib import sha256
+
+    from workflo_worker_host.agent_graph import discover_one
+
+    w = workspace
+    a, b, run, graph, schedule = await setup(w)
+    data = b'{"package":"example"}'
+    digest = sha256(data).hexdigest()
+    (tmp_path / digest).write_bytes(data)
+    graph.update(
+        standby=b.runner_id,
+        nodes=[
+            {
+                "name": "validate",
+                "kind": "json-manifest",
+                "input_digest": "sha256:" + digest,
+                "runner_id": a.runner_id,
+            }
+        ],
+    )
+    gid = (await schedule()).json()["id"]
+    pins = {"org": w.org, "policy": w.spec["policy_digest"], "root": tmp_path}
+    assert await discover_one(a, **dict(pins, root=None)) is None
+    assert await discover_one(b, **pins) is None
+    assert await discover_one(a, **dict(pins, org=str(uuid4()))) is None
+    assert await discover_one(a, **dict(pins, policy="sha256:" + "0" * 64)) is None
+    path = f"/v2/agent-graphs/{gid}"
+    old = verify(
+        a,
+        UUID(gid),
+        (await a.request(path + "/claim", dict(WIRE, manifests=True))).json(),
+    )
+    assert await discover_one(b, **pins) is None
+    async with database.async_session_factory() as db:
+        await bind(db, w.pid)
+        await db.execute(
+            text("""UPDATE agent_graphs SET document=jsonb_set(document,
+            '{tasks,validate,history,-1,expires}', '1') WHERE id=:id"""),
+            {"id": UUID(gid)},
+        )
+        await db.commit()
+    result = await discover_one(b, **pins)
+    assert result.result.consistent and str(result.result.runner_id) == b.runner_id
+    stale = Completion(
+        **WIRE, ticket_digest=model_digest(old), result=evaluate(old, manifest_ok=True)
+    )
+    assert (
+        await a.request(path + "/complete", stale.model_dump(mode="json"))
+    ).status_code == 403
+    url = f"/v2/runs/{run}/agent-graphs"
+    listed = (await w.api.get(url, params=w.query, headers=w.owner)).json()["items"]
+    assert listed[0]["state"] == "completed"
+    assert [h["runner_id"] for h in listed[0]["tasks"][0]["history"]] == [
+        a.runner_id,
+        b.runner_id,
+    ]
+    assert await discover_one(b, **pins) is None
+
+
+async def test_offline_primary_and_negative_review(workspace, tmp_path):  # noqa: F811
+    from hashlib import sha256
+
+    from workflo_worker_host.agent_graph import discover_one
+
+    w = workspace
+    a, b, _, graph, schedule = await setup(w)
+    stranger, _ = await w.runner()
+    data = b'{"bad": NaN}'
+    digest = sha256(data).hexdigest()
+    (tmp_path / digest).write_bytes(data)
+    graph.update(
+        standby=b.runner_id,
+        nodes=[
+            {
+                "name": "validate",
+                "kind": "json-manifest",
+                "input_digest": "sha256:" + digest,
+                "runner_id": a.runner_id,
+            },
+            {
+                "name": "join",
+                "kind": "review",
+                "needs": ["validate"],
+                "runner_id": a.runner_id,
+            },
+        ],
+    )
+    assert (await schedule(dict(graph, standby=str(uuid4())))).status_code == 403
+    gid = (await schedule()).json()["id"]
+    pins = {"org": w.org, "policy": w.spec["policy_digest"], "root": tmp_path}
+    assert await discover_one(b, **pins) is None
+    async with database.async_session_factory() as db:
+        await bind(db, w.pid)
+        await db.execute(
+            text(
+                "UPDATE agent_graphs SET created_at=now()-interval '61 seconds' WHERE id=:id"
+            ),
+            {"id": UUID(gid)},
+        )
+        await db.commit()
+    assert await discover_one(stranger, **pins) is None
+    assert await run_one(stranger, UUID(gid), root=tmp_path) is None
+    for name in ("validate", "join"):
+        result = await discover_one(b, **pins)
+        assert result.result.task == name and not result.result.consistent
+    assert await discover_one(a, **pins) is None

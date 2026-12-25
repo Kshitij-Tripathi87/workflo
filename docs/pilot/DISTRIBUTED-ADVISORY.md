@@ -39,28 +39,59 @@ WORKFLO_ASSIGNMENT_PUBLIC_KEYS_JSON and WORKFLO_CONTROL_ORIGIN. For private
 TLS roots set WORKFLO_CONTROL_CA_FILE. Do not pass any host teardown key,
 model credential or user token to the worker.
 
-Run `workflo-graph-worker "$GRAPH_ID"` on each selected runner. This command
-pulls one eligible node and exits. Repeat on the second runner after both
-inputs complete. A null response means no work was granted. Inspect the graph
-before retrying ambiguous responses. The scheduler is pull-driven. There is
-no background polling daemon. The graph ID is delivered out of band.
+### Dispatch and standby
 
-The scheduler accepts an acyclic graph of 1–16 nodes, up to 8 dependencies
-per node and one graph per attempt. Each enrolled runner's advisory slots
-apply across graphs. They are separate from application execution slots.
-Assignments expire after 60 seconds. The next pull can reissue an expired
-node up to three generations total. Inspecting the graph projects current
-expiry and cancellation. The next claim persists those changes. There is
-no automatic reassignment to a different identity. A permanently offline
-runner can leave a pending task waiting until the attempt ends.
+Start `workflo-graph-worker --watch` under an operator-managed service on
+each enrolled host. It discovers ready work under its pinned organization,
+project and policy, processes one task at a time and polls every three seconds
+when idle. Transport failures back off to 30 seconds. Authentication or access
+denial exits the process. Use `--next` for one discovery cycle, or supply a
+graph UUID for a targeted pull. Null means no claim. A worker only takes
+tasks for which its identity was explicitly selected. See the graph history
+after ambiguous responses. The service must be started by the operator.
 
-The server signs the recipient, scope, lease, task and typed upstream results.
-Runner requests use the existing single-use signed proof. The server recomputes
-the restricted outputs and accepts exact completion retries. Only dependency
-records flow to the next task. The small records and their digests are stored
-in PostgreSQL. This is an advisory workflow with three allowlisted operations.
-It checks metadata bindings only. It does not fetch a commit, execute arbitrary
-tools, attest to the runner, perform software QA or issue a trusted receipt.
+To allow failover, add a top-level `"standby": "<enrolled runner UUID>"`
+to graph.json. This authorizes that runner for **every node**, including
+dependent results. After 60 seconds from graph creation the standby can
+compete with the primary for any ready task. An expired lease also allows
+takeover. A live lease cannot be preempted. The first eligible claimant wins
+under a database lock. Unselected workers never inherit work. If no eligible
+worker polls, tasks can remain pending until the parent attempt ends.
+
+Graphs support 1–16 nodes, 8 dependencies each and one graph per attempt.
+Graph slots are separate from application execution slots. Each lease lasts
+60 seconds with at most three generations. New leases bind the recipient,
+project, run, attempt, inputs and generation. Inspection projects cancellation
+and expiry. A subsequent claim persists the updated state.
+
+In the shared dashboard open **Runs → Run timeline → Task graph**. A Developer
+can schedule source and policy checks followed by review. Supply enrolled
+runner UUIDs and optionally a staged JSON digest. Expand tasks to inspect
+dependencies, lease recipients, outcomes and result digests. The dashboard
+lists the three most recent graphs for a run. Use the CLI for custom DAGs.
+
+### Staged JSON task
+
+On POSIX hosts set `WORKFLO_GRAPH_INPUT_DIR` to an absolute, operator-managed
+directory dedicated to this project and policy. Provision identical files on
+all intended recipients. Name each file by its lowercase SHA-256 hex digest
+without the prefix. Keep the directory read-only to the worker and separate
+from keys, source trees and user uploads. Do not stage secrets. Example node
+with a placeholder digest to replace before use:
+
+```json
+{"name":"manifest","kind":"json-manifest","runner_id":"11111111-1111-4111-8111-111111111111","input_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+```
+
+Add `manifest` to the review dependencies. The worker checks the digest and
+parses a UTF-8 JSON object of up to 256 KiB. Malformed JSON or a non-object
+reports a negative check that propagates to review. Missing, oversized,
+symlinked or mismatched inputs leave the lease to expire. Only the signed
+request containing the observation crosses the boundary. The coordinator
+can recompute metadata checks and bind the report to the ticket but cannot
+independently establish that a runner parsed the file. Graph completion
+means tasks reported, even if some checks failed. The file has no proven
+commit provenance. There is no guest execution, QA authority or trust upgrade.
 
 ## Financial accounting
 

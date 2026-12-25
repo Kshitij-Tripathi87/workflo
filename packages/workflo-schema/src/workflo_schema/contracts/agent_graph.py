@@ -12,16 +12,25 @@ Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
 Kind = Literal["source-binding", "policy-binding", "review"]
 
 
-class Node(BaseModel):
+class BaseNode(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     name: Name
-    kind: Kind
     runner_id: UUID
     needs: list[Name] = Field(default_factory=list, max_length=8)
 
 
+class Node(BaseNode):
+    kind: Kind
+
+
+class ManifestNode(BaseNode):
+    kind: Literal["json-manifest"]
+    input_digest: Digest
+
+
 class Graph(Wire):
-    nodes: list[Node] = Field(min_length=1, max_length=16)
+    standby: UUID | None = None
+    nodes: list[ManifestNode | Node] = Field(min_length=1, max_length=16)
 
     @model_validator(mode="after")
     def acyclic(self):
@@ -47,7 +56,7 @@ class Graph(Wire):
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     task: Name
-    kind: Kind
+    kind: Kind | Literal["json-manifest"]
     runner_id: UUID
     consistent: bool = Field(strict=True)
     artifact_digest: Digest
@@ -60,7 +69,7 @@ class Ticket(Wire):
     project_id: UUID
     run_id: UUID
     attempt_id: UUID
-    task: Node
+    task: ManifestNode | Node
     lease_id: UUID
     generation: int = Field(strict=True, ge=1, le=3)
     expires: int = Field(strict=True, ge=1)
@@ -88,11 +97,15 @@ def ticket_message(key_id: str, ticket: Ticket) -> bytes:
     )
 
 
-def evaluate(ticket: Ticket) -> Observation:
-    """Pure advisory checks, re-evaluated on receipt by the coordinator."""
+def evaluate(ticket: Ticket, *, manifest_ok: bool | None = None) -> Observation:
+    """Manifest validity is a runner report. Bind it without granting QA authority."""
     spec, policy, node = ticket.admission, ticket.policy, ticket.task
     consistent = all(x.consistent for x in ticket.inputs)
-    if node.kind == "source-binding":
+    if isinstance(node, ManifestNode):
+        if type(manifest_ok) is not bool:
+            raise ValueError("missing manifest result")
+        consistent &= manifest_ok
+    elif node.kind == "source-binding":
         consistent &= spec.commit != "0" * 40 and spec.repository == policy.repository
     elif node.kind == "policy-binding":
         consistent &= (

@@ -23,6 +23,7 @@ const allowed: Record<string, RegExp> = Object.fromEntries(
       policy,
       "/v2/runs" + scope + "&limit=20&offset=[0-9]{1,10}",
       "/v2/runs/" + id + scope,
+      "/v2/runs/" + id + "/agent-graphs" + scope,
       "/v2/runs/" + id + "/missions" + scope,
       "/v2/missions/" + id + scope,
       "/v2/missions/" + id + "/activity" +
@@ -34,6 +35,7 @@ const allowed: Record<string, RegExp> = Object.fromEntries(
       org + "/(?:projects|invitations)",
       "/v2/runs" + query,
       "/v2/runs/" + id + "/cancel" + scope,
+      "/v2/runs/" + id + "/agent-graphs" + scope,
       "/v2/runs/" + id + "/missions" + scope + "(?:&review=true)?",
     ],
     DELETE: [
@@ -209,7 +211,7 @@ export async function POST(req: NextRequest) {
     const headers = new Headers({ authorization: "Bearer " + session.token });
     if (body !== undefined) headers.set("content-type", "application/json");
     const missionPost =
-      path.startsWith("/v2/runs/") && path.includes("/missions?");
+      path.startsWith("/v2/runs/") && (path.includes("/missions?") || path.includes("/agent-graphs?"));
     if (method === "POST" && (path.startsWith("/v2/runs?") || missionPost)) {
       if (typeof key !== "string" || !new RegExp("^" + id + "$").test(key))
         return reply(400);
