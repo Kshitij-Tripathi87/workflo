@@ -332,6 +332,7 @@ def _merge_provenance(provenance: list[dict]) -> Optional[dict]:
     # Cost rail: token counts and inference seconds aggregate across calls.
     merged["input_tokens"] = sum(p.get("input_tokens", 0) for p in provenance)
     merged["output_tokens"] = sum(p.get("output_tokens", 0) for p in provenance)
+    merged["charged_tokens"] = sum(p.get("charged_tokens", 0) for p in provenance)
     merged["inference_seconds"] = round(
         sum(p.get("inference_seconds", 0.0) for p in provenance), 6)
     return merged
