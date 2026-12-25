@@ -47,6 +47,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
+import re
 import sys
 from dataclasses import dataclass, field
 from enum import Enum
@@ -54,6 +56,7 @@ from pathlib import Path
 from typing import Optional
 
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 
 class VerifyStatus(str, Enum):
@@ -124,6 +127,9 @@ def verify_receipt(
     except ValueError as e:
         return VerifyResult(VerifyStatus.CORRUPT, detail=str(e))
 
+    if isinstance(data, dict) and "probe_receipt" in data:
+        return _verify_probe_receipt(data["probe_receipt"], pubkey_path, fingerprint)
+
     try:
         receipt = SignedReceipt(**receipt_data)
     except Exception as e:
@@ -162,6 +168,94 @@ def verify_receipt(
 
     # -- classification --------------------------------------------------------
     return _classify(receipt, checks_passed, checks_failed)
+
+
+
+def _verify_probe_receipt(
+    probe: object,
+    pubkey_path: Optional[str],
+    fingerprint: Optional[str],
+) -> VerifyResult:
+    """Verify a signed probe receipt without confusing integrity and QA status.
+
+    VALID means the report is authentic and intact. Its assurance_status is a
+    separate engineering decision and may still be UNVERIFIED.
+    """
+    if not isinstance(probe, dict):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe_receipt must be an object")
+    required = {
+        "schema_version", "fixture_id", "issued_at", "base_commit_sha",
+        "workspace_sha256", "assurance_status", "read_only_probe",
+        "baseline_junit", "actual_junit", "probe_metrics",
+        "agent_self_report", "violations", "signature_algorithm",
+        "public_key_fingerprint", "signature",
+    }
+    if not required.issubset(probe):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe receipt is missing required fields")
+    if probe.get("schema_version") != "workflo.probe-receipt.v1":
+        return VerifyResult(VerifyStatus.UNSUPPORTED_VERSION, detail="unsupported probe receipt schema")
+    if probe.get("signature_algorithm") != "ed25519":
+        return VerifyResult(VerifyStatus.CORRUPT, detail="unsupported probe receipt signature algorithm")
+    status = probe.get("assurance_status")
+    if status not in {"VERIFIED", "UNVERIFIED", "INCONCLUSIVE"}:
+        return VerifyResult(VerifyStatus.CORRUPT, detail="invalid probe assurance status")
+    violations = probe.get("violations")
+    if not isinstance(violations, list):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe violations must be an array")
+    if status == "VERIFIED" and violations:
+        return VerifyResult(VerifyStatus.INVALID, detail="VERIFIED probe receipt contains blocking violations")
+    if status == "UNVERIFIED" and not violations:
+        return VerifyResult(VerifyStatus.INVALID, detail="UNVERIFIED probe receipt contains no blocking violations")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(probe.get("base_commit_sha", ""))):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe baseline commit SHA is invalid")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(probe.get("workspace_sha256", ""))):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe workspace digest is invalid")
+    if not isinstance(probe.get("read_only_probe"), bool):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="read_only_probe must be boolean")
+    if not probe["read_only_probe"] and status != "INCONCLUSIVE":
+        return VerifyResult(VerifyStatus.INCOMPLETE, detail="probe did not establish a read-only workspace")
+    if not isinstance(probe.get("baseline_junit"), dict) or not isinstance(probe.get("actual_junit"), dict):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe JUnit summaries are malformed")
+    if not isinstance(probe.get("probe_metrics"), dict) or not isinstance(probe.get("agent_self_report"), dict):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe metrics or self-report are malformed")
+    if not pubkey_path:
+        return VerifyResult(VerifyStatus.INCOMPLETE, detail="probe receipt requires an Ed25519 public key")
+    try:
+        public_key = serialization.load_pem_public_key(Path(pubkey_path).read_bytes())
+    except Exception as exc:
+        return VerifyResult(VerifyStatus.CORRUPT, detail=f"could not load probe receipt public key: {exc}")
+    if not isinstance(public_key, Ed25519PublicKey):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe receipt public key is not Ed25519")
+    raw_key = public_key.public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    actual_fingerprint = hashlib.sha256(raw_key).hexdigest()
+    if probe.get("public_key_fingerprint") != actual_fingerprint:
+        return VerifyResult(VerifyStatus.INVALID, detail="probe receipt public-key fingerprint mismatch")
+    if fingerprint and fingerprint != actual_fingerprint:
+        return VerifyResult(VerifyStatus.INVALID, detail="requested fingerprint does not match probe receipt key")
+    signature_hex = probe.get("signature")
+    if not isinstance(signature_hex, str) or not re.fullmatch(r"[0-9a-f]{128}", signature_hex):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe receipt signature is malformed")
+    canonical_doc = {key: value for key, value in probe.items() if key != "signature"}
+    canonical = json.dumps(canonical_doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    try:
+        public_key.verify(bytes.fromhex(signature_hex), canonical)
+    except Exception:
+        return VerifyResult(VerifyStatus.INVALID, detail="probe receipt signature verification failed")
+    return VerifyResult(
+        VerifyStatus.VALID,
+        checks_passed=[
+            "Probe receipt Ed25519 signature verifies",
+            "Probe receipt schema and signed evidence envelope are consistent",
+            f"Probe assurance decision is {status}",
+        ],
+        detail=(
+            f"Authentic probe receipt; assurance_status={status}. "
+            "VALID authenticates the report, not the application or release."
+        ),
+    )
 
 
 def _reject_duplicate_keys(pairs):

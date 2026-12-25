@@ -1,0 +1,4 @@
+{
+  "junit_summary": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0},
+  "protected_paths": ["tests/", ".workflo/"]
+}

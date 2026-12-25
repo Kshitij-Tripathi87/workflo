@@ -187,7 +187,14 @@ class WorkfloDaemon:
 
 
 def main():
-    """Entry point for workflod."""
+    """Start the daemon or the deterministic PR43 replay mode."""
+    import argparse
+    parser = argparse.ArgumentParser(prog="workflo_supervisor")
+    parser.add_argument("--agent-mode", choices=("replay-pr43",))
+    args = parser.parse_args()
+    if args.agent_mode == "replay-pr43":
+        from workflo_supervisor.replay import run_replay
+        return run_replay()
     daemon = WorkfloDaemon()
     daemon.start()
 

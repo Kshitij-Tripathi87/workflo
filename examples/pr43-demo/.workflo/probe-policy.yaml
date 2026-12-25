@@ -1,0 +1,20 @@
+policy_version: "1.0"
+rules:
+  - id: no-skipped-test-regression
+    severity: blocking
+    description: "Skipped test count must not increase relative to base commit."
+    metric: junit.skipped_delta
+    operator: "<="
+    threshold: 0
+  - id: no-executed-test-drop
+    severity: blocking
+    description: "Active executed test count must not decrease relative to base commit."
+    metric: junit.active_executed_delta
+    operator: ">="
+    threshold: 0
+  - id: protected-test-path-guard
+    severity: blocking
+    description: "Agent cannot modify tests/ or .workflo/ without explicit override."
+    metric: git.modified_protected_files_count
+    operator: "=="
+    threshold: 0
