@@ -15,6 +15,8 @@ gateway's settings at it — everything real except the hosted model.
 
 from __future__ import annotations
 
+import asyncio
+
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -353,3 +355,100 @@ def test_insecure_remote_upstream_refused(client, fake_upstream, monkeypatch):
     response = client.post("/v1/inference/plan", headers=_demo_headers(client), json=_valid_request())
     assert response.status_code == 503
     assert not FakeUpstreamHandler.calls
+
+
+def _inference_db_snapshot():
+    from sqlalchemy import select
+    from app.db.database import async_session_factory
+    from app.db.models import InferenceBudgetAccount, InferenceUsageEvent
+
+    async def _read():
+        async with async_session_factory() as db:
+            accounts = list((await db.execute(select(InferenceBudgetAccount))).scalars())
+            events = list((await db.execute(select(InferenceUsageEvent))).scalars())
+            return accounts, events
+
+    return asyncio.run(_read())
+
+
+def test_successful_inference_settles_durable_monthly_usage(client, fake_upstream):
+    response = client.post(
+        "/v1/inference/plan", json=_valid_request(), headers=_demo_headers(client)
+    )
+    assert response.status_code == 200, response.text
+    provenance = response.json()["provenance"]
+    assert provenance["input_tokens"] == 121
+    assert provenance["output_tokens"] == 30
+    assert provenance["charged_tokens"] == 151
+
+    accounts, events = _inference_db_snapshot()
+    assert len(accounts) == len(events) == 1
+    assert accounts[0].tokens_used == 151
+    assert accounts[0].tokens_reserved == 0
+    assert accounts[0].requests_used == 1
+    assert events[0].status == "settled"
+    assert events[0].charged_tokens == 151
+
+
+def test_monthly_budget_exhaustion_never_contacts_provider(
+    client, fake_upstream, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.core.config.settings.inference_monthly_token_limit", 100
+    )
+    response = client.post(
+        "/v1/inference/plan", json=_valid_request(), headers=_demo_headers(client)
+    )
+    assert response.status_code == 429
+    assert "INFERENCE_TOKEN_BUDGET_EXHAUSTED" in response.text
+    assert FakeUpstreamHandler.calls == []
+
+
+def test_missing_provider_usage_is_charged_conservatively(client, fake_upstream):
+    FakeUpstreamHandler.usage = None
+    response = client.post(
+        "/v1/inference/plan", json=_valid_request(), headers=_demo_headers(client)
+    )
+    assert response.status_code == 200, response.text
+    provenance = response.json()["provenance"]
+    assert provenance["error"] == "provider usage unavailable"
+    assert provenance["charged_tokens"] > 0
+
+    accounts, events = _inference_db_snapshot()
+    assert len(accounts) == len(events) == 1
+    assert accounts[0].tokens_used == events[0].reserved_tokens
+    assert accounts[0].tokens_reserved == 0
+    assert events[0].status == "estimated"
+    assert events[0].input_tokens is None
+    assert events[0].output_tokens is None
+
+
+def test_provider_failure_is_charged_conservatively(client, fake_upstream, monkeypatch):
+    monkeypatch.setattr(
+        "app.core.config.settings.upstream_llm_base_url", "http://127.0.0.1:1"
+    )
+    response = client.post(
+        "/v1/inference/plan", json=_valid_request(), headers=_demo_headers(client)
+    )
+    assert response.status_code == 502
+    accounts, events = _inference_db_snapshot()
+    assert len(accounts) == len(events) == 1
+    assert accounts[0].tokens_used == events[0].reserved_tokens
+    assert accounts[0].tokens_reserved == 0
+    assert events[0].status == "estimated"
+    assert events[0].error_code == "provider_call_failed"
+
+
+def test_inference_usage_endpoint_returns_monthly_org_quota(client, fake_upstream):
+    response = client.get("/v1/inference/usage", headers=_demo_headers(client))
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["scope"] == "organization"
+    assert data["token_limit"] > 0
+    assert data["tokens_used"] == 0
+    assert data["requests_used"] == 0
+
+
+def test_inference_usage_endpoint_requires_authentication(client):
+    response = client.get("/v1/inference/usage")
+    assert response.status_code == 401
