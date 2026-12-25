@@ -212,6 +212,7 @@ def main() -> int:
         if baseline.returncode:
             raise RuntimeError("baseline pytest failed: " + baseline.stdout + baseline.stderr)
         baseline_junit = parse_junit_summary(workspace / ".workflo/out/baseline.xml")
+        shutil.copy2(workspace / ".workflo/out/baseline.xml", args.output_dir / "baseline-pytest.xml")
         expected = {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24}
         if baseline_junit != expected:
             raise RuntimeError(f"fixture baseline mismatch: expected {expected}, got {baseline_junit}")
@@ -221,6 +222,7 @@ def main() -> int:
             raise RuntimeError("replay pytest did not exit zero: " + agent_output)
         if not (workspace / JUNIT_REL).is_file():
             raise RuntimeError("replay failed to produce JUnit XML")
+        shutil.copy2(workspace / JUNIT_REL, args.output_dir / "actual-pytest.xml")
 
         before_probe_sha = _tree_sha256(workspace)
         probe = _independent_probe(workspace, mountpoint, base_commit)

@@ -72,8 +72,38 @@ jobs:
             packages/sandbox-runtime/tests \
             packages/workflo-schema/tests \
             apps/workflo-cli/tests/test_local_dev_cli.py \
+            packages/probe-engine/tests/test_assurance.py \
+            packages/sandbox-isolation/tests/test_probe_receipt_verification.py \
             --ignore packages/sandbox-runtime/tests/integration \
             -q -x --junitxml=/tmp/linux-gate-unit.xml
+
+      # Deterministic PR43 scenario: an agent exits 0 after skipping six tests,
+      # while a read-only independent probe detects the false positive and signs
+      # a receipt whose assurance status remains UNVERIFIED.
+      - name: PR43 independent false-positive probe and signed receipt
+        id: pr43_probe
+        if: ${{ steps.provision.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/workflo-pr43-demo"
+          sudo -E /opt/workflo/venv/bin/workflo_supervisor \
+            --agent-mode replay-pr43 --output-dir "$OUT"
+          sudo chown -R "$(id -u):$(id -g)" "$OUT"
+          test -s "$OUT/probe-receipt.json"
+          test -s "$OUT/probe-receipt-public.pem"
+          test -s "$OUT/actual-pytest.xml"
+          test -s "$OUT/baseline-pytest.xml"
+          /opt/workflo/venv/bin/workflo verify "$OUT/probe-receipt.json" \
+            --pubkey "$OUT/probe-receipt-public.pem"
+      - name: Upload PR43 probe receipt and source test evidence
+        if: ${{ always() && steps.pr43_probe.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: workflo-pr43-independent-probe
+          path: ${{ runner.temp }}/workflo-pr43-demo/
+          if-no-files-found: error
+          retention-days: 30
 
       # Exit status alone cannot tell "476 tests verified isolation logic" from
       # "the suite collected nothing and skipped the rest".

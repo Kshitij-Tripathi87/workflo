@@ -191,10 +191,10 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(prog="workflo_supervisor")
     parser.add_argument("--agent-mode", choices=("replay-pr43",))
-    args = parser.parse_args()
+    args, passthrough = parser.parse_known_args()
     if args.agent_mode == "replay-pr43":
         from workflo_supervisor.replay import run_replay
-        return run_replay()
+        return run_replay(passthrough)
     daemon = WorkfloDaemon()
     daemon.start()
 
