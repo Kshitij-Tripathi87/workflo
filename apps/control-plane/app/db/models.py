@@ -48,8 +48,12 @@ class Project(Base):
     devices: Mapped[list["Device"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     runs: Mapped[list["TestRun"]] = relationship(back_populates="project", cascade="all, delete-orphan")
 
+    # Migration 20261212_002 creates this key in PostgreSQL after
+    # create_all; SQLite needs it in metadata for the composite usage FK.
     __table_args__ = (
-        UniqueConstraint("org_id", "id", name="projects_org_identity"),
+        UniqueConstraint("org_id", "id", name="projects_org_identity").ddl_if(
+            dialect="sqlite"
+        ),
     )
 
 
@@ -557,12 +561,15 @@ class InferenceUsageEvent(Base):
             "status IN ('reserved', 'settled', 'estimated')",
             name="ck_inference_usage_status",
         ),
+        # PostgreSQL migration 20261225_005 creates this after the
+        # existing projects_org_identity migration; SQLite creates it from
+        # metadata so local tests enforce the same relationship.
         ForeignKeyConstraint(
             ["org_id", "project_id"],
             ["projects.org_id", "projects.id"],
             name="fk_inference_usage_org_project",
             ondelete="CASCADE",
-        ),
+        ).ddl_if(dialect="sqlite"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
