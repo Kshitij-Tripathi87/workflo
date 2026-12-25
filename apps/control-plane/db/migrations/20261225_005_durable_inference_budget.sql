@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS inference_usage_events (
 -- create_all may have created inference_usage_events before this migration.
 -- Install the composite ownership constraint independently so IF NOT EXISTS
 -- above cannot silently skip this security invariant.
-DO $
+DO $migration$
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -52,9 +52,8 @@ BEGIN
             FOREIGN KEY (org_id, project_id)
             REFERENCES projects(org_id, id) ON DELETE CASCADE;
     END IF;
-END
-$;
-
+END;
+$migration$;
 CREATE INDEX IF NOT EXISTS ix_inference_usage_events_account_id
     ON inference_usage_events(account_id);
 CREATE INDEX IF NOT EXISTS ix_inference_usage_events_org_id
