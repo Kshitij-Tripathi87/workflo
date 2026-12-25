@@ -19,7 +19,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.db.database import set_inference_org_context
+from app.db.database import set_inference_org_context, set_tenant_context
 from app.db.models import InferenceBudgetAccount, InferenceUsageEvent
 
 
@@ -123,6 +123,7 @@ async def reserve_inference(
         raise ValueError("model must be between 1 and 128 characters")
 
     await set_inference_org_context(db, organization_id)
+    await set_tenant_context(db, project_id)
     period_key = _period()
     token_limit = max(0, int(settings.inference_monthly_token_limit))
     request_limit = max(0, int(settings.inference_monthly_request_limit))
@@ -209,6 +210,7 @@ async def settle_inference(
     provider did not process or bill the request.
     """
     await set_inference_org_context(db, reservation.organization_id)
+    await set_tenant_context(db, reservation.project_id)
     event = (
         await db.execute(
             select(InferenceUsageEvent)
@@ -289,6 +291,7 @@ async def inference_usage_snapshot(
 ) -> dict:
     """Return shared organization quota totals plus only this project's events."""
     await set_inference_org_context(db, organization_id)
+    await set_tenant_context(db, project_id)
     period_key = _period()
     account = (
         await db.execute(
