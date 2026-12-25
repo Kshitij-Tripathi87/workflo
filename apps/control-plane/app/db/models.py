@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
     String, Integer, BigInteger, Float, Text, DateTime, ForeignKey, JSON, Boolean,
-    UniqueConstraint, CheckConstraint,
+    UniqueConstraint, CheckConstraint, ForeignKeyConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -548,6 +548,16 @@ class InferenceUsageEvent(Base):
         CheckConstraint(
             "output_tokens IS NULL OR output_tokens >= 0",
             name="ck_inference_usage_output_tokens",
+        ),
+        CheckConstraint(
+            "status IN ('reserved', 'settled', 'estimated')",
+            name="ck_inference_usage_status",
+        ),
+        ForeignKeyConstraint(
+            ["org_id", "project_id"],
+            ["projects.org_id", "projects.id"],
+            name="fk_inference_usage_org_project",
+            ondelete="CASCADE",
         ),
     )
 
