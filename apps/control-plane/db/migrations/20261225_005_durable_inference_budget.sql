@@ -36,6 +36,25 @@ CREATE TABLE IF NOT EXISTS inference_usage_events (
         REFERENCES projects(org_id, id) ON DELETE CASCADE
 );
 
+-- create_all may have created inference_usage_events before this migration.
+-- Install the composite ownership constraint independently so IF NOT EXISTS
+-- above cannot silently skip this security invariant.
+DO $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'fk_inference_usage_org_project'
+          AND conrelid = 'inference_usage_events'::regclass
+    ) THEN
+        ALTER TABLE inference_usage_events
+            ADD CONSTRAINT fk_inference_usage_org_project
+            FOREIGN KEY (org_id, project_id)
+            REFERENCES projects(org_id, id) ON DELETE CASCADE;
+    END IF;
+END
+$;
+
 CREATE INDEX IF NOT EXISTS ix_inference_usage_events_account_id
     ON inference_usage_events(account_id);
 CREATE INDEX IF NOT EXISTS ix_inference_usage_events_org_id
