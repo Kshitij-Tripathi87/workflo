@@ -520,28 +520,31 @@ def teardown_network(config: NetworkConfig) -> None:
             ["ip", "netns", "del", config.netns_name],
             capture_output=True, check=False,
         )
-        config._netns_created = False
 
-    # 3. Remove only the veth pair this lease actually created.
+    # 3. Remove only the veth pair this lease actually created. Keep the
+    #    ownership flags until host read-back confirms removal, so a later
+    #    teardown attempt can retry a transient deletion failure.
     if config._veth_created:
         subprocess.run(
             ["ip", "link", "del", config.veth_host],
             capture_output=True, check=False,
         )
-        config._veth_created = False
-    state_dir = RUN_STATE_ROOT / config.netns_name
-    for name in ("dnsmasq.conf", "dnsmasq.pid", "dnsmasq.log", "nftables.nft"):
-        try:
-            (state_dir / name).unlink(missing_ok=True)
-        except OSError:
-            pass
+
     # Release the address block only after observing both resources gone.
-    # Keep the resolver file too if a failed deletion leaves a namespace
-    # behind; otherwise the still-running namespace would silently lose DNS.
+    # Do not remove state or resolver files while a namespace may survive.
     released = _release_run_network(config)
 
-    # 4. Per-netns resolver config (written by setup), only after release.
     if released:
+        config._netns_created = False
+        config._veth_created = False
+        state_dir = RUN_STATE_ROOT / config.netns_name
+        for name in ("dnsmasq.conf", "dnsmasq.pid", "dnsmasq.log", "nftables.nft"):
+            try:
+                (state_dir / name).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+        # 4. Per-netns resolver config (written by setup), only after release.
         netns_etc = Path(f"/etc/netns/{config.netns_name}")
         try:
             (netns_etc / "resolv.conf").unlink(missing_ok=True)

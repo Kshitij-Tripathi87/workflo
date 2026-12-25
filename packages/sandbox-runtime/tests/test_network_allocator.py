@@ -139,3 +139,37 @@ def test_dnsmasq_pid_without_process_handle_is_not_killed(tmp_path, monkeypatch)
     monkeypatch.setattr(network.subprocess, "run", fake_run)
     assert network._kill_stale_dnsmasq(config) is False
     assert calls == []
+
+
+def test_failed_network_deletion_retains_lease_and_can_be_retried(tmp_path, monkeypatch):
+    monkeypatch.setattr(network, "RUN_STATE_ROOT", tmp_path / "network-state")
+    config = NetworkConfig(sandbox_id="retry-teardown")
+    network._reserve_run_network(config)
+    config._netns_created = True
+    config._veth_created = True
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return network.subprocess.CompletedProcess(
+            cmd, 0, stdout="", stderr=""
+        )
+
+    monkeypatch.setattr(network.subprocess, "run", fake_run)
+    monkeypatch.setattr(network, "_network_resources_removed", lambda cfg: False)
+
+    network.teardown_network(config)
+
+    assert config._netns_created is True
+    assert config._veth_created is True
+    assert config._allocation_fd is not None
+    assert (network.RUN_STATE_ROOT / config.netns_name / "network.json").exists()
+
+    monkeypatch.setattr(network, "_network_resources_removed", lambda cfg: True)
+    network.teardown_network(config)
+
+    assert config._netns_created is False
+    assert config._veth_created is False
+    assert config._allocation_fd is None
+    assert not (network.RUN_STATE_ROOT / config.netns_name / "network.json").exists()
+    assert len(calls) == 4  # delete namespace + veth on each attempt
