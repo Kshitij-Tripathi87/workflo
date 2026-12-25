@@ -120,7 +120,13 @@ CREATE POLICY inference_budget_org_scope ON inference_budget_accounts
 
 DROP POLICY IF EXISTS inference_usage_org_scope ON inference_usage_events;
 CREATE POLICY inference_usage_org_scope ON inference_usage_events
-    USING (org_id = NULLIF(current_setting('app.inference_org_id', true), ''))
-    WITH CHECK (org_id = NULLIF(current_setting('app.inference_org_id', true), ''));
+    USING (
+        org_id = NULLIF(current_setting('app.inference_org_id', true), '')
+        AND project_id = NULLIF(current_setting('app.current_project_id', true), '')
+    )
+    WITH CHECK (
+        org_id = NULLIF(current_setting('app.inference_org_id', true), '')
+        AND project_id = NULLIF(current_setting('app.current_project_id', true), '')
+    );
 
 COMMIT;
