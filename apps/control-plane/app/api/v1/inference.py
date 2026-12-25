@@ -45,8 +45,17 @@ import urllib.error
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import ApiKey
+from app.db.database import get_db
+from app.db.models import ApiKey, Project
+from app.services.inference_budget_service import (
+    conservative_reservation,
+    inference_usage_snapshot,
+    reserve_inference,
+    settle_inference,
+)
 from app.core.config import settings
 from app.core.security import require_scope
 from workflo_schema.inference_route import validate_inference_route
@@ -173,8 +182,125 @@ async def create_plan(
     body: InferenceGatewayRequest,
     http_request: Request,
     api_key: ApiKey = Depends(require_scope("run_tests")),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Turn bounded runtime observations into a validated tool plan."""
+    """Turn bounded observations into a plan under durable organization quota.
+
+    Organization identity is derived from the authenticated API key's
+    project row. Caller-supplied session_id and remaining budgets are not
+    treated as an authorization or quota grant.
+    """
+    if not body.budget.batches_left or not body.budget.tool_calls_left:
+        raise HTTPException(status_code=409, detail="planner budget exhausted")
+    if not settings.upstream_llm_base_url:
+        raise HTTPException(status_code=503, detail="inference gateway upstream not configured")
+
+    project = (
+        await db.execute(select(Project).where(Project.id == api_key.project_id))
+    ).scalar_one_or_none()
+    if project is None or not project.org_id:
+        raise HTTPException(status_code=401, detail="authenticated project unavailable")
+    organization_id = str(project.org_id)
+
+    observations = [obs.model_dump(mode="json") for obs in body.observations]
+    sanitized_input = canonical_json(
+        {"mission": body.mission, "observations": observations}
+    ).decode("utf-8")
+    redactions_applied = sanitized_input.count("<redacted>")
+
+    messages = _build_messages(body)
+    prompt_bytes = canonical_json(messages)
+    if len(prompt_bytes) > MAX_PROMPT_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"gateway prompt exceeds {MAX_PROMPT_BYTES} bytes — reduce observations",
+        )
+
+    # Reserve a deliberately conservative token ceiling before contacting
+    # the provider. Concurrent projects in one org serialize on the same
+    # monthly account row in the budget service.
+    reservation = await reserve_inference(
+        db,
+        organization_id=organization_id,
+        project_id=str(api_key.project_id),
+        session_id=body.session_id,
+        model=settings.upstream_llm_model,
+        reserved_tokens=conservative_reservation(len(prompt_bytes)),
+    )
+
+    started = time.monotonic()
+    try:
+        content, usage = await asyncio.to_thread(_call_upstream, messages)
+    except BaseException:
+        # We cannot prove the provider did no work when the transport fails
+        # or the request is cancelled after dispatch. Charge the reservation.
+        try:
+            await settle_inference(
+                db, reservation, usage=None, error_code="provider_call_failed"
+            )
+        except Exception:
+            # A failed settlement leaves the committed reservation in place;
+            # it is not silently refunded on a database outage.
+            pass
+        raise
+    elapsed = time.monotonic() - started
+
+    settlement = await settle_inference(
+        db,
+        reservation,
+        usage=usage,
+        error_code=usage.get("error") if isinstance(usage, dict) else "provider_usage_unavailable",
+    )
+
+    try:
+        plan = parse_plan_text(content)
+    except ValueError:
+        raise HTTPException(status_code=502, detail="upstream model returned an invalid plan")
+    if len(plan.steps) > body.budget.tool_calls_left:
+        raise HTTPException(status_code=502, detail="plan exceeds remaining tool budget")
+
+    provenance = InferenceProvenance(
+        mode="gateway",
+        protocol_version=INFERENCE_PROTOCOL_VERSION,
+        gateway_url=f"{http_request.url.scheme}://{http_request.url.netloc}",
+        gateway_version=settings.inference_gateway_version,
+        model=settings.upstream_llm_model,
+        requests=1,
+        observations_sent=len(observations),
+        redactions_applied=redactions_applied,
+        source_code_included=False,
+        observation_sha256=sha256_json(observations),
+        prompt_sha256=sha256_json(messages),
+        response_sha256=sha256_json(content),
+        request_ids=[reservation.request_id],
+        inference_seconds=elapsed,
+        charged_tokens=settlement.charged_tokens,
+        **usage,
+    )
+
+    return InferenceGatewayResponse(
+        protocol_version=INFERENCE_PROTOCOL_VERSION,
+        plan=plan,
+        provenance=provenance,
+    )
+
+
+@router.get("/usage")
+async def get_inference_usage(
+    api_key: ApiKey = Depends(require_scope("run_tests")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return monthly organization quota and current-project usage detail."""
+    project = (
+        await db.execute(select(Project).where(Project.id == api_key.project_id))
+    ).scalar_one_or_none()
+    if project is None or not project.org_id:
+        raise HTTPException(status_code=404, detail="project unavailable")
+    return await inference_usage_snapshot(
+        db,
+        organization_id=str(project.org_id),
+        project_id=str(api_key.project_id),
+    )
     if not body.budget.batches_left or not body.budget.tool_calls_left:
         raise HTTPException(status_code=409, detail="planner budget exhausted")
     request_id = str(uuid.uuid4())
