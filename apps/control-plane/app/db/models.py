@@ -3,8 +3,8 @@
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
-    String, Integer, Float, Text, DateTime, ForeignKey, JSON, Boolean,
-    UniqueConstraint,
+    String, Integer, BigInteger, Float, Text, DateTime, ForeignKey, JSON, Boolean,
+    UniqueConstraint, CheckConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -493,3 +493,81 @@ class AgentActivity(Base):
     summary: Mapped[str] = mapped_column(String(500), nullable=False)
     digest: Mapped[str] = mapped_column(String(80), nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+
+class InferenceBudgetAccount(Base):
+    """Organization-wide monthly inference budget with atomic reservations.
+
+    A row is the serialization point for every inference request in one
+    organization and UTC month. Reservations count against the quota before
+    an upstream call begins; settlement releases the reservation and charges
+    provider usage (or the conservative reservation when usage is unavailable).
+    """
+
+    __tablename__ = "inference_budget_accounts"
+    __table_args__ = (
+        UniqueConstraint("org_id", "period_key", name="uq_inference_budget_org_period"),
+        CheckConstraint("token_limit >= 0", name="ck_inference_budget_token_limit"),
+        CheckConstraint("request_limit >= 0", name="ck_inference_budget_request_limit"),
+        CheckConstraint("tokens_used >= 0", name="ck_inference_budget_tokens_used"),
+        CheckConstraint("tokens_reserved >= 0", name="ck_inference_budget_tokens_reserved"),
+        CheckConstraint("requests_used >= 0", name="ck_inference_budget_requests_used"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    period_key: Mapped[str] = mapped_column(String(7), nullable=False)
+    token_limit: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    request_limit: Mapped[int] = mapped_column(Integer, nullable=False)
+    tokens_used: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    tokens_reserved: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    requests_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class InferenceUsageEvent(Base):
+    """One durable inference reservation/settlement record.
+
+    A reservation is persisted before provider dispatch. If the API process
+    crashes before settlement, the reservation remains charged against the
+    available budget; it is never silently refunded by timeout or restart.
+    """
+
+    __tablename__ = "inference_usage_events"
+    __table_args__ = (
+        CheckConstraint("reserved_tokens >= 0", name="ck_inference_usage_reserved"),
+        CheckConstraint("charged_tokens >= 0", name="ck_inference_usage_charged"),
+        CheckConstraint(
+            "input_tokens IS NULL OR input_tokens >= 0",
+            name="ck_inference_usage_input_tokens",
+        ),
+        CheckConstraint(
+            "output_tokens IS NULL OR output_tokens >= 0",
+            name="ck_inference_usage_output_tokens",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    account_id: Mapped[str] = mapped_column(
+        ForeignKey("inference_budget_accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    period_key: Mapped[str] = mapped_column(String(7), nullable=False)
+    session_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    reserved_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    charged_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    input_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="reserved")
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
