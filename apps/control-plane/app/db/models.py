@@ -48,6 +48,10 @@ class Project(Base):
     devices: Mapped[list["Device"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     runs: Mapped[list["TestRun"]] = relationship(back_populates="project", cascade="all, delete-orphan")
 
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="projects_org_identity"),
+    )
+
 
 class ApiKey(Base):
     __tablename__ = "api_keys"
