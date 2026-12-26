@@ -15,6 +15,10 @@ import (
 )
 
 func testReceipt(t *testing.T) (string, string) {
+	return testReceiptVersion(t, "workflo.probe-receipt.v2", "UNVERIFIED")
+}
+
+func testReceiptVersion(t *testing.T, schema, status string) (string, string) {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -22,15 +26,22 @@ func testReceipt(t *testing.T) (string, string) {
 	}
 	fp := sha256.Sum256(pub)
 	p := map[string]any{
-		"schema_version": "workflo.probe-receipt.v1", "fixture_id": "replay-pr43", "issued_at": "2026-12-25T12:00:00Z",
+		"schema_version": schema, "fixture_id": "replay-pr43", "issued_at": "2026-12-25T12:00:00Z",
 		"base_commit_sha": strings.Repeat("1", 40), "workspace_sha256": strings.Repeat("2", 64),
-		"assurance_status": "UNVERIFIED", "read_only_probe": true,
+		"assurance_status": status, "read_only_probe": true,
 		"baseline_junit":    map[string]any{"total_tests": json.Number("24"), "passed": json.Number("24"), "failed": json.Number("0"), "skipped": json.Number("0")},
 		"actual_junit":      map[string]any{"total_tests": json.Number("24"), "passed": json.Number("18"), "failed": json.Number("0"), "skipped": json.Number("6")},
 		"probe_metrics":     map[string]any{"skipped_delta": json.Number("6")},
 		"agent_self_report": map[string]any{"agent_status": "REPORTED_SUCCESS"},
 		"violations":        []any{map[string]any{"rule_id": "no-skipped-test-regression"}},
 		"reason":            nil, "signature_algorithm": "ed25519", "public_key_fingerprint": hex.EncodeToString(fp[:]),
+	}
+	if schema == "workflo.probe-receipt.v2" {
+		p["baseline_sha256"] = strings.Repeat("3", 64)
+		p["policy_sha256"] = strings.Repeat("4", 64)
+		p["agent_junit"] = map[string]any{"total_tests": json.Number("24"), "passed": json.Number("18"), "failed": json.Number("0"), "skipped": json.Number("6")}
+		p["independent_pytest_exit_code"] = json.Number("0")
+		p["independent_junit_sha256"] = strings.Repeat("5", 64)
 	}
 	c, err := canonicalJSON(p)
 	if err != nil {
@@ -86,3 +97,22 @@ func TestReceiptTamperRejected(t *testing.T) {
 		t.Fatal("tampered receipt verified")
 	}
 }
+
+func TestLegacyV1UnverifiedReceiptRemainsInspectable(t *testing.T) {
+	r, k := testReceiptVersion(t, "workflo.probe-receipt.v1", "UNVERIFIED")
+	x, err := inspectProbeReceipt(r, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x.AssuranceStatus != "UNVERIFIED" {
+		t.Fatalf("%+v", x)
+	}
+}
+
+func TestLegacyV1VerifiedClaimRequiresIndependentExecution(t *testing.T) {
+	r, k := testReceiptVersion(t, "workflo.probe-receipt.v1", "VERIFIED")
+	if _, err := inspectProbeReceipt(r, k); err == nil {
+		t.Fatal("legacy v1 VERIFIED claim accepted without independent test execution")
+	}
+}
+
