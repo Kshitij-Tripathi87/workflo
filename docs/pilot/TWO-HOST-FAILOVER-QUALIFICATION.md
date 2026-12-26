@@ -47,11 +47,20 @@ Install the graph-worker Python dependencies on both hosts before the run:
 checked-out `worker` and `workflo-schema` source packages. Do not pass runner
 private keys or user tokens on command lines.
 
-Create the GitHub Actions secret `WORKFLO_TWO_HOST_SHARED_TOKEN` for an
-operator-controlled user token with the project permissions needed to read
-policy, admit a run, schedule a graph and inspect it (`projects.read` and
-`runs.submit`). This token is used only by the primary qualification script;
-the standby host uses its enrolled runner identity.
+Create the GitHub Actions Environment `two-host-qualification` and
+configure at least one independent release/security reviewer as a required
+reviewer before enabling this workflow. Do not allow the workflow author to
+self-approve the deployment where the repository plan supports that control.
+Restrict who can update `release/mvp-day2-cutline`; a marker-file push executes
+the checked-out branch code on both persistent self-hosted hosts.
+
+Store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an **environment secret** on
+`two-host-qualification`, not as a repository-wide secret. Use an
+operator-controlled user token with only the project permissions needed to
+read policy, admit a run, schedule a graph and inspect it (`projects.read`
+and `runs.submit`). This token is used only by the primary qualification
+script; the standby host uses its enrolled runner identity. Both host jobs
+must pass the environment approval before checkout or execution begins.
 
 ## Run the qualification
 
