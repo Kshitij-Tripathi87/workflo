@@ -34,7 +34,11 @@ def _signed_probe_receipt(tmp_path: Path) -> tuple[Path, Path]:
         "independent_pytest_exit_code": 0,
         "independent_junit_sha256": "5" * 64,
         "probe_metrics": {"skipped_delta": 6, "active_executed_delta": -6},
-        "agent_self_report": {"agent_status": "REPORTED_SUCCESS"},
+        "agent_self_report": {
+            "agent_status": "REPORTED_SUCCESS",
+            "claimed_tests_passed": 18,
+            "claimed_tests_skipped": 6,
+        },
         "violations": [{"rule_id": "no-skipped-test-regression", "severity": "blocking"}],
         "reason": None,
         "signature_algorithm": "ed25519",
