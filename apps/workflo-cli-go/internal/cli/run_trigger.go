@@ -160,6 +160,8 @@ func runTrigger(args []string, out, errOut io.Writer) int {
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Idempotency-Key", o.key)
+	// Do not automatically retry an admission request: an interrupted response is ambiguous.
+	// The operator must inspect run history and retry with the same idempotency key.
 	response, err := client.Do(request)
 	if err != nil {
 		fmt.Fprintln(errOut, "error: submission unconfirmed; inspect run history and retry with the same --key")
