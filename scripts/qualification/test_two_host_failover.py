@@ -113,7 +113,7 @@ def valid_host_reports() -> tuple[dict, dict]:
             "primary_history_status": "expired",
             "standby_history_status": "completed",
             "primary_lease_expires_epoch": 1_000,
-            "standby_claim_observed_epoch": 1_005,
+            "standby_generation_2_observed_epoch": 1_005,
             "observed_after_expiry_seconds": 5,
             "stale_primary_completion_http_status": 409,
             "final_graph_state": "completed",
@@ -194,7 +194,7 @@ def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
     elif tamper == "runner-name":
         standby["standby_runner_name"] = "unexpected-runner"
     elif tamper == "expiry":
-        primary["cycles"][1]["standby_claim_observed_epoch"] = 999
+        primary["cycles"][1]["standby_generation_2_observed_epoch"] = 999
         primary["cycles"][1]["observed_after_expiry_seconds"] = 0
     else:
         primary["cycles"][1]["stale_primary_completion_http_status"] = 200
