@@ -118,7 +118,7 @@ def verify_reports(
         if cycle.get("primary_lease_generation") != 1 or cycle.get("standby_lease_generation") != 2:
             raise RuntimeError(f"cycle {expected_index} has unexpected lease generations")
         lease_expiry = cycle.get("primary_lease_expires_epoch")
-        standby_observed = cycle.get("standby_claim_observed_epoch")
+        standby_observed = cycle.get("standby_generation_2_observed_epoch")
         observed_delta = cycle.get("observed_after_expiry_seconds")
         if any(type(value) is not int for value in (lease_expiry, standby_observed, observed_delta)):
             raise RuntimeError(f"cycle {expected_index} is missing integer lease-expiry observations")
