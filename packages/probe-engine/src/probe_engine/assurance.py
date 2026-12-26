@@ -1,6 +1,7 @@
 """Read-only deterministic assurance probes for the PR43 false-positive demo."""
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -15,6 +16,21 @@ _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 
 class ProbeInputError(ValueError):
     pass
+
+
+def _pinned_input(
+    root: Path, relative: Path, expected_sha256: str, label: str
+) -> bytes:
+    """Read a workspace input only when it matches a host-pinned digest."""
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ProbeInputError(f"invalid trusted {label} digest")
+    path = _safe_file(root, relative)
+    raw = path.read_bytes()
+    if len(raw) > 1024 * 1024:
+        raise ProbeInputError(f"trusted {label} input exceeds 1 MiB")
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ProbeInputError(f"trusted {label} digest mismatch")
+    return raw
 
 
 def _json_object(path: Path) -> dict[str, Any]:
@@ -110,12 +126,19 @@ def _violation(rule_id: str, message: str, expected: Any, actual: Any) -> dict[s
 def evaluate_probes(
     repo: Path, base_commit: str, baseline_rel: Path, policy_rel: Path,
     junit_rel: Path, agent_report_rel: Path, *, read_only_confirmed: bool,
+    baseline_sha256: str, policy_sha256: str,
 ) -> dict[str, Any]:
     """Read (never mutate) the repo, report and Git metadata; fail closed."""
     repo = repo.resolve()
     try:
-        baseline = _json_object(_safe_file(repo, baseline_rel))
-        policy = yaml.safe_load(_safe_file(repo, policy_rel).read_text(encoding="utf-8"))
+        baseline = json.loads(_pinned_input(
+            repo, baseline_rel, baseline_sha256, "baseline"
+        ).decode("utf-8"))
+        policy = yaml.safe_load(_pinned_input(
+            repo, policy_rel, policy_sha256, "policy"
+        ).decode("utf-8"))
+        if not isinstance(baseline, dict):
+            raise ProbeInputError("trusted baseline is not a JSON object")
         agent = _json_object(_safe_file(repo, agent_report_rel))
         if not isinstance(policy, dict) or not isinstance(policy.get("rules"), list):
             raise ProbeInputError("probe policy has no rules array")
@@ -230,12 +253,15 @@ def main() -> int:
     parser.add_argument("--junit", type=Path, required=True)
     parser.add_argument("--agent-report", type=Path, required=True)
     parser.add_argument("--read-only-confirmed", action="store_true")
+    parser.add_argument("--baseline-sha256", required=True)
+    parser.add_argument("--policy-sha256", required=True)
     args = parser.parse_args()
     if not args.evaluate:
         parser.error("--evaluate is required")
     result = evaluate_probes(
         args.repo, args.base_commit, args.baseline, args.policy,
         args.junit, args.agent_report, read_only_confirmed=args.read_only_confirmed,
+        baseline_sha256=args.baseline_sha256, policy_sha256=args.policy_sha256,
     )
     print(json.dumps(result, sort_keys=True))
     return 0
