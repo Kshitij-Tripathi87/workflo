@@ -33,13 +33,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- apps/workflo-cli-go/cmd apps/workflo-cli-go/internal; then
+          if git diff --quiet -- cmd internal; then
             echo "Native CLI Go files already formatted."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/workflo-cli-go/cmd apps/workflo-cli-go/internal
+          git add cmd internal
           git commit -m "style(cli): format native CLI Go sources"
           git push origin HEAD:release/mvp-day2-cutline
       - name: Upload normalized Go sources
