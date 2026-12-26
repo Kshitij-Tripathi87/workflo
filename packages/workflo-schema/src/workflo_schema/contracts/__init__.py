@@ -121,6 +121,8 @@ from workflo_schema.contracts.receipt import (
     default_limitations,
     encode_dsse_payload,
 )
+from workflo_schema.contracts.execution_receipt import ExecutionReceipt
+from workflo_schema.contracts.task_lease import TaskLease
 from workflo_schema.contracts.agentic import (
     AgentActionEventV1,
     AgentActionKind,
@@ -270,6 +272,8 @@ __all__ = [
     "decode_dsse_payload",
     "default_limitations",
     "encode_dsse_payload",
+    "ExecutionReceipt",
+    "TaskLease",
     # agentic
     "AgentActionEventV1",
     "AgentActionKind",
