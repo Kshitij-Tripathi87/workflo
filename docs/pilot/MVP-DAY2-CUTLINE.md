@@ -23,6 +23,16 @@ mission-review and runtime-planner work from PRs #162–#165.
   The independent JUnit is written outside that worktree; the agent's JUnit is
   retained only as a claim and compared with the independent counts. Its digest
   and process exit code are included in the signed receipt.
+- **Isolation boundary:** the deterministic PR43 replay currently uses Linux
+  mount/network namespaces and a read-only bind mount. It does not provide a
+  chroot, a fresh container, a cgroup resource boundary, or a microVM. Agent and
+  probe subprocesses receive a restricted environment, but code may still read
+  files accessible to the runner account. Run this replay only on a disposable,
+  credential-free Linux host. Do not use it as the customer-repository execution
+  sandbox. A customer pilot must use a separate Docker/OCI worker with no network,
+  no inherited credentials, read-only source mount, explicit resource limits,
+  and a probe image pinned by digest; Firecracker/KVM remains the strict-isolation
+  production target.
 - Test configuration and ignore controls (pytest.ini, pyproject.toml, setup.cfg,
   tox.ini, root conftest.py, .gitignore) are protected in the PR43 fixture
   alongside tests/ and .workflo/.
