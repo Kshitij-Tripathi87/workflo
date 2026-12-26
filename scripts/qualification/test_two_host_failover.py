@@ -7,6 +7,7 @@ from scripts.qualification.primary_two_host_failover import (
     validate_qualification_commit,
     validate_takeover_history,
 )
+from scripts.qualification.verify_two_host_evidence import verify_reports
 
 
 def valid_task(second_status: str = "completed") -> dict:
@@ -93,3 +94,86 @@ def test_qualification_commit_must_match_checked_out_sha() -> None:
 def test_qualification_rejects_unpinned_commit(commit: str, checked_out: str) -> None:
     with pytest.raises(RuntimeError):
         validate_qualification_commit(commit, checked_out)
+
+def valid_host_reports() -> tuple[dict, dict]:
+    primary_host = "a" * 64
+    standby_host = "b" * 64
+    primary_runner = "11111111-1111-4111-8111-111111111111"
+    standby_runner = "22222222-2222-4222-8222-222222222222"
+    commit_sha = "c" * 40
+    cycles = [
+        {
+            "cycle": index,
+            "run_id": f"run-{index}",
+            "attempt_id": f"attempt-{index}",
+            "graph_id": f"graph-{index}",
+            "primary_lease_generation": 1,
+            "standby_lease_generation": 2,
+            "primary_history_status": "expired",
+            "standby_history_status": "completed",
+            "stale_primary_completion_http_status": 409,
+            "final_graph_state": "completed",
+            "final_task_state": "completed",
+            "primary_runner_id": primary_runner,
+            "standby_runner_id": standby_runner,
+        }
+        for index in range(1, 4)
+    ]
+    primary = {
+        "passed": True,
+        "passed_cycles": 3,
+        "repeat_count": 3,
+        "commit_sha": commit_sha,
+        "primary_host_id": primary_host,
+        "primary_machine_fingerprint": primary_host,
+        "primary_runner_id": primary_runner,
+        "standby_host_id": standby_host,
+        "standby_runner_id": standby_runner,
+        "cycles": cycles,
+    }
+    standby = {
+        "standby_worker_window": "completed",
+        "standby_host_id": standby_host,
+        "standby_runner_id": standby_runner,
+        "primary_host_id": primary_host,
+        "primary_runner_id": primary_runner,
+    }
+    return primary, standby
+
+
+def test_joined_host_reports_require_cross_matched_distinct_hosts() -> None:
+    primary, standby = valid_host_reports()
+    result = verify_reports(primary, standby, "c" * 40)
+    assert result["passed"] is True
+    assert result["distinct_host_pair_verified"] is True
+    assert result["cross_report_identity_match"] is True
+    assert result["stale_primary_results_rejected"] == 3
+
+
+@pytest.mark.parametrize(
+    ("tamper", "message"),
+    [
+        ("standby-host", "Host A's expected Host B fingerprint"),
+        ("primary-host", "Host B's expected Host A fingerprint"),
+        ("runner", "Host B's measured runner ID"),
+        ("same-host", "identical"),
+        ("cycle", "stale primary completion"),
+    ],
+)
+def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
+    tamper: str, message: str
+) -> None:
+    primary, standby = valid_host_reports()
+    if tamper == "standby-host":
+        standby["standby_host_id"] = "d" * 64
+    elif tamper == "primary-host":
+        standby["primary_host_id"] = "e" * 64
+    elif tamper == "runner":
+        standby["standby_runner_id"] = "33333333-3333-4333-8333-333333333333"
+    elif tamper == "same-host":
+        standby["standby_host_id"] = primary["primary_machine_fingerprint"]
+    else:
+        primary["cycles"][1]["stale_primary_completion_http_status"] = 200
+    with pytest.raises(RuntimeError, match=message):
+        verify_reports(primary, standby, "c" * 40)
+
