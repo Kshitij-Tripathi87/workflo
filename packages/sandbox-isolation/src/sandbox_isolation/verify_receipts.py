@@ -187,8 +187,9 @@ def _verify_probe_receipt(
         "schema_version", "fixture_id", "issued_at", "base_commit_sha",
         "workspace_sha256", "baseline_sha256", "policy_sha256",
         "assurance_status", "read_only_probe",
-        "baseline_junit", "actual_junit", "probe_metrics",
-        "agent_self_report", "violations", "signature_algorithm",
+        "baseline_junit", "agent_junit", "actual_junit",
+        "independent_pytest_exit_code", "independent_junit_sha256",
+        "probe_metrics", "agent_self_report", "violations", "signature_algorithm",
         "public_key_fingerprint", "signature",
     }
     if not required.issubset(probe):
@@ -217,6 +218,36 @@ def _verify_probe_receipt(
             )
     if not isinstance(probe.get("read_only_probe"), bool):
         return VerifyResult(VerifyStatus.CORRUPT, detail="read_only_probe must be boolean")
+    independent_digest = probe.get("independent_junit_sha256")
+    independent_exit = probe.get("independent_pytest_exit_code")
+    if status != "INCONCLUSIVE" and (
+        not isinstance(independent_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", independent_digest)
+        or type(independent_exit) is not int
+        or independent_exit < 0
+    ):
+        return VerifyResult(
+            VerifyStatus.CORRUPT,
+            detail="probe-owned independent JUnit digest or exit code is missing or malformed",
+        )
+    if status == "INCONCLUSIVE":
+        if independent_digest is not None and (
+            not isinstance(independent_digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", independent_digest)
+        ):
+            return VerifyResult(VerifyStatus.CORRUPT, detail="independent JUnit digest is invalid")
+        if independent_exit is not None and (
+            type(independent_exit) is not int or independent_exit < 0
+        ):
+            return VerifyResult(VerifyStatus.CORRUPT, detail="independent pytest exit code is invalid")
+    agent_junit = probe.get("agent_junit")
+    if agent_junit is not None and not isinstance(agent_junit, dict):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="agent JUnit summary is malformed")
+    if status == "VERIFIED" and independent_exit != 0:
+        return VerifyResult(
+            VerifyStatus.INVALID,
+            detail="VERIFIED probe receipt has a non-zero independent pytest exit code",
+        )
     if not probe["read_only_probe"] and status != "INCONCLUSIVE":
         return VerifyResult(VerifyStatus.INCOMPLETE, detail="probe did not establish a read-only workspace")
     baseline = probe.get("baseline_junit")
