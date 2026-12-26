@@ -17,6 +17,13 @@ fingerprints help detect accidental reuse but do not prove distinct chassis
 or hypervisors. Retain the hardware/VM inventory evidence for the two hosts
 with the qualification record.
 
+Both machines and the Control Plane must use UTC clocks synchronized
+through NTP/chrony; verify the absolute clock offset is below one second on
+both hosts before the run. Host A compares its generation-2 observation time
+with the Control Plane-issued lease expiry, so unsynchronized clocks invalidate
+the timing evidence. Host B's watch duration is measured with a monotonic clock,
+not wall-clock subtraction.
+
 Both machines must already be enrolled to the same Workflo organization,
 project, pool, profile and image policy. Each runner must have a unique runner
 ID, private Ed25519 signing key, and pinned Control Plane assignment public
@@ -89,7 +96,7 @@ runner IDs, matches Host A's expected Host B runner name to Host B's actual
 GitHub runner name, checks three distinct graph IDs, and verifies that each
 standby claim was observed at or after the primary lease-expiry timestamp.
 It also requires completed standby generation 2, stale-primary 403/409
-rejection in every cycle, and Host B's measured 420-second watch window. The
+rejection in every cycle, and Host B's measured monotonic 420-second watch window. The
 joined verdict is uploaded as `workflo-two-host-pair-verdict`. The workflow
 cannot pass unless this final join job passes. Its identity result means
 distinct OS machine identities; it does not prove separate physical chassis.
