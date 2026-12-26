@@ -35,6 +35,23 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) ->
     return subprocess.run(command, cwd=cwd, env=env, text=True, capture_output=True, check=False)
 
 
+def _restricted_replay_env(private_home: Path) -> dict[str, str]:
+    private_home.mkdir(parents=True, exist_ok=True)
+    return {
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "HOME": str(private_home),
+        "TMPDIR": str(private_home),
+        "TEMP": str(private_home),
+        "TMP": str(private_home),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONNOUSERSITE": "1",
+    }
+
+
 def _git(repo: Path, *args: str) -> str:
     result = _run(["git", *args], cwd=repo)
     if result.returncode:
@@ -91,21 +108,18 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
     )
     if not unshare or not sudo or not setpriv:
         raise RuntimeError("sudo, unshare and setpriv are required for namespace replay")
-    env = {
-        **os.environ,
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-    }
-    # Create mount/network namespaces with the runner's sudo capability, then
-    # drop back to the runner UID/GID before executing the replay process.
-    command = [
-        sudo, "-E", unshare, "--mount", "--net", "--fork",
-        setpriv, "--reuid", str(os.getuid()), "--regid", str(os.getgid()),
-        "--init-groups", sys.executable, "-c", code,
-    ]
-    result = _run(command, cwd=workspace, env=env)
+    # Do not expose runner tokens, SSH agent sockets, or user Python hooks to
+    # the replayed agent process. The namespace remains a limited demo boundary.
+    with tempfile.TemporaryDirectory(prefix="workflo-agent-home-") as private_home:
+        env = _restricted_replay_env(Path(private_home))
+        command = [
+            sudo, "-E", unshare, "--mount", "--net", "--fork",
+            setpriv, "--reuid", str(os.getuid()), "--regid", str(os.getgid()),
+            "--init-groups", sys.executable, "-c", code,
+        ]
+        result = _run(command, cwd=workspace, env=env)
     # Namespace isolation does not claim chroot, container or full filesystem
-    # isolation. The command runs as the original unprivileged runner identity.
+    # isolation. Use only a disposable, credential-free runner for this demo.
     return result.returncode, True, result.stdout + result.stderr
 
 def _independent_probe(
@@ -159,7 +173,11 @@ def _independent_probe(
         base_commit, str(os.getuid()), str(os.getgid()),
         baseline_sha256, policy_sha256, str(independent_junit_path),
     ]
-    result = _run(command, cwd=ROOT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    with tempfile.TemporaryDirectory(prefix="workflo-probe-home-") as private_home:
+        result = _run(
+            command, cwd=ROOT,
+            env=_restricted_replay_env(Path(private_home)),
+        )
     if result.returncode:
         return {
             "assurance_status": "INCONCLUSIVE", "read_only_probe": False,
