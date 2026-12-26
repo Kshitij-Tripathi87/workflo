@@ -60,12 +60,24 @@ Install the graph-worker Python dependencies on both hosts before the run:
 checked-out `worker` and `workflo-schema` source packages. Do not pass runner
 private keys or user tokens on command lines.
 
-Create the GitHub Actions Environment `two-host-qualification` and
-configure at least one independent release/security reviewer as a required
-reviewer before enabling this workflow. Do not allow the workflow author to
-self-approve the deployment where the repository plan supports that control.
-Restrict who can update `release/mvp-day2-cutline`; a marker-file push executes
-the checked-out branch code on both persistent self-hosted hosts.
+Create the GitHub Actions Environment `two-host-qualification` in
+Repository Settings → Environments. Configure at least one independent
+release/security reviewer as a required reviewer, enable prevention of
+self-review, and disallow bypass of the protection rule where the repository
+plan supports those controls. Do not allow the workflow author to self-approve.
+Restrict who can update `release/mvp-day2-cutline`; a marker-file push runs
+candidate code on both persistent self-hosted hosts.
+
+**Fail-closed setup check:** GitHub automatically creates a missing environment
+when a workflow references it, but a newly created environment has no
+protection rules or secrets. The two host jobs therefore check an
+environment-only secret before checkout:
+`WORKFLO_TWO_HOST_ENV_GUARD=workflo-two-host-qualification-v1`. Add this exact
+secret to the `two-host-qualification` Environment. If the Environment or
+secret is absent, the host job exits before checkout or candidate-code
+execution. This sentinel confirms the Environment was deliberately provisioned;
+it does **not** prove required reviewers are configured. A repository
+administrator must verify the reviewer rule in Settings.
 
 Store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an **environment secret** on
 `two-host-qualification`, not as a repository-wide secret. Use an
@@ -73,7 +85,8 @@ operator-controlled user token with only the project permissions needed to
 read policy, admit a run, schedule a graph and inspect it (`projects.read`
 and `runs.submit`). This token is used only by the primary qualification
 script; the standby host uses its enrolled runner identity. Both host jobs
-must pass the environment approval before checkout or execution begins.
+must pass the configured Environment protection rules and the pre-check
+secret guard before checkout or execution begins.
 
 ## Run the qualification
 
