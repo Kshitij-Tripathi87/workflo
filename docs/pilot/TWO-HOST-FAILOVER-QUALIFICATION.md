@@ -1,0 +1,83 @@
+# Physical two-host failover qualification
+
+This workflow is an operator-run qualification, not an automatic claim of
+cross-host support. It must be configured against two separately provisioned
+Linux physical machines and a reachable HTTPS Control Plane.
+
+## Host enrollment and runner labels
+
+Provision two distinct self-hosted GitHub Actions runners:
+
+- Host A labels: `self-hosted`, `linux`, `x64`, `workflo-host-a`
+- Host B labels: `self-hosted`, `linux`, `x64`, `workflo-host-b`
+
+Do not attach both labels to the same machine, VM, container or autoscaling
+pool. The labels are an operator-controlled placement boundary; machine-id
+fingerprints help detect accidental reuse but do not prove distinct chassis
+or hypervisors. Retain the hardware/VM inventory evidence for the two hosts
+with the qualification record.
+
+Both machines must already be enrolled to the same Workflo organization,
+project, pool, profile and image policy. Each runner must have a unique runner
+ID, private Ed25519 signing key, and pinned Control Plane assignment public
+keyring. The runner service environment must include:
+
+- `WORKFLO_CONTROL_ORIGIN` (HTTPS)
+- `WORKFLO_CONTROL_CA_FILE` (when a private CA is used)
+- `WORKFLO_ORG_ID`
+- `WORKFLO_PROJECT_ID`
+- `WORKFLO_RUNNER_ID`
+- `WORKFLO_POLICY_DIGEST`
+- `WORKFLO_RUNNER_KEY_FILE`
+- `WORKFLO_ASSIGNMENT_PUBLIC_KEYS_JSON`
+- `WORKFLO_PYTHON` (optional, if the worker venv is not the system Python)
+- `WORKFLO_HOST_ID` (SHA-256 of the lowercased 32-character Linux
+  `/etc/machine-id`, domain-prefixed with `workflo-two-host-v1:`)
+
+Host A additionally needs `WORKFLO_STANDBY_HOST_ID`,
+`WORKFLO_STANDBY_RUNNER_ID`, and `WORKFLO_STANDBY_RUNNER_NAME`.
+Host B additionally needs `WORKFLO_PRIMARY_HOST_ID` and
+`WORKFLO_PRIMARY_RUNNER_ID`. Host A and B must cross-check the expected
+machine-id fingerprints and distinct runner IDs.
+
+Install the graph-worker Python dependencies on both hosts before the run:
+`httpx==0.28.1`, `cryptography>=42.0.0`, `pydantic>=2.5.0`, and the
+checked-out `worker` and `workflo-schema` source packages. Do not pass runner
+private keys or user tokens on command lines.
+
+Create the GitHub Actions secret `WORKFLO_TWO_HOST_SHARED_TOKEN` for an
+operator-controlled user token with the project permissions needed to read
+policy, admit a run, schedule a graph and inspect it (`projects.read` and
+`runs.submit`). This token is used only by the primary qualification script;
+the standby host uses its enrolled runner identity.
+
+## Run the qualification
+
+From Actions, select `two-host-failover-qualification` and dispatch it on
+`release/mvp-day2-cutline`. Supply the full tested commit SHA in
+`commit_sha`. The workflow starts the Host B standby poller and the Host A
+three-cycle test concurrently.
+
+Each cycle:
+1. Creates a fresh parent run against the currently pinned project policy.
+2. Schedules a one-node source-binding graph with Host A as primary and Host B
+   as the explicitly authorized standby.
+3. Has Host A claim generation 1 and retains its original signed completion.
+4. Waits for the 60-second lease to expire and verifies Host B claimed generation
+   2, with the original primary history marked `expired`.
+5. Replays the original primary completion and requires HTTP 403 or 409.
+6. Verifies the standby completion, final graph state `completed`, and generation
+   2 history.
+
+The report contains run/attempt/graph IDs, both host fingerprints and runner
+IDs, lease expiry, both generations, stale-primary HTTP response and final
+task/graph states. It contains no auth token or private key.
+
+## Pass criterion
+
+A successful workflow requires **three consecutive cycles** to pass, with
+different physical host labels, different machine-id fingerprints and
+different runner IDs. Retain both the primary and standby artifacts and the
+GitHub Actions run URL. Do not mark the release gate green from the single-
+machine `scripts/local_graph_journey.py` journey or from an uploaded report
+without the successful workflow result.

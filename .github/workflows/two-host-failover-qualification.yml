@@ -1,0 +1,90 @@
+name: two-host-failover-qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Full 40-character commit SHA to use for the parent run"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflo-two-host-failover-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  standby-host-b:
+    name: Standby worker on physical host B
+    runs-on: [self-hosted, linux, x64, workflo-host-b]
+    timeout-minutes: 9
+    steps:
+      - name: Checkout selected release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate provisioned standby dependencies
+        shell: bash
+        env:
+          WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          "${WORKFLO_PYTHON:-python3}" -c 'import httpx, cryptography, pydantic; from workflo_worker_host.agent_graph import consume'
+      - name: Keep authorized standby worker polling
+        id: standby
+        shell: bash
+        env:
+          WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          "${WORKFLO_PYTHON:-python3}" scripts/qualification/standby_window.py \
+            --seconds 420 --output "$RUNNER_TEMP/standby-host-report.json"
+      - name: Upload standby host qualification evidence
+        if: ${{ always() && steps.standby.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workflo-two-host-standby
+          path: ${{ runner.temp }}/standby-host-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  primary-host-a:
+    name: Primary failover and stale-result checks on physical host A
+    runs-on: [self-hosted, linux, x64, workflo-host-a]
+    timeout-minutes: 9
+    steps:
+      - name: Checkout selected release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate qualification dependencies
+        shell: bash
+        env:
+          WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          "${WORKFLO_PYTHON:-python3}" -c 'import httpx, cryptography, pydantic; from workflo_worker_host.agent_graph import verify; from workflo_worker_host.control import ControlClient'
+      - name: Run three real 60-second lease-expiry failover cycles
+        id: primary
+        shell: bash
+        env:
+          WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
+          WORKFLO_TWO_HOST_SHARED_TOKEN: ${{ secrets.WORKFLO_TWO_HOST_SHARED_TOKEN }}
+          WORKFLO_QUALIFICATION_COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/two-host-failover"
+          "${WORKFLO_PYTHON:-python3}" scripts/qualification/primary_two_host_failover.py \
+            --commit-sha "$WORKFLO_QUALIFICATION_COMMIT_SHA" \
+            --repeats 3 --claim-deadline-seconds 150 \
+            --output "$RUNNER_TEMP/two-host-failover/report.json"
+      - name: Upload primary failover report
+        if: ${{ always() && steps.primary.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workflo-two-host-primary-report
+          path: ${{ runner.temp }}/two-host-failover/report.json
+          if-no-files-found: warn
+          retention-days: 30
