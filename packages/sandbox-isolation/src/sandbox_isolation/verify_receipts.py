@@ -183,24 +183,33 @@ def _verify_probe_receipt(
     """
     if not isinstance(probe, dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe_receipt must be an object")
-    required = {
+    schema = probe.get("schema_version")
+    legacy_required = {
         "schema_version", "fixture_id", "issued_at", "base_commit_sha",
-        "workspace_sha256", "baseline_sha256", "policy_sha256",
-        "assurance_status", "read_only_probe",
-        "baseline_junit", "agent_junit", "actual_junit",
-        "independent_pytest_exit_code", "independent_junit_sha256",
-        "probe_metrics", "agent_self_report", "violations", "signature_algorithm",
-        "public_key_fingerprint", "signature",
+        "workspace_sha256", "assurance_status", "read_only_probe",
+        "baseline_junit", "actual_junit", "probe_metrics", "agent_self_report",
+        "violations", "signature_algorithm", "public_key_fingerprint", "signature",
     }
+    v2_required = {
+        "baseline_sha256", "policy_sha256", "agent_junit",
+        "independent_pytest_exit_code", "independent_junit_sha256",
+    }
+    if schema not in {"workflo.probe-receipt.v1", "workflo.probe-receipt.v2"}:
+        return VerifyResult(VerifyStatus.UNSUPPORTED_VERSION, detail="unsupported probe receipt schema")
+    required = legacy_required | (v2_required if schema == "workflo.probe-receipt.v2" else set())
     if not required.issubset(probe):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe receipt is missing required fields")
-    if probe.get("schema_version") != "workflo.probe-receipt.v1":
-        return VerifyResult(VerifyStatus.UNSUPPORTED_VERSION, detail="unsupported probe receipt schema")
+    is_v2 = schema == "workflo.probe-receipt.v2"
     if probe.get("signature_algorithm") != "ed25519":
         return VerifyResult(VerifyStatus.CORRUPT, detail="unsupported probe receipt signature algorithm")
     status = probe.get("assurance_status")
     if status not in {"VERIFIED", "UNVERIFIED", "INCONCLUSIVE"}:
         return VerifyResult(VerifyStatus.CORRUPT, detail="invalid probe assurance status")
+    if schema == "workflo.probe-receipt.v1" and status == "VERIFIED":
+        return VerifyResult(
+            VerifyStatus.INCOMPLETE,
+            detail="legacy v1 receipt has no probe-owned independent test execution",
+        )
     violations = probe.get("violations")
     if not isinstance(violations, list):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe violations must be an array")
@@ -210,7 +219,8 @@ def _verify_probe_receipt(
         return VerifyResult(VerifyStatus.INVALID, detail="UNVERIFIED probe receipt contains no blocking violations")
     if not re.fullmatch(r"[0-9a-f]{40}", str(probe.get("base_commit_sha", ""))):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe baseline commit SHA is invalid")
-    for digest_field in ("workspace_sha256", "baseline_sha256", "policy_sha256"):
+    digest_fields = ("workspace_sha256", "baseline_sha256", "policy_sha256") if is_v2 else ("workspace_sha256",)
+    for digest_field in digest_fields:
         if not re.fullmatch(r"[0-9a-f]{64}", str(probe.get(digest_field, ""))):
             return VerifyResult(
                 VerifyStatus.CORRUPT,
@@ -220,7 +230,7 @@ def _verify_probe_receipt(
         return VerifyResult(VerifyStatus.CORRUPT, detail="read_only_probe must be boolean")
     independent_digest = probe.get("independent_junit_sha256")
     independent_exit = probe.get("independent_pytest_exit_code")
-    if status != "INCONCLUSIVE" and (
+    if is_v2 and status != "INCONCLUSIVE" and (
         not isinstance(independent_digest, str)
         or not re.fullmatch(r"[0-9a-f]{64}", independent_digest)
         or type(independent_exit) is not int
@@ -230,7 +240,7 @@ def _verify_probe_receipt(
             VerifyStatus.CORRUPT,
             detail="probe-owned independent JUnit digest or exit code is missing or malformed",
         )
-    if status == "INCONCLUSIVE":
+    if is_v2 and status == "INCONCLUSIVE":
         if independent_digest is not None and (
             not isinstance(independent_digest, str)
             or not re.fullmatch(r"[0-9a-f]{64}", independent_digest)
@@ -243,7 +253,7 @@ def _verify_probe_receipt(
     agent_junit = probe.get("agent_junit")
     if agent_junit is not None and not isinstance(agent_junit, dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="agent JUnit summary is malformed")
-    if status == "VERIFIED" and independent_exit != 0:
+    if is_v2 and status == "VERIFIED" and independent_exit != 0:
         return VerifyResult(
             VerifyStatus.INVALID,
             detail="VERIFIED probe receipt has a non-zero independent pytest exit code",
@@ -263,9 +273,8 @@ def _verify_probe_receipt(
     # Validate count arithmetic before trusting the signed assurance label.
     # Older receipts may omit active_executed; when present it must be coherent.
     agent_junit = probe.get("agent_junit")
-    for label, summary in (
-        ("baseline", baseline), ("agent", agent_junit), ("actual", actual)
-    ):
+    summaries = (("baseline", baseline), ("agent", agent_junit), ("actual", actual)) if is_v2 else (("baseline", baseline), ("actual", actual))
+    for label, summary in summaries:
         if summary is None:
             continue
         count_fields = ("total_tests", "passed", "failed", "skipped")
@@ -282,7 +291,7 @@ def _verify_probe_receipt(
     violation_ids = {
         item.get("rule_id") for item in violations if isinstance(item, dict)
     }
-    if status != "INCONCLUSIVE":
+    if is_v2 and status != "INCONCLUSIVE":
         if agent_junit is None and "agent-junit-report-unreadable" not in violation_ids:
             return VerifyResult(
                 VerifyStatus.INVALID,
@@ -299,7 +308,7 @@ def _verify_probe_receipt(
                     VerifyStatus.INVALID,
                     detail="probe receipt reports a false agent-JUnit mismatch",
                 )
-    if independent_exit not in (None, 0) and (
+    if is_v2 and independent_exit not in (None, 0) and (
         "independent-test-run-exit-nonzero" not in violation_ids
     ):
         return VerifyResult(
