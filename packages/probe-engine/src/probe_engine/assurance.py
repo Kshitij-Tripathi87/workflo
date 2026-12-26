@@ -138,7 +138,7 @@ def run_independent_pytest(repo: Path, junit_output: Path) -> tuple[int, str]:
     """Re-run tests in a disposable probe-owned copy; never trust agent JUnit output."""
     source = repo.resolve()
     candidate = junit_output.expanduser().absolute()
-    if any(parent.is_symlink() for parent in (candidate, *candidate.parents) if parent.exists()):
+    if any(part.is_symlink() for part in (candidate, *candidate.parents)):
         raise ProbeInputError("independent JUnit output path traverses a symlink")
     output = candidate.parent.resolve() / candidate.name
     if output.is_relative_to(source):
