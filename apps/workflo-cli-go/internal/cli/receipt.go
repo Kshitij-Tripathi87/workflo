@@ -132,9 +132,6 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 		if status, ok := probe["assurance_status"].(string); ok && status == "VERIFIED" && exitCode != 0 {
 			return result, fmt.Errorf("verified receipt has non-zero independent test exit")
 		}
-		if _, ok := probe["agent_junit"].(map[string]any); !ok {
-			return result, fmt.Errorf("bad agent JUnit summary")
-		}
 	}
 	if schema == "workflo.probe-receipt.v1" {
 		if status, ok := probe["assurance_status"].(string); ok && status == "VERIFIED" {
@@ -201,6 +198,9 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 			if !mismatch && ids["agent-junit-report-mismatch"] {
 				return result, fmt.Errorf("false agent-JUnit mismatch violation")
 			}
+		}
+		if status == "VERIFIED" && !agentOK {
+			return result, fmt.Errorf("verified receipt has no agent JUnit summary")
 		}
 		exitNumber, _ := probe["independent_pytest_exit_code"].(json.Number)
 		exitCode, _ := exitNumber.Int64()
