@@ -10,11 +10,13 @@ from sandbox_isolation.verify_receipts import VerifyStatus, verify_receipt
 def _write_receipt(
     tmp_path: Path, *, failed: int = 0, include_failed_violation: bool = True,
     assurance_status: str = "UNVERIFIED", read_only_probe: bool = True,
+    independent_pytest_exit_code: int | None = 0,
+    independent_junit_sha256: str | None = "5" * 64,
 ):
     private = Ed25519PrivateKey.generate()
     public = private.public_key()
     raw = public.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
-    violations = [{"rule_id": "no-skipped-test-regression"}]
+    violations = [] if assurance_status == "VERIFIED" else [{"rule_id": "no-skipped-test-regression"}]
     if failed and include_failed_violation:
         violations.append({"rule_id": "test-failures-detected"})
     payload = {
@@ -28,8 +30,15 @@ def _write_receipt(
         "assurance_status": assurance_status,
         "read_only_probe": read_only_probe,
         "baseline_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
-        "actual_junit": {"total_tests": 24, "passed": 18 - failed, "failed": failed, "skipped": 6, "active_executed": 18},
-        "probe_metrics": {"skipped_delta": 6, "active_executed_delta": -6},
+        "agent_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
+        "actual_junit": (
+            {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24}
+            if assurance_status == "VERIFIED"
+            else {"total_tests": 24, "passed": 18 - failed, "failed": failed, "skipped": 6, "active_executed": 18}
+        ),
+        "independent_pytest_exit_code": independent_pytest_exit_code,
+        "independent_junit_sha256": independent_junit_sha256,
+        "probe_metrics": {"skipped_delta": 0 if assurance_status == "VERIFIED" else 6, "active_executed_delta": 0 if assurance_status == "VERIFIED" else -6},
         "agent_self_report": {"agent_status": "REPORTED_SUCCESS"},
         "violations": violations,
         "signature_algorithm": "ed25519",
@@ -112,4 +121,23 @@ def test_probe_receipt_requires_valid_trust_input_digests(tmp_path: Path):
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.CORRUPT
     assert "policy sha256 is invalid" in result.detail
+
+def test_verified_probe_requires_zero_independent_pytest_exit(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        assurance_status="VERIFIED",
+        independent_pytest_exit_code=1,
+    )
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.INVALID
+    assert "non-zero independent pytest exit code" in result.detail
+
+
+def test_non_inconclusive_receipt_requires_independent_report_digest(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path, independent_junit_sha256=None
+    )
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.CORRUPT
+    assert "independent JUnit digest or exit code" in result.detail
 
