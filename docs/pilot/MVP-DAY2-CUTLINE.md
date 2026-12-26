@@ -66,7 +66,11 @@ Host B's 420-second watch measured with a monotonic clock. Both hosts and the
 Control Plane must have UTC clock offset below one second for the lease-expiry
 comparison. Both physical-host jobs are gated by the
 `two-host-qualification` GitHub Environment. Configure required independent
-reviewers on that Environment and store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an
+reviewers and prevent self-review in Settings; also add the Environment-only
+`WORKFLO_TWO_HOST_ENV_GUARD` secret with value `workflo-two-host-qualification-v1`.
+Both self-hosted jobs fail before checkout if that sentinel is absent. The
+sentinel does not prove reviewer protection is configured; an administrator
+must verify that rule explicitly. Store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an
 Environment secret before enabling the marker-triggered run.
 
 A successful join proves two distinct OS machine identities, not distinct
