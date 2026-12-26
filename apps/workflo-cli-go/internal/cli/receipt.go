@@ -172,6 +172,42 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 	if status == "VERIFIED" && len(violations) > 0 || status == "UNVERIFIED" && len(violations) == 0 {
 		return result, fmt.Errorf("inconsistent assurance")
 	}
+	if schema == "workflo.probe-receipt.v2" {
+		ids := make(map[string]bool, len(violations))
+		for _, raw := range violations {
+			if item, ok := raw.(map[string]any); ok {
+				if id, ok := item["rule_id"].(string); ok {
+					ids[id] = true
+				}
+			}
+		}
+		agent, agentOK := probe["agent_junit"].(map[string]any)
+		actual, actualOK := probe["actual_junit"].(map[string]any)
+		if !agentOK && !ids["agent-junit-report-unreadable"] {
+			return result, fmt.Errorf("missing unreadable-agent-JUnit violation")
+		}
+		if agentOK && actualOK {
+			mismatch := false
+			for _, field := range []string{"total_tests", "passed", "failed", "skipped"} {
+				left, leftOK := agent[field].(json.Number)
+				right, rightOK := actual[field].(json.Number)
+				if !leftOK || !rightOK || left.String() != right.String() {
+					mismatch = true
+				}
+			}
+			if mismatch && !ids["agent-junit-report-mismatch"] {
+				return result, fmt.Errorf("missing agent-JUnit mismatch violation")
+			}
+			if !mismatch && ids["agent-junit-report-mismatch"] {
+				return result, fmt.Errorf("false agent-JUnit mismatch violation")
+			}
+		}
+		exitNumber, _ := probe["independent_pytest_exit_code"].(json.Number)
+		exitCode, _ := exitNumber.Int64()
+		if exitCode != 0 && !ids["independent-test-run-exit-nonzero"] {
+			return result, fmt.Errorf("missing non-zero independent test violation")
+		}
+	}
 	if !readOnly && status != "INCONCLUSIVE" {
 		return result, fmt.Errorf("probe not read-only")
 	}
