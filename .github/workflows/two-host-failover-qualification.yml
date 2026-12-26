@@ -25,6 +25,7 @@ concurrency:
 jobs:
   standby-host-b:
     name: Standby worker on physical host B
+    environment: two-host-qualification
     runs-on: [self-hosted, linux, x64, workflo-host-b]
     timeout-minutes: 9
     steps:
@@ -60,6 +61,7 @@ jobs:
 
   primary-host-a:
     name: Primary failover and stale-result checks on physical host A
+    environment: two-host-qualification
     runs-on: [self-hosted, linux, x64, workflo-host-a]
     timeout-minutes: 9
     steps:
