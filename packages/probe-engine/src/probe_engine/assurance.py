@@ -5,13 +5,14 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import shutil
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
 import yaml
 
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
