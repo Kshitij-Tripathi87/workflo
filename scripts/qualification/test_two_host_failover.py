@@ -176,6 +176,7 @@ def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
     elif tamper == "runner":
         standby["standby_runner_id"] = "33333333-3333-4333-8333-333333333333"
     elif tamper == "same-host":
+        primary["standby_host_id"] = primary["primary_machine_fingerprint"]
         standby["standby_host_id"] = primary["primary_machine_fingerprint"]
     else:
         primary["cycles"][1]["stale_primary_completion_http_status"] = 200
