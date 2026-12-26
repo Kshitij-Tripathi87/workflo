@@ -77,6 +77,50 @@ func runReceipt(args []string, out, errOut io.Writer) int {
 	return 0
 }
 
+func validateProbeJUnitSummary(summary map[string]any) error {
+	readCount := func(field string) (int64, error) {
+		raw, ok := summary[field].(json.Number)
+		if !ok {
+			return 0, fmt.Errorf("missing or malformed %s count", field)
+		}
+		value, err := raw.Int64()
+		if err != nil || value < 0 {
+			return 0, fmt.Errorf("invalid %s count", field)
+		}
+		return value, nil
+	}
+	total, err := readCount("total_tests")
+	if err != nil {
+		return err
+	}
+	passed, err := readCount("passed")
+	if err != nil {
+		return err
+	}
+	failed, err := readCount("failed")
+	if err != nil {
+		return err
+	}
+	skipped, err := readCount("skipped")
+	if err != nil {
+		return err
+	}
+	if total != passed+failed+skipped {
+		return fmt.Errorf("JUnit counts do not add up")
+	}
+	if raw, exists := summary["active_executed"]; exists {
+		active, ok := raw.(json.Number)
+		if !ok {
+			return fmt.Errorf("malformed active_executed count")
+		}
+		value, err := active.Int64()
+		if err != nil || value != total-skipped {
+			return fmt.Errorf("inconsistent active_executed count")
+		}
+	}
+	return nil
+}
+
 func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, error) {
 	var result probeReceiptInspection
 	receiptBytes, err := readReceiptFile(receiptPath, 4*1024*1024)
@@ -194,7 +238,7 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 		}
 		agent, agentOK := probe["agent_junit"].(map[string]any)
 		actual, actualOK := probe["actual_junit"].(map[string]any)
-		if !agentOK && !ids["agent-junit-report-unreadable"] {
+		if status != "INCONCLUSIVE" && !agentOK && !ids["agent-junit-report-unreadable"] {
 			return result, fmt.Errorf("missing unreadable-agent-JUnit violation")
 		}
 		if agentOK && actualOK {
@@ -211,6 +255,26 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 			}
 			if !mismatch && ids["agent-junit-report-mismatch"] {
 				return result, fmt.Errorf("false agent-JUnit mismatch violation")
+			}
+		}
+		for label, summary := range map[string]map[string]any{
+			"baseline": probe["baseline_junit"].(map[string]any),
+			"actual":   actual,
+		} {
+			if err := validateProbeJUnitSummary(summary); err != nil {
+				return result, fmt.Errorf("bad %s JUnit summary: %w", label, err)
+			}
+		}
+		if agentOK {
+			if err := validateProbeJUnitSummary(agent); err != nil {
+				return result, fmt.Errorf("bad agent JUnit summary: %w", err)
+			}
+		}
+		if actual != nil {
+			failedCount, _ := actual["failed"].(json.Number)
+			failed, _ := failedCount.Int64()
+			if failed > 0 && !ids["test-failures-detected"] {
+				return result, fmt.Errorf("missing failed-test violation")
 			}
 		}
 		if status == "VERIFIED" && !agentOK {
