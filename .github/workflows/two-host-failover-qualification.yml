@@ -29,6 +29,18 @@ jobs:
     runs-on: [self-hosted, linux, x64, workflo-host-b]
     timeout-minutes: 9
     steps:
+      # An unknown Environment is auto-created by GitHub without protection
+      # rules or secrets. Fail on the self-hosted runner before checkout/code.
+      - name: Fail closed unless protected Environment is provisioned
+        shell: bash
+        env:
+          WORKFLO_TWO_HOST_ENV_GUARD: ${{ secrets.WORKFLO_TWO_HOST_ENV_GUARD }}
+        run: |
+          set -euo pipefail
+          test "${WORKFLO_TWO_HOST_ENV_GUARD:-}" = "workflo-two-host-qualification-v1" || {
+            echo "two-host-qualification Environment or its guard secret is not configured" >&2
+            exit 1
+          }
       - name: Checkout selected release candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -65,6 +77,18 @@ jobs:
     runs-on: [self-hosted, linux, x64, workflo-host-a]
     timeout-minutes: 9
     steps:
+      # The guard runs before checkout so an implicit, unprotected Environment
+      # cannot cause candidate code to execute on the persistent Host A runner.
+      - name: Fail closed unless protected Environment is provisioned
+        shell: bash
+        env:
+          WORKFLO_TWO_HOST_ENV_GUARD: ${{ secrets.WORKFLO_TWO_HOST_ENV_GUARD }}
+        run: |
+          set -euo pipefail
+          test "${WORKFLO_TWO_HOST_ENV_GUARD:-}" = "workflo-two-host-qualification-v1" || {
+            echo "two-host-qualification Environment or its guard secret is not configured" >&2
+            exit 1
+          }
       - name: Checkout selected release candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
