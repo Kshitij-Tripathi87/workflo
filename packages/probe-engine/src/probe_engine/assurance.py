@@ -168,13 +168,25 @@ def run_independent_pytest(repo: Path, junit_output: Path) -> tuple[int, str]:
         probe_config = test_workspace / ".workflo" / "probe-pytest.ini"
         probe_config.parent.mkdir(parents=True, exist_ok=True)
         probe_config.write_text("[pytest]\n", encoding="utf-8")
+        # Do not forward runner credentials, agent-controlled pytest flags,
+        # Python startup hooks, or unrelated host configuration to test code.
         env = {
-            **os.environ,
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": os.environ.get("HOME", str(Path(temp))),
+            "TMPDIR": str(Path(temp)),
+            "TEMP": str(Path(temp)),
+            "TMP": str(Path(temp)),
+            "LANG": os.environ.get("LANG", "C.UTF-8"),
+            "LC_ALL": "C.UTF-8",
+            "TZ": "UTC",
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             "PYTHONNOUSERSITE": "1",
-            "PYTHONPATH": str(test_workspace) + os.pathsep + os.environ.get("PYTHONPATH", ""),
+            "PYTHONPATH": str(test_workspace),
         }
+        for name in ("SYSTEMROOT", "WINDIR", "PATHEXT"):
+            if name in os.environ:
+                env[name] = os.environ[name]
         command = [
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
             "-c", str(probe_config), "--confcutdir", str(tests_dir),
