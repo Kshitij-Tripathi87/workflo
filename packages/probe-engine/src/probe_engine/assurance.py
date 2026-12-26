@@ -338,10 +338,27 @@ def evaluate_probes(
             "reason": None if read_only_confirmed else "read-only bind mount was not confirmed",
         }
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        independent_digest = None
+        try:
+            failed_report = _safe_external_file(independent_junit_path, repo)
+            independent_digest = hashlib.sha256(failed_report.read_bytes()).hexdigest()
+        except (OSError, ValueError):
+            pass
+        violations = []
+        if independent_pytest_exit_code != 0:
+            violations.append(_violation(
+                "independent-test-run-exit-nonzero",
+                "The probe-owned independent pytest process did not exit successfully.",
+                0, independent_pytest_exit_code,
+            ))
         return {
             "assurance_status": "INCONCLUSIVE", "read_only_probe": bool(read_only_confirmed),
-            "base_commit_sha": base_commit, "baseline_junit": None, "actual_junit": None,
-            "probe_metrics": {}, "agent_self_report": None, "violations": [],
+            "base_commit_sha": base_commit, "baseline_junit": None,
+            "agent_junit": None, "actual_junit": None,
+            "independent_pytest_exit_code": independent_pytest_exit_code,
+            "independent_junit_sha256": independent_digest,
+            "probe_metrics": {}, "agent_self_report": None,
+            "violations": violations,
             "reason": f"{type(exc).__name__}: {exc}",
         }
 
