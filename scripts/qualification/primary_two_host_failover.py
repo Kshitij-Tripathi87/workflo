@@ -267,6 +267,7 @@ async def one_cycle(
         final_task, primary_runner, standby_runner, final=True
     )
 
+    standby_observed_epoch = int(time.time())
     return {
         "cycle": cycle,
         "run_id": str(admitted.run_id),
@@ -274,8 +275,8 @@ async def one_cycle(
         "graph_id": graph_id,
         "primary_lease_generation": 1,
         "primary_lease_expires_epoch": lease_expiry,
-        "standby_claim_observed_epoch": int(time.time()),
-        "observed_after_expiry_seconds": max(0, int(time.time()) - lease_expiry),
+        "standby_claim_observed_epoch": standby_observed_epoch,
+        "observed_after_expiry_seconds": max(0, standby_observed_epoch - lease_expiry),
         "standby_lease_generation": 2,
         "standby_runner_id": standby_runner,
         "primary_runner_id": primary_runner,
@@ -304,7 +305,7 @@ async def main_async(args: argparse.Namespace) -> dict:
     )
 
     commit = validate_qualification_commit(
-        args.commit_sha, required(env, "GITHUB_SHA")
+        args.commit_sha, required(env, "WORKFLO_QUALIFICATION_CHECKOUT_SHA")
     )
     token = required(env, "WORKFLO_TWO_HOST_SHARED_TOKEN")
     origin = required(env, "WORKFLO_CONTROL_ORIGIN")
