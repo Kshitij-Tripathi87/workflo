@@ -94,7 +94,7 @@ func TestReceiptTamperRejected(t *testing.T) {
 	var env map[string]any
 	_ = json.Unmarshal(data, &env)
 	p := env["probe_receipt"].(map[string]any)
-	p["actual_junit"].(map[string]any)["skipped"] = 0
+	p["workspace_sha256"] = strings.Repeat("f", 64)
 	data, _ = json.Marshal(env)
 	_ = os.WriteFile(r, data, 0600)
 	if _, err := inspectProbeReceipt(r, k); err == nil {
