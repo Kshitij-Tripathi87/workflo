@@ -1,13 +1,14 @@
 """Private Workflo network: named netns, one veth pair, dnsmasq, nftables.
 
-Topology (v0.3):
+Topology (v0.4):
 
-    HOST                                NETNS workflo-<sandbox_id>
-    -----                               ----------------------------
-    veth host end (10.200.0.1) <======> veth guest end 10.200.0.2 (app)
-                                         + aliases: .3 agent, .4 browser,
-                                           .5 test
-    dnsmasq :53 on 10.200.0.1           default route via 10.200.0.1
+    HOST                                      NETNS workflo-<sandbox_id>
+    -----                                     ----------------------------
+    veth host end (per-run /29 address) <===> guest end + workload aliases
+    dnsmasq :53 on the run-scoped host IP     default route via host end
+
+Each run receives a locked /29 lease from 10.200.0.0/16. The veth name,
+host/guest IPs and DNS listener are derived from the selected lease.
                                          nftables workload-flow policy:
                                            input: lo, established, DNS
                                            output: DNS to host :53 only,
@@ -24,11 +25,18 @@ upstream resolver (no-resolv), so only *.workflo.internal names resolve.
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import os
 import stat
 import subprocess
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - private networking is POSIX-only
+    fcntl = None
 
 from sandbox_runtime.config import NetworkConfig
 
@@ -38,6 +46,10 @@ from sandbox_runtime.config import NetworkConfig
 # (vmm/, vsock/, config.json). Requiring or chmod'ing /run/workflo to 0700
 # would fight those components on any host where it already exists.
 RUN_STATE_ROOT = Path("/run/workflo/sandbox-network")
+NETWORK_POOL = ipaddress.ip_network("10.200.0.0/16")
+NETWORK_PREFIX = 29
+NETWORK_BLOCK_SIZE = 1 << (32 - NETWORK_PREFIX)
+NETWORK_BLOCK_COUNT = NETWORK_POOL.num_addresses // NETWORK_BLOCK_SIZE
 
 
 def _ensure_private_dir(path: Path) -> None:
@@ -80,43 +92,213 @@ def _run_state_dir(config: NetworkConfig) -> Path:
     return state_dir
 
 
+def _reserve_run_network(config: NetworkConfig) -> None:
+    """Reserve a non-overlapping /29 before creating host network resources.
+
+    A global flock serializes allocation. Per-run lease files remain present
+    until teardown verifies that both the named namespace and host veth are
+    gone. A stale lease is deliberately not recycled automatically: a crash
+    may leave kernel resources behind, so operators must inspect and clear
+    orphaned leases explicitly rather than risk overlapping a live sandbox.
+    """
+    if config._allocation_fd is not None:
+        return
+    if fcntl is None:
+        raise RuntimeError("per-run network allocation requires POSIX file locks")
+
+    state_dir = _run_state_dir(config)
+    reservation = state_dir / "network.json"
+    if reservation.exists():
+        raise RuntimeError(
+            f"network lease already exists for {config.sandbox_id}; "
+            "refusing to reuse a possibly active or orphaned network"
+        )
+
+    lock_fd = os.open(
+        RUN_STATE_ROOT / ".allocator.lock",
+        os.O_CREAT | os.O_RDWR,
+        0o600,
+    )
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        # Recheck while holding the global lock: two launches with the same
+        # sandbox ID may both have observed no lease before acquiring it.
+        if reservation.exists():
+            raise RuntimeError(
+                f"network lease already exists for {config.sandbox_id}; "
+                "refusing to reuse a possibly active or orphaned network"
+            )
+        used: set[int] = set()
+        for existing in RUN_STATE_ROOT.glob("workflo-*/network.json"):
+            try:
+                payload = json.loads(existing.read_text(encoding="utf-8"))
+                index = payload.get("index")
+                if not isinstance(index, int) or not 0 <= index < NETWORK_BLOCK_COUNT:
+                    raise ValueError("invalid subnet index")
+                used.add(index)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"cannot safely inspect network lease {existing}: {exc}"
+                ) from exc
+
+        for offset in range(NETWORK_BLOCK_COUNT):
+            index = (config._subnet_index + offset) % NETWORK_BLOCK_COUNT
+            if index in used:
+                continue
+            fd = os.open(
+                reservation,
+                os.O_CREAT | os.O_EXCL | os.O_RDWR,
+                0o600,
+            )
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                subnet = ipaddress.ip_network(
+                    (
+                        int(NETWORK_POOL.network_address) + index * NETWORK_BLOCK_SIZE,
+                        NETWORK_PREFIX,
+                    )
+                )
+                payload = json.dumps({
+                    "sandbox_id": config.sandbox_id,
+                    "owner_pid": os.getpid(),
+                    "index": index,
+                    "subnet": str(subnet),
+                }, sort_keys=True).encode("utf-8")
+                os.write(fd, payload)
+                os.fsync(fd)
+                config._set_subnet_index(index)
+                config._allocation_fd = fd
+                return
+            except Exception:
+                os.close(fd)
+                reservation.unlink(missing_ok=True)
+                raise
+
+        raise RuntimeError("private network address pool is exhausted")
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+
+
+def _network_resources_removed(config: NetworkConfig) -> bool:
+    """Require positive host observations before a subnet lease is released."""
+    namespaces = subprocess.run(
+        ["ip", "netns", "list"], capture_output=True, text=True, check=False
+    )
+    if namespaces.returncode != 0:
+        return False
+    if any(
+        line.split() and line.split()[0] == config.netns_name
+        for line in namespaces.stdout.splitlines()
+    ):
+        return False
+
+    host_link = subprocess.run(
+        ["ip", "link", "show", "dev", config.veth_host],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if host_link.returncode == 0:
+        return False
+    detail = f"{host_link.stdout}\n{host_link.stderr}".lower()
+    return (
+        host_link.returncode == 1
+        and ("does not exist" in detail or "cannot find device" in detail)
+    )
+
+
+def _release_run_network(config: NetworkConfig) -> bool:
+    """Release a run's lease only after namespace and host-veth absence is proven."""
+    fd = config._allocation_fd
+    if fd is None:
+        return False
+    if config._dnsmasq_process is not None or config.dnsmasq_pid is not None:
+        return False
+    if not _network_resources_removed(config):
+        return False
+
+    state_dir = RUN_STATE_ROOT / config.netns_name
+    try:
+        (state_dir / "network.json").unlink(missing_ok=True)
+    except OSError:
+        return False
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+        config._allocation_fd = None
+    try:
+        state_dir.rmdir()
+    except OSError:
+        pass
+    return True
+
+
+def _verify_egress_blocking(config: NetworkConfig) -> None:
+    """Read back the kernel ruleset and fail closed on a missing or partial policy."""
+    result = _netns_run(
+        config, ["nft", "list", "table", "inet", "workflo"]
+    )
+    raw = result.stdout or b""
+    output = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+    actual = {" ".join(line.split()) for line in output.splitlines() if line.strip()}
+    expected = [
+        " ".join(line.split())
+        for line in build_nftables_rules(config).splitlines()
+        if line.strip().endswith((" accept", " drop"))
+    ]
+    missing = [rule for rule in expected if rule not in actual]
+    if (
+        "table inet workflo {" not in actual
+        or output.count("policy drop;") < 3
+        or missing
+    ):
+        detail = ", ".join(missing[:6]) if missing else "table or three default-drop chains missing"
+        raise RuntimeError(
+            "nftables read-back did not verify the complete per-run egress policy: "
+            f"{detail}"
+        )
+
+
 def setup_private_network(config: NetworkConfig) -> dict:
     """Create netns + veth pair + internal DNS + egress blocking.
 
     All steps fail loudly (check=True): if the isolation network cannot
     be brought up, the run must abort, not silently continue without it.
     """
+    _reserve_run_network(config)
     results = {
         "created": False,
         "netns": config.netns_name,
+        "subnet": config.subnet,
         "veth": {"host": config.veth_host, "guest": config.veth_guest},
         "dns": config.dns_ip,
     }
 
-    # 1. Network namespace (idempotent)
-    try:
-        _run(["ip", "netns", "add", config.netns_name])
-    except subprocess.CalledProcessError as e:
-        if b"File exists" not in (e.stderr or b""):
-            raise
+    # 1. Network namespace. Existing namespaces are never adopted: they may
+    #    be leftovers from a crashed run and are not owned by this lease.
+    _run(["ip", "netns", "add", config.netns_name])
+    config._netns_created = True
 
     # 2. Veth pair: host end stays on the host, guest end moves into the netns
     _run(["ip", "link", "add", config.veth_host, "type", "veth",
           "peer", "name", config.veth_guest])
+    config._veth_created = True
     _run(["ip", "link", "set", config.veth_guest, "netns", config.netns_name])
 
-    # 3. Host end: 10.200.0.1/24, up
-    _run(["ip", "addr", "add", f"{config.host_ip}/24", "dev", config.veth_host])
+    # 3. Host end: this run's /29 address, up
+    _run(["ip", "addr", "add", f"{config.host_ip}/{NETWORK_PREFIX}", "dev", config.veth_host])
     _run(["ip", "link", "set", config.veth_host, "up"])
 
-    # 4. Guest end (inside netns): 10.200.0.2/24 primary + per-workload
-    #    aliases (agent .3, browser .4, test .5) so the nftables flow
-    #    policy can address workloads individually. Loopback up.
-    _netns_run(config, ["ip", "addr", "add", f"{config.guest_ip}/24",
+    # 4. Guest end: the primary app address and per-workload aliases all
+    #    share the run's /29. Loopback up.
+    _netns_run(config, ["ip", "addr", "add", f"{config.guest_ip}/{NETWORK_PREFIX}",
                         "dev", config.veth_guest])
     for alias in (config.agent_ip, config.browser_ip, config.test_ip):
         if alias != config.guest_ip:
-            _netns_run(config, ["ip", "addr", "add", f"{alias}/24",
+            _netns_run(config, ["ip", "addr", "add", f"{alias}/{NETWORK_PREFIX}",
                                 "dev", config.veth_guest])
     _netns_run(config, ["ip", "link", "set", config.veth_guest, "up"])
     _netns_run(config, ["ip", "link", "set", "lo", "up"])
@@ -194,11 +376,12 @@ table inet workflo {{
 
 
 def _setup_egress_blocking(config: NetworkConfig) -> None:
-    """Install the workload-flow policy inside the network namespace."""
+    """Install the workload-flow policy and verify the kernel read-back."""
     _netns_run(config, ["nft", "flush", "ruleset"], check=False)
     rules_path = _run_state_dir(config) / "nftables.nft"
-    rules_path.write_text(build_nftables_rules(config))
+    rules_path.write_text(build_nftables_rules(config), encoding="utf-8")
     _netns_run(config, ["nft", "-f", str(rules_path)])
+    _verify_egress_blocking(config)
 
 
 def _start_dnsmasq(config: NetworkConfig, retries: int = 3) -> None:
@@ -242,14 +425,25 @@ pid-file={state_dir / "dnsmasq.pid"}
             stderr=subprocess.DEVNULL,
         )
         config.dnsmasq_pid = proc.pid
+        config._dnsmasq_process = proc
 
-        # Wait for dnsmasq to bind :53 (up to ~3s per attempt)
+        # Wait for THIS process to be alive and bound :53. A pre-existing
+        # listener on the same address is not proof that our resolver started.
         for _ in range(30):
             probe = subprocess.run(
-                ["ss", "-uln"], capture_output=True, text=True
+                ["ss", "-ulnp"], capture_output=True, text=True
             )
-            if f"{config.host_ip}:53" in probe.stdout:
-                return  # bound successfully
+            # Address-only matching is insufficient: another daemon could
+            # already own this socket. Require ss to attribute the listener
+            # to the exact Popen child created above.
+            owns_listener = any(
+                f"{config.host_ip}:53" in line
+                and "dnsmasq" in line
+                and f"pid={proc.pid}," in line
+                for line in probe.stdout.splitlines()
+            )
+            if proc.poll() is None and owns_listener:
+                return  # this run's tracked dnsmasq owns the listener
             if proc.poll() is not None:
                 last_error = (
                     f"dnsmasq died during startup (exit {proc.returncode}); "
@@ -259,82 +453,113 @@ pid-file={state_dir / "dnsmasq.pid"}
             time.sleep(0.1)
         else:
             last_error = "dnsmasq did not bind :53 within 3s"
-            proc.kill()
 
-        # Retry: a stale dnsmasq may still hold the port — kill any
-        # dnsmasq bound to this run's address before the next attempt.
-        _kill_stale_dnsmasq(config)
-        time.sleep(0.5)
+        # Only stop the process created by this run. Never discover and kill
+        # a process solely because it happens to listen on the same address.
+        if not _kill_stale_dnsmasq(config):
+            raise RuntimeError(
+                "dnsmasq startup failed and its owned process could not be reaped; "
+                "retaining the network lease"
+            )
+        time.sleep(0.1)
 
     raise RuntimeError(last_error)
 
 
-def _kill_stale_dnsmasq(config: NetworkConfig) -> None:
-    """Kill any dnsmasq still bound to this run's host address (best
-    effort — a stale instance from a just-torn-down run)."""
-    try:
-        result = subprocess.run(
-            ["ss", "-ulnp"], capture_output=True, text=True
-        )
-        for line in result.stdout.splitlines():
-            if f"{config.host_ip}:53" in line and "dnsmasq" in line:
-                # "users:(("dnsmasq",pid=1234,fd=4))"
-                for token in line.split(","):
-                    if token.startswith("pid="):
-                        pid = token[4:].rstrip("))")
-                        subprocess.run(
-                            ["kill", pid], capture_output=True, check=False
-                        )
-    except OSError:
-        pass
+def _kill_stale_dnsmasq(config: NetworkConfig) -> bool:
+    """Stop only the dnsmasq Popen handle owned by this NetworkConfig.
+
+    A listener discovered through ss may belong to another service or run.
+    We no longer kill by port/PID discovery: the exact child process started
+    by this run is terminated and reaped with bounded waits.
+    """
+    proc = config._dnsmasq_process
+    if proc is None:
+        # A bare PID is not sufficient ownership proof: it may have been
+        # recycled. Leave the reservation in place rather than kill it.
+        return config.dnsmasq_pid is None
+
+    if proc.poll() is None:
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                return False
+    else:
+        # poll() observes/reaps an exited child; wait() finalizes its status.
+        proc.wait()
+
+    if proc.poll() is None:
+        return False
+    config._dnsmasq_process = None
+    config.dnsmasq_pid = None
+    return True
 
 
 def teardown_network(config: NetworkConfig) -> None:
-    """Remove netns, veth pair, and the dnsmasq host process.
+    """Remove only network resources for which this process holds the lease.
 
-    Deleting the netns removes the guest veth end; the host end follows.
-    dnsmasq must be killed explicitly (host process).
+    A failed duplicate-ID allocation must never tear down another run's
+    namespace or dnsmasq. The lease is retained unless post-delete read-back
+    proves both the namespace and host veth are absent.
     """
-    # 1. Kill dnsmasq first (it holds the veth host end busy)
-    if config.dnsmasq_pid:
+    if config._allocation_fd is None:
+        return
+
+    # 1. Stop and reap only the dnsmasq child this run created. If its
+    #    process state cannot be confirmed, retain the namespace and lease.
+    if not _kill_stale_dnsmasq(config):
+        return
+
+    # 2. Delete only the namespace this lease actually created. If setup
+    #    failed because an unrelated/stale namespace already existed, leave
+    #    that resource untouched and retain the lease for operator review.
+    if config._netns_created:
+        subprocess.run(
+            ["ip", "netns", "del", config.netns_name],
+            capture_output=True, check=False,
+        )
+
+    # 3. Remove only the veth pair this lease actually created. Keep the
+    #    ownership flags until host read-back confirms removal, so a later
+    #    teardown attempt can retry a transient deletion failure.
+    if config._veth_created:
+        subprocess.run(
+            ["ip", "link", "del", config.veth_host],
+            capture_output=True, check=False,
+        )
+
+    # Release the address block only after observing both resources gone.
+    # Do not remove state or resolver files while a namespace may survive.
+    released = _release_run_network(config)
+
+    if released:
+        config._netns_created = False
+        config._veth_created = False
+        state_dir = RUN_STATE_ROOT / config.netns_name
+        for name in ("dnsmasq.conf", "dnsmasq.pid", "dnsmasq.log", "nftables.nft"):
+            try:
+                (state_dir / name).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+        # 4. Per-netns resolver config (written by setup), only after release.
+        netns_etc = Path(f"/etc/netns/{config.netns_name}")
         try:
-            subprocess.run(
-                ["kill", str(config.dnsmasq_pid)],
-                capture_output=True, check=False,
-            )
+            (netns_etc / "resolv.conf").unlink(missing_ok=True)
+            netns_etc.rmdir()
         except OSError:
-            pass
-        config.dnsmasq_pid = None
-
-    # 2. Delete the netns (removes guest veth end + nft rules with it)
-    subprocess.run(
-        ["ip", "netns", "del", config.netns_name],
-        capture_output=True, check=False,
-    )
-
-    # 3. Remove any leftover host end / config files
-    subprocess.run(
-        ["ip", "link", "del", config.veth_host],
-        capture_output=True, check=False,
-    )
-    state_dir = RUN_STATE_ROOT / config.netns_name
-    for name in ("dnsmasq.conf", "dnsmasq.pid", "dnsmasq.log", "nftables.nft"):
-        try:
-            (state_dir / name).unlink(missing_ok=True)
-        except OSError:
-            pass
-    try:
-        state_dir.rmdir()
-    except OSError:
-        pass  # not empty or already gone
-
-    # 4. Per-netns resolver config (written by setup)
-    netns_etc = Path(f"/etc/netns/{config.netns_name}")
-    try:
-        (netns_etc / "resolv.conf").unlink(missing_ok=True)
-        netns_etc.rmdir()
-    except OSError:
-        pass  # other config files present — leave the dir
+            pass  # other config files present — leave the dir
 
 
 def _write_netns_resolv_conf(config: NetworkConfig) -> None:

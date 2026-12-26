@@ -24,6 +24,7 @@ from sandbox_runtime.seccomp import get_seccomp_profile
 from sandbox_runtime.landlock import rules_for_workload
 from sandbox_runtime.evidence import EvidenceCollector
 from sandbox_runtime.workloads.util import cgroup_procs_for
+from sandbox_runtime.process_control import kill_process_tree
 
 TASK_FILE = "agent_task.json"
 REPORT_FILE = "agent_report.json"
@@ -183,7 +184,9 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
     # does not exist inside the netns).
     resolv_conf = run_dir / "resolv.conf"
     if not resolv_conf.exists():
-        resolv_conf.write_text("nameserver 10.200.0.1\n")
+        if not config.network_dns_ip:
+            raise RuntimeError("per-run network DNS address was not assigned by the supervisor")
+        resolv_conf.write_text(f"nameserver {config.network_dns_ip}\n")
 
     bwrap_config = BwrapConfig(
         sandbox_id=f"{config.sandbox_id}-agent",
@@ -263,8 +266,7 @@ async def run_agent_workload(config: RunConfig, evidence: EvidenceCollector) -> 
         stdout, stderr = await communicate_future
         returncode = proc.returncode
     except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.communicate()
+        kill_process_tree(proc)
         raise TimeoutError(f"Agent timed out after {config.timeout_seconds}s")
 
     evidence.write_artifact("agent_stdout.txt", stdout or b"")
