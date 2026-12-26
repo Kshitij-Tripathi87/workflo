@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,10 +56,12 @@ async def main_async(seconds: int) -> dict:
     UUID(runner_id)
     UUID(primary_runner)
     started = now()
+    started_monotonic = time.monotonic()
     try:
         await asyncio.wait_for(consume(None, env, continuous=True), timeout=seconds)
     except asyncio.TimeoutError:
         pass
+    measured_duration_seconds = int(time.monotonic() - started_monotonic)
     return {
         "schema_version": "workflo.two-host-standby-window.v1",
         "standby_worker_window": "completed",
@@ -66,6 +69,7 @@ async def main_async(seconds: int) -> dict:
         "started_at": started,
         "completed_at": now(),
         "duration_seconds": seconds,
+        "measured_duration_seconds": measured_duration_seconds,
         "standby_host_id": actual_host,
         "standby_runner_name": env.get("WORKFLO_ACTION_RUNNER_NAME", ""),
         "standby_runner_id": runner_id,
