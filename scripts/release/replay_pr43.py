@@ -258,7 +258,7 @@ def main() -> int:
             raise RuntimeError("replay pytest did not exit zero: " + agent_output)
         if not (workspace / JUNIT_REL).is_file():
             raise RuntimeError("replay failed to produce JUnit XML")
-        shutil.copy2(workspace / JUNIT_REL, args.output_dir / "actual-pytest.xml")
+        shutil.copy2(workspace / JUNIT_REL, args.output_dir / "agent-pytest.xml")
 
         before_probe_sha = _tree_sha256(workspace)
         independent_junit_path = args.output_dir / "independent-probe-pytest.xml"
