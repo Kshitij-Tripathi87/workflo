@@ -91,7 +91,7 @@ jobs:
           assert summary["actual_junit"]["passed"] == 18, summary
           assert summary["actual_junit"]["skipped"] == 6, summary
           assert summary["assurance_status"] == "UNVERIFIED", summary
-          assert "agent-junit-report-mismatch" not in {v["rule_id"] for v in summary["violations"]}, summary
+          assert "agent-junit-report-mismatch" not in summary["violation_ids"], summary
           assert summary["independent_junit_sha256"], summary
           assert summary["receipt_signature_status"] == "VALID", summary
           assert summary["read_only_probe"] is True, summary
