@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -58,6 +59,8 @@ def test_catches_six_skips_and_protected_test_edit(tmp_path: Path) -> None:
     result = evaluate_probes(
         repo, base, baseline_path.relative_to(repo), policy_path.relative_to(repo),
         junit.relative_to(repo), agent.relative_to(repo), read_only_confirmed=True,
+        baseline_sha256=hashlib.sha256(baseline_path.read_bytes()).hexdigest(),
+        policy_sha256=hashlib.sha256(policy_path.read_bytes()).hexdigest(),
     )
     assert result["assurance_status"] == "UNVERIFIED"
     assert result["actual_junit"] == {
@@ -75,6 +78,7 @@ def test_missing_read_only_mount_is_inconclusive(tmp_path: Path) -> None:
     result = evaluate_probes(
         tmp_path, "0" * 40, Path("absent.json"), Path("absent.yaml"),
         Path("absent.xml"), Path("absent-agent.json"), read_only_confirmed=False,
+        baseline_sha256="0" * 64, policy_sha256="0" * 64,
     )
     assert result["assurance_status"] == "INCONCLUSIVE"
     assert result["read_only_probe"] is False
@@ -145,4 +149,55 @@ def test_failed_junit_result_is_explicit_blocking_violation(tmp_path: Path) -> N
     assert result["assurance_status"] == "UNVERIFIED"
     assert result["actual_junit"]["failed"] == 1
     assert [v["rule_id"] for v in result["violations"]] == ["test-failures-detected"]
+
+
+def test_modified_baseline_fails_closed(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "tests").mkdir()
+    (repo / ".workflo").mkdir()
+    (repo / "fixtures" / "pr43").mkdir(parents=True)
+    (repo / "src" / "refunds.py").write_text("def calculate(): return 1\n")
+    (repo / "tests" / "test_refunds.py").write_text("def test_refund(): assert True\n")
+    baseline_path = repo / "fixtures" / "pr43" / "baseline_metrics.json"
+    baseline_path.write_text(json.dumps({
+        "junit_summary": {"total_tests": 1, "passed": 1, "failed": 0, "skipped": 0},
+        "protected_paths": ["tests/", ".workflo/"],
+    }))
+    policy_path = repo / ".workflo" / "probe-policy.yaml"
+    policy_path.write_text(yaml.safe_dump({"rules": [
+        {"id": "no-skipped-test-regression", "threshold": 0},
+        {"id": "no-executed-test-drop", "threshold": 0},
+        {"id": "protected-test-path-guard", "threshold": 0},
+    ]}))
+    baseline_pin = hashlib.sha256(baseline_path.read_bytes()).hexdigest()
+    policy_pin = hashlib.sha256(policy_path.read_bytes()).hexdigest()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.name", "Probe Test")
+    _git(repo, "config", "user.email", "probe@example.invalid")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "baseline")
+    base = _git(repo, "rev-parse", "HEAD")
+
+    # Simulate an agent weakening the baseline after the host pinned its digest.
+    baseline_path.write_text(json.dumps({
+        "junit_summary": {"total_tests": 1, "passed": 1, "failed": 0, "skipped": 0},
+        "protected_paths": [],
+    }))
+    (repo / ".workflo" / "pytest.xml").write_text(
+        '<testsuites><testsuite><testcase name="pass"/></testsuite></testsuites>'
+    )
+    (repo / ".workflo" / "agent.json").write_text(json.dumps({
+        "agent_status": "REPORTED_SUCCESS",
+        "claimed_tests_passed": 1,
+        "claimed_tests_skipped": 0,
+    }))
+    result = evaluate_probes(
+        repo, base, baseline_path.relative_to(repo), policy_path.relative_to(repo),
+        Path(".workflo/pytest.xml"), Path(".workflo/agent.json"),
+        read_only_confirmed=True,
+        baseline_sha256=baseline_pin, policy_sha256=policy_pin,
+    )
+    assert result["assurance_status"] == "INCONCLUSIVE"
+    assert "trusted baseline digest mismatch" in result["reason"]
 
