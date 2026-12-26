@@ -146,6 +146,7 @@ def valid_host_reports() -> tuple[dict, dict]:
         "started_at": started_at.isoformat(),
         "completed_at": (started_at + timedelta(seconds=420)).isoformat(),
         "duration_seconds": 420,
+        "measured_duration_seconds": 420,
         "standby_host_id": standby_host,
         "standby_runner_id": standby_runner,
         "primary_host_id": primary_host,
@@ -236,4 +237,10 @@ def test_two_host_workflow_gates_both_self_hosted_jobs() -> None:
     assert "workflo-host-a" in workflow
     assert "workflo-host-b" in workflow
     assert "verify-host-pair-evidence:" in workflow
+
+def test_joined_host_reports_reject_short_monotonic_standby_window() -> None:
+    primary, standby = valid_host_reports()
+    standby["measured_duration_seconds"] = 60
+    with pytest.raises(RuntimeError, match="420-second window"):
+        verify_reports(primary, standby, "c" * 40)
 
