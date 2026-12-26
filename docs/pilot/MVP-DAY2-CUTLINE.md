@@ -62,7 +62,9 @@ explicitly selected commit on all three jobs and requires Host A and Host B
 reports to carry that same commit. Its final join cross-checks machine
 fingerprints, actual/configured runner names, runner IDs, three graph IDs,
 generation-2 observation after lease expiry, stale-primary rejection, and
-Host B's measured watch duration. Both physical-host jobs are gated by the
+Host B's 420-second watch measured with a monotonic clock. Both hosts and the
+Control Plane must have UTC clock offset below one second for the lease-expiry
+comparison. Both physical-host jobs are gated by the
 `two-host-qualification` GitHub Environment. Configure required independent
 reviewers on that Environment and store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an
 Environment secret before enabling the marker-triggered run.
