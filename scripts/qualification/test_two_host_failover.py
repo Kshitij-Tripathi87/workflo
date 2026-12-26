@@ -112,6 +112,9 @@ def valid_host_reports() -> tuple[dict, dict]:
             "standby_lease_generation": 2,
             "primary_history_status": "expired",
             "standby_history_status": "completed",
+            "primary_lease_expires_epoch": 1_000,
+            "standby_claim_observed_epoch": 1_005,
+            "observed_after_expiry_seconds": 5,
             "stale_primary_completion_http_status": 409,
             "final_graph_state": "completed",
             "final_task_state": "completed",
@@ -128,13 +131,17 @@ def valid_host_reports() -> tuple[dict, dict]:
         "primary_host_id": primary_host,
         "primary_machine_fingerprint": primary_host,
         "primary_runner_id": primary_runner,
+        "primary_runner_name": "host-a-runner",
         "standby_host_id": standby_host,
         "standby_runner_id": standby_runner,
+        "standby_runner_name": "host-b-runner",
         "cycles": cycles,
     }
     started_at = datetime(2026, 12, 26, 0, 0, tzinfo=timezone.utc)
     standby = {
         "standby_worker_window": "completed",
+        "commit_sha": commit_sha,
+        "standby_runner_name": "host-b-runner",
         "started_at": started_at.isoformat(),
         "completed_at": (started_at + timedelta(seconds=420)).isoformat(),
         "duration_seconds": 420,
@@ -150,7 +157,8 @@ def test_joined_host_reports_require_cross_matched_distinct_hosts() -> None:
     primary, standby = valid_host_reports()
     result = verify_reports(primary, standby, "c" * 40)
     assert result["passed"] is True
-    assert result["distinct_host_pair_verified"] is True
+    assert result["distinct_machine_identity_pair"] is True
+    assert result["physical_host_attestation_required"] is True
     assert result["cross_report_identity_match"] is True
     assert result["stale_primary_results_rejected"] == 3
 
@@ -163,6 +171,9 @@ def test_joined_host_reports_require_cross_matched_distinct_hosts() -> None:
         ("runner", "Host B's measured runner ID"),
         ("same-host", "identical"),
         ("cycle", "stale primary completion"),
+        ("commit", "standby report commit SHA"),
+        ("runner-name", "Host B runner name"),
+        ("expiry", "not observed after primary lease expiry"),
     ],
 )
 def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
@@ -178,6 +189,13 @@ def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
     elif tamper == "same-host":
         primary["standby_host_id"] = primary["primary_machine_fingerprint"]
         standby["standby_host_id"] = primary["primary_machine_fingerprint"]
+    elif tamper == "commit":
+        standby["commit_sha"] = "d" * 40
+    elif tamper == "runner-name":
+        standby["standby_runner_name"] = "unexpected-runner"
+    elif tamper == "expiry":
+        primary["cycles"][1]["standby_claim_observed_epoch"] = 999
+        primary["cycles"][1]["observed_after_expiry_seconds"] = 0
     else:
         primary["cycles"][1]["stale_primary_completion_http_status"] = 200
     with pytest.raises(RuntimeError, match=message):
