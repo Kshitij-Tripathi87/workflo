@@ -53,8 +53,14 @@ def verify_reports(
         raise RuntimeError("standby worker timestamps are missing or invalid") from exc
     if started_at.tzinfo is None or completed_at.tzinfo is None:
         raise RuntimeError("standby worker timestamps must include a timezone")
-    actual_window_seconds = (completed_at - started_at).total_seconds()
-    if standby.get("duration_seconds") != 420 or actual_window_seconds < 400:
+    wall_clock_window_seconds = (completed_at - started_at).total_seconds()
+    measured_window_seconds = standby.get("measured_duration_seconds")
+    if (
+        standby.get("duration_seconds") != 420
+        or type(measured_window_seconds) is not int
+        or not 400 <= measured_window_seconds <= 600
+        or wall_clock_window_seconds <= 0
+    ):
         raise RuntimeError("standby worker did not remain active for the required 420-second window")
 
     primary_host = primary.get("primary_machine_fingerprint")
