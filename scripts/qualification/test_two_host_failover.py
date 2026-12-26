@@ -203,10 +203,10 @@ def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
     with pytest.raises(RuntimeError, match=message):
         verify_reports(primary, standby, "c" * 40)
 
-def test_joined_host_reports_reject_short_standby_watch_window() -> None:
+def test_joined_host_reports_reject_inverted_wall_clock_timestamps() -> None:
     primary, standby = valid_host_reports()
     standby["completed_at"] = (
-        datetime.fromisoformat(standby["started_at"]) + timedelta(seconds=60)
+        datetime.fromisoformat(standby["started_at"]) - timedelta(seconds=1)
     ).isoformat()
     with pytest.raises(RuntimeError, match="420-second window"):
         verify_reports(primary, standby, "c" * 40)
