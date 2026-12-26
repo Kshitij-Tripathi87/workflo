@@ -49,6 +49,16 @@ def required(env: dict[str, str], key: str) -> str:
     return value
 
 
+def validate_qualification_commit(commit: str, checked_out_commit: str) -> str:
+    normalized = commit.lower()
+    checked_out = checked_out_commit.lower()
+    if not _SHA40.fullmatch(normalized) or normalized == "0" * 40:
+        raise RuntimeError("A full, non-zero, lowercase commit SHA is required")
+    if not _SHA40.fullmatch(checked_out) or normalized != checked_out:
+        raise RuntimeError("Qualification commit must equal the exact workflow checkout SHA")
+    return normalized
+
+
 def validate_distinct_host_pair(
     primary_host: str,
     standby_host: str,
@@ -293,9 +303,9 @@ async def main_async(args: argparse.Namespace) -> dict:
         primary_host, expected_standby_host, primary_runner, standby_runner
     )
 
-    commit = args.commit_sha.lower()
-    if not _SHA40.fullmatch(commit) or commit == "0" * 40:
-        raise RuntimeError("A full, non-zero, lowercase commit SHA is required")
+    commit = validate_qualification_commit(
+        args.commit_sha, required(env, "GITHUB_SHA")
+    )
     token = required(env, "WORKFLO_TWO_HOST_SHARED_TOKEN")
     origin = required(env, "WORKFLO_CONTROL_ORIGIN")
     if not origin.startswith("https://"):

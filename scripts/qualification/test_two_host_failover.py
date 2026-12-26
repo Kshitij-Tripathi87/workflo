@@ -74,3 +74,21 @@ def test_nonterminal_standby_generation_may_be_observed_before_final_completion(
     assert history[1]["status"] == "leased"
     with pytest.raises(RuntimeError):
         validate_takeover_history(valid_task("leased"), "primary-runner", "standby-runner", final=True)
+
+def test_qualification_commit_must_match_checked_out_sha() -> None:
+    sha = "a" * 40
+    assert validate_qualification_commit(sha.upper(), sha) == sha
+
+
+@pytest.mark.parametrize(
+    "commit, checked_out",
+    [
+        ("0" * 40, "a" * 40),
+        ("a" * 39, "a" * 40),
+        ("b" * 40, "a" * 40),
+        ("a" * 40, ""),
+    ],
+)
+def test_qualification_rejects_unpinned_commit(commit: str, checked_out: str) -> None:
+    with pytest.raises(RuntimeError):
+        validate_qualification_commit(commit, checked_out)
