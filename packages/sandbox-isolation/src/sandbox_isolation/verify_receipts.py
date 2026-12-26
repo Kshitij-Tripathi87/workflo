@@ -223,6 +223,36 @@ def _verify_probe_receipt(
             return VerifyResult(VerifyStatus.CORRUPT, detail="probe actual JUnit summary is malformed")
     elif not isinstance(baseline, dict) or not isinstance(actual, dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe JUnit summaries are malformed")
+
+    # Validate count arithmetic before trusting the signed assurance label.
+    # Older receipts may omit active_executed; when present it must be coherent.
+    for label, summary in (("baseline", baseline), ("actual", actual)):
+        if summary is None:
+            continue
+        count_fields = ("total_tests", "passed", "failed", "skipped")
+        if any(type(summary.get(field)) is not int or summary[field] < 0 for field in count_fields):
+            return VerifyResult(VerifyStatus.CORRUPT, detail=f"{label} JUnit counts are malformed")
+        if summary["total_tests"] != sum(summary[field] for field in ("passed", "failed", "skipped")):
+            return VerifyResult(VerifyStatus.CORRUPT, detail=f"{label} JUnit counts do not add up")
+        active = summary.get("active_executed")
+        if active is not None and (
+            type(active) is not int or active != summary["total_tests"] - summary["skipped"]
+        ):
+            return VerifyResult(VerifyStatus.CORRUPT, detail=f"{label} active-executed count is inconsistent")
+
+    if status == "VERIFIED" and actual is not None and actual.get("failed", 0) > 0:
+        return VerifyResult(VerifyStatus.INVALID, detail="VERIFIED probe receipt reports failed tests")
+    if status == "UNVERIFIED" and actual is not None and actual.get("failed", 0) > 0:
+        has_failure_violation = any(
+            isinstance(item, dict) and item.get("rule_id") == "test-failures-detected"
+            for item in violations
+        )
+        if not has_failure_violation:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="UNVERIFIED probe receipt omits the blocking failed-test violation",
+            )
+
     if not isinstance(probe.get("probe_metrics"), dict) or not isinstance(probe.get("agent_self_report"), dict):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe metrics or self-report are malformed")
     if not pubkey_path:
