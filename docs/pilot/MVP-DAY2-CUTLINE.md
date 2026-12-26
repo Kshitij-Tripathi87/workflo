@@ -18,7 +18,15 @@ mission-review and runtime-planner work from PRs #162–#165.
   Baseline metrics and probe-policy SHA-256 digests are captured before the agent
   starts and rechecked from the read-only probe workspace. A mismatch is
   INCONCLUSIVE, never VERIFIED; both pins are included in the signed probe receipt.
-- Failed JUnit tests produce an explicit blocking `test-failures-detected` violation.
+- After the agent exits, the probe copies the post-agent source tree from the
+  read-only mount into a disposable probe-owned worktree and executes pytest again.
+  The independent JUnit is written outside that worktree; the agent's JUnit is
+  retained only as a claim and compared with the independent counts. Its digest
+  and process exit code are included in the signed receipt.
+- Test configuration and ignore controls (pytest.ini, pyproject.toml, setup.cfg,
+  tox.ini, root conftest.py, .gitignore) are protected in the PR43 fixture
+  alongside tests/ and .workflo/.
+- Failed independently executed tests produce an explicit blocking `test-failures-detected` violation.
 - The receipt verifier distinguishes report authenticity from the assurance decision.
 
 ## Qualification is still required
