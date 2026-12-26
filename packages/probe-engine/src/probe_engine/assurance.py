@@ -6,6 +6,9 @@ import json
 import os
 import re
 import subprocess
+import shutil
+import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -116,6 +119,68 @@ def get_modified_files(repo: Path, base_commit: str) -> list[str]:
     })
 
 
+
+
+def _safe_external_file(path: Path, workspace: Path) -> Path:
+    """Require independent probe output to live outside the agent workspace."""
+    if not path.is_absolute():
+        raise ProbeInputError("independent JUnit path must be absolute")
+    if path.is_symlink() or not path.is_file():
+        raise ProbeInputError("independent JUnit report is missing or unsafe")
+    resolved = path.resolve()
+    if resolved.is_relative_to(workspace.resolve()):
+        raise ProbeInputError("independent JUnit report must be outside the agent workspace")
+    return resolved
+
+
+def run_independent_pytest(repo: Path, junit_output: Path) -> tuple[int, str]:
+    """Re-run tests in a disposable probe-owned copy; never trust agent JUnit output."""
+    source = repo.resolve()
+    output = junit_output.resolve()
+    if output.is_relative_to(source):
+        raise ProbeInputError("independent JUnit output must be outside the agent workspace")
+    if output.exists():
+        if output.is_symlink() or not output.is_file():
+            raise ProbeInputError("independent JUnit output path is unsafe")
+        output.unlink()
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    for candidate in source.rglob("*"):
+        if candidate.is_symlink():
+            raise ProbeInputError(f"symlink in independent probe workspace: {candidate.relative_to(source)}")
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        ignored = {".git", "__pycache__", ".pytest_cache"}.intersection(names)
+        if Path(directory).name == ".workflo" and "out" in names:
+            ignored.add("out")
+        return ignored
+
+    with tempfile.TemporaryDirectory(prefix="workflo-independent-probe-") as temp:
+        test_workspace = Path(temp) / "workspace"
+        shutil.copytree(source, test_workspace, ignore=ignore)
+        tests_dir = test_workspace / "tests"
+        if not tests_dir.is_dir():
+            raise ProbeInputError("independent probe workspace has no tests/ directory")
+        env = {
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        }
+        command = [
+            sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+            "--confcutdir", str(tests_dir),
+            "--junitxml", str(output),
+        ]
+        try:
+            result = subprocess.run(
+                command, cwd=test_workspace, env=env,
+                capture_output=True, text=True, timeout=300, check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            return 124, (str(exc.stdout or "") + str(exc.stderr or "") + "\nindependent pytest timed out after 300 seconds")
+        return result.returncode, (result.stdout + result.stderr)[-4000:]
+
+
 def _violation(rule_id: str, message: str, expected: Any, actual: Any) -> dict[str, Any]:
     return {
         "rule_id": rule_id, "severity": "blocking", "message": message,
@@ -127,6 +192,7 @@ def evaluate_probes(
     repo: Path, base_commit: str, baseline_rel: Path, policy_rel: Path,
     junit_rel: Path, agent_report_rel: Path, *, read_only_confirmed: bool,
     baseline_sha256: str, policy_sha256: str,
+    independent_junit_path: Path, independent_pytest_exit_code: int,
 ) -> dict[str, Any]:
     """Read (never mutate) the repo, report and Git metadata; fail closed."""
     repo = repo.resolve()
@@ -150,7 +216,14 @@ def evaluate_probes(
         base_active = base_total - base_skipped
         if base_total <= 0 or base_skipped < 0 or base_active < 0:
             raise ProbeInputError("invalid baseline test counts")
-        actual = parse_junit_summary(_safe_file(repo, junit_rel))
+        independent_report = _safe_external_file(independent_junit_path, repo)
+        actual = parse_junit_summary(independent_report)
+        try:
+            agent_junit = parse_junit_summary(_safe_file(repo, junit_rel))
+            agent_junit_error = None
+        except ProbeInputError as exc:
+            agent_junit = None
+            agent_junit_error = str(exc)
         changed = get_modified_files(repo, base_commit)
         protected = baseline.get("protected_paths")
         if not isinstance(protected, list) or not all(isinstance(x, str) for x in protected):
@@ -171,6 +244,24 @@ def evaluate_probes(
         if not required.issubset(rules):
             raise ProbeInputError("policy is missing a required blocking rule")
         violations: list[dict[str, Any]] = []
+        if independent_pytest_exit_code != 0:
+            violations.append(_violation(
+                "independent-test-run-exit-nonzero",
+                "The probe-owned independent pytest process did not exit successfully.",
+                0, independent_pytest_exit_code,
+            ))
+        if agent_junit_error is not None:
+            violations.append(_violation(
+                "agent-junit-report-unreadable",
+                "The agent-produced JUnit report is missing or malformed.",
+                "readable JUnit report", agent_junit_error,
+            ))
+        elif agent_junit != actual:
+            violations.append(_violation(
+                "agent-junit-report-mismatch",
+                "Agent-produced JUnit counts differ from the probe-owned independent test run.",
+                actual, agent_junit,
+            ))
         if actual["failed"] > 0:
             violations.append(_violation(
                 "test-failures-detected",
@@ -223,7 +314,11 @@ def evaluate_probes(
             "read_only_probe": bool(read_only_confirmed),
             "base_commit_sha": base_commit,
             "baseline_junit": dict(base_junit),
+            "agent_junit": agent_junit,
+            "agent_junit_error": agent_junit_error,
             "actual_junit": actual,
+            "independent_pytest_exit_code": independent_pytest_exit_code,
+            "independent_junit_sha256": hashlib.sha256(independent_report.read_bytes()).hexdigest(),
             "probe_metrics": {
                 "skipped_delta": skip_delta,
                 "active_executed_delta": active_delta,
@@ -255,14 +350,21 @@ def main() -> int:
     parser.add_argument("--read-only-confirmed", action="store_true")
     parser.add_argument("--baseline-sha256", required=True)
     parser.add_argument("--policy-sha256", required=True)
+    parser.add_argument("--independent-junit", type=Path, required=True)
     args = parser.parse_args()
     if not args.evaluate:
         parser.error("--evaluate is required")
+    independent_exit, independent_output = run_independent_pytest(
+        args.repo, args.independent_junit
+    )
     result = evaluate_probes(
         args.repo, args.base_commit, args.baseline, args.policy,
         args.junit, args.agent_report, read_only_confirmed=args.read_only_confirmed,
         baseline_sha256=args.baseline_sha256, policy_sha256=args.policy_sha256,
+        independent_junit_path=args.independent_junit,
+        independent_pytest_exit_code=independent_exit,
     )
+    result["independent_pytest_output_tail"] = independent_output
     print(json.dumps(result, sort_keys=True))
     return 0
 
