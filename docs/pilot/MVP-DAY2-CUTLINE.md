@@ -42,3 +42,22 @@ the two-host gate green based on the loopback journey.
 This is a cut-line candidate only and is not merged into `main`. Do not tag
 it green until Linux CI, restart persistence, signature-tamper checks,
 concurrent claim, 3x lease-expiry and UI smoke gates pass.
+
+## Native Go CLI cutline
+
+The native Go CLI now includes these MVP pilot commands:
+
+- `workflo run trigger`: reads the current project policy from the control plane,
+  verifies its canonical digest and repository pin, then submits with a stable
+  idempotency key. Admission is not execution or a QA pass.
+- `workflo worker up`: starts an operator-provisioned, already-enrolled graph
+  worker in watch mode. It does not enroll a runner, install dependencies or
+  provision KVM.
+- `workflo receipt inspect`: verifies the Ed25519 signature of a
+  `workflo.probe-receipt.v1` envelope and prints receipt authenticity separately
+  from `VERIFIED`, `UNVERIFIED` or `INCONCLUSIVE` assurance status.
+
+These command implementations remain subject to the native Go test, vet,
+formatting and supported-target CI matrix. They do not satisfy the physical
+two-host failover qualification, and the demo's ephemeral receipt key is not
+a production trust root.
