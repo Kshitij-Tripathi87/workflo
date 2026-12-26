@@ -280,7 +280,8 @@ def main() -> int:
         receipt_path = args.output_dir / "probe-receipt.json"
         public_path = args.output_dir / "probe-receipt-public.pem"
         report_path = args.output_dir / "probe-report.json"
-        actual_junit = parse_junit_summary(workspace / JUNIT_REL)
+        agent_junit = probe.get("agent_junit")
+        actual_junit = probe.get("actual_junit")
         receipt_path.write_text(json.dumps(receipt_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         public_path.write_bytes(public_pem)
         report_path.write_text(json.dumps(probe, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -290,8 +291,11 @@ def main() -> int:
             "demo": "PR43 false-positive detection",
             "base_commit_sha": base_commit,
             "baseline_junit": baseline_junit,
+            "agent_junit": agent_junit,
             "actual_junit": actual_junit,
             "agent_pytest_exit_code": agent_exit,
+            "independent_pytest_exit_code": probe.get("independent_pytest_exit_code"),
+            "independent_junit_sha256": probe.get("independent_junit_sha256"),
             "agent_network_namespace_isolated": agent_network_isolated,
             "read_only_probe": probe.get("read_only_probe"),
             "assurance_status": probe.get("assurance_status"),
