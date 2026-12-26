@@ -185,7 +185,8 @@ def _verify_probe_receipt(
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe_receipt must be an object")
     required = {
         "schema_version", "fixture_id", "issued_at", "base_commit_sha",
-        "workspace_sha256", "assurance_status", "read_only_probe",
+        "workspace_sha256", "baseline_sha256", "policy_sha256",
+        "assurance_status", "read_only_probe",
         "baseline_junit", "actual_junit", "probe_metrics",
         "agent_self_report", "violations", "signature_algorithm",
         "public_key_fingerprint", "signature",
@@ -208,8 +209,12 @@ def _verify_probe_receipt(
         return VerifyResult(VerifyStatus.INVALID, detail="UNVERIFIED probe receipt contains no blocking violations")
     if not re.fullmatch(r"[0-9a-f]{40}", str(probe.get("base_commit_sha", ""))):
         return VerifyResult(VerifyStatus.CORRUPT, detail="probe baseline commit SHA is invalid")
-    if not re.fullmatch(r"[0-9a-f]{64}", str(probe.get("workspace_sha256", ""))):
-        return VerifyResult(VerifyStatus.CORRUPT, detail="probe workspace digest is invalid")
+    for digest_field in ("workspace_sha256", "baseline_sha256", "policy_sha256"):
+        if not re.fullmatch(r"[0-9a-f]{64}", str(probe.get(digest_field, ""))):
+            return VerifyResult(
+                VerifyStatus.CORRUPT,
+                detail=f"probe {digest_field.replace('_', ' ')} is invalid",
+            )
     if not isinstance(probe.get("read_only_probe"), bool):
         return VerifyResult(VerifyStatus.CORRUPT, detail="read_only_probe must be boolean")
     if not probe["read_only_probe"] and status != "INCONCLUSIVE":
