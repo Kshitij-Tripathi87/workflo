@@ -234,9 +234,18 @@ def test_two_host_workflow_gates_both_self_hosted_jobs() -> None:
     )
     workflow = workflow_path.read_text(encoding="utf-8")
     assert workflow.count("environment: two-host-qualification") == 2
+    assert workflow.count("WORKFLO_TWO_HOST_ENV_GUARD: ${{ secrets.WORKFLO_TWO_HOST_ENV_GUARD }}") == 2
     assert "workflo-host-a" in workflow
     assert "workflo-host-b" in workflow
     assert "verify-host-pair-evidence:" in workflow
+
+    host_b = workflow.split("  standby-host-b:", 1)[1].split("  primary-host-a:", 1)[0]
+    host_a = workflow.split("  primary-host-a:", 1)[1].split("  verify-host-pair-evidence:", 1)[0]
+    for host_job in (host_a, host_b):
+        guard = host_job.index("Fail closed unless protected Environment is provisioned")
+        checkout = host_job.index("uses: actions/checkout@")
+        assert guard < checkout
+        assert 'test "${WORKFLO_TWO_HOST_ENV_GUARD:-}" = "workflo-two-host-qualification-v1"' in host_job
 
 def test_joined_host_reports_reject_short_monotonic_standby_window() -> None:
     primary, standby = valid_host_reports()
