@@ -1,6 +1,13 @@
 name: two-host-failover-qualification
 
 on:
+  # Before this workflow is merged to the default branch, an explicit marker
+  # commit on the candidate branch is the safe opt-in trigger. Do not add the
+  # marker until both physical hosts and their credentials are provisioned.
+  push:
+    branches: ["release/mvp-day2-cutline"]
+    paths:
+      - "scripts/qualification/QUALIFY_TWO_HOSTS"
   workflow_dispatch:
     inputs:
       commit_sha:

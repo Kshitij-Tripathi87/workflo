@@ -101,3 +101,22 @@ host fingerprints or runner IDs.
 The machine-id hash identifies an OS installation, not physical chassis.
 The operator must still verify that the two GitHub runner labels attach to
 different physical hosts (and not two VMs or containers on the same machine).
+
+## Triggering before this workflow reaches the default branch
+
+Because this PR is still draft, the manual Actions `workflow_dispatch` option
+may not be available from the candidate branch until the workflow exists on
+the repository's default branch. Once both self-hosted hosts, labels, runner
+keys and the shared token are fully provisioned, opt in from the candidate
+branch by adding the marker file:
+
+```sh
+mkdir -p scripts/qualification
+touch scripts/qualification/QUALIFY_TWO_HOSTS
+git add scripts/qualification/QUALIFY_TWO_HOSTS
+git commit -m "test(qualification): run physical two-host failover"
+git push
+```
+
+Only that marker path triggers the push-based qualification. Do not create it
+until Host A and Host B are ready; it starts the two self-hosted jobs.
