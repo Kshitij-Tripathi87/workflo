@@ -7,7 +7,6 @@ import asyncio
 import hashlib
 import json
 import os
-import platform
 import re
 import sys
 import time
@@ -75,7 +74,6 @@ async def main_async(seconds: int) -> dict:
         "standby_runner_id": runner_id,
         "primary_host_id": primary_host,
         "primary_runner_id": primary_runner,
-        "machine_hostname": platform.node(),
         "worker_mode": "continuous graph watch",
         "qualification_boundary": (
             "The local machine-id hash detects an OS machine identity. "
