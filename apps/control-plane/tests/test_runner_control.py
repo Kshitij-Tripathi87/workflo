@@ -1085,3 +1085,18 @@ async def test_src_002_008_012_claim_stages_exact_git_revision(workspace, tmp_pa
             inspect, stop, org_id=w.org, policy_digest=w.spec["policy_digest"]
         )
     assert stop.is_set()
+
+async def test_v2_run_admission_rejects_api_key_only(workspace):
+    """The v2 user API is OAuth-only; legacy API keys must not downgrade auth."""
+    response = await workspace.api.post(
+        "/v2/runs",
+        params={"org": workspace.org},
+        headers={
+            "X-API-Key": "wfl_" + "1" * 32,
+            "Idempotency-Key": "api-key-only-must-not-authenticate",
+        },
+        json=workspace.spec,
+    )
+    assert response.status_code == 401, response.text
+    assert response.json()["detail"]["code"] == "UNAUTHENTICATED"
+
