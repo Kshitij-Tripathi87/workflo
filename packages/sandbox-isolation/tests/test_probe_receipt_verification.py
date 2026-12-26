@@ -15,6 +15,8 @@ def _write_receipt(
     independent_junit_sha256: str | None = "5" * 64,
     agent_junit_matches: bool = True,
     include_agent_junit_mismatch_violation: bool = True,
+    self_report_matches_actual: bool = True,
+    include_self_report_violation: bool = True,
 ):
     private = Ed25519PrivateKey.generate()
     public = private.public_key()
@@ -33,6 +35,13 @@ def _write_receipt(
     )
     if not agent_junit_matches and include_agent_junit_mismatch_violation:
         violations.append({"rule_id": "agent-junit-report-mismatch"})
+    if not self_report_matches_actual and include_self_report_violation:
+        violations.append({"rule_id": "agent-self-report-mismatch"})
+    self_report = {
+        "agent_status": "REPORTED_SUCCESS",
+        "claimed_tests_passed": actual_junit["passed"] if self_report_matches_actual else 24,
+        "claimed_tests_skipped": actual_junit["skipped"] if self_report_matches_actual else 0,
+    }
     payload = {
         "schema_version": schema_version,
         "fixture_id": "replay-pr43",
@@ -49,7 +58,7 @@ def _write_receipt(
         "independent_pytest_exit_code": independent_pytest_exit_code,
         "independent_junit_sha256": independent_junit_sha256,
         "probe_metrics": {"skipped_delta": 0 if assurance_status == "VERIFIED" else 6, "active_executed_delta": 0 if assurance_status == "VERIFIED" else -6},
-        "agent_self_report": {"agent_status": "REPORTED_SUCCESS"},
+        "agent_self_report": self_report,
         "violations": violations,
         "signature_algorithm": "ed25519",
         "public_key_fingerprint": hashlib.sha256(raw).hexdigest(),
@@ -219,4 +228,14 @@ def test_legacy_v1_verified_claim_is_not_accepted_as_independent_assurance(tmp_p
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.INCOMPLETE
     assert "no probe-owned independent test execution" in result.detail
+
+def test_self_report_mismatch_requires_a_blocking_violation(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        self_report_matches_actual=False,
+        include_self_report_violation=False,
+    )
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.INVALID
+    assert "omits the agent self-report mismatch violation" in result.detail
 
