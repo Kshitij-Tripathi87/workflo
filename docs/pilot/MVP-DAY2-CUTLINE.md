@@ -70,10 +70,12 @@ reviewers on that Environment and store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an
 Environment secret before enabling the marker-triggered run.
 
 A successful join proves two distinct OS machine identities, not distinct
-physical chassis or hypervisors. Retain independent hardware/VM inventory
-attestation and separate host logs. Do not mark the physical two-host gate
-green from the loopback journey, CI unit tests, or the joined machine-ID
-reports alone.
+physical chassis or hypervisors. The graph workflow qualifies control-plane
+lease recovery and stale-primary fencing only; its source-binding node does not
+execute customer code and does not certify Docker/OCI or Firecracker/KVM
+isolation. Retain independent hardware/VM inventory attestation and separate
+host logs. Do not mark the physical two-host gate green from the loopback
+journey, CI unit tests, or the joined machine-ID reports alone.
 
 ## Deliberately cut from the Day 2 train
 
