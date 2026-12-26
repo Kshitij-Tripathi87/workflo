@@ -1129,3 +1129,95 @@ Decision evidence digest:
 ~~~
 
 **Default final decision is NO-GO until every required item is evidenced and signed.**
+
+
+---
+
+## 8. Commercial and general-availability readiness (G15)
+
+This gate applies before public self-service signup or paid general availability. It is not a reason to invent billing features in the engineering pilot before the product owner has approved pricing, customer terms and the target markets.
+
+**Work**
+- Approve the target customer, packaging, pricing metric and usage limits.
+- Make entitlements authoritative in the backend; the frontend never grants paid capability.
+- Select one supported payment provider for the initial markets.
+- Create payment orders server-side using plan/price records, not browser-supplied amounts.
+- Verify provider signatures; process webhooks idempotently with event IDs, replay protection and out-of-order handling.
+- Implement subscription state, grace periods, cancellation, upgrades/downgrades, refunds, invoices and payment failure paths.
+- Reconcile provider transactions against the internal ledger; support delayed, duplicated and missing webhook delivery.
+- Publish reviewed Terms, Privacy Notice, acceptable-use rules, cancellation/refund terms, and DPA/SLA/subprocessor material where applicable.
+- Define customer onboarding, support intake, escalation, account suspension, data export/deletion and customer communications.
+- Have qualified tax/legal reviewers approve the jurisdictions and transaction treatment before accepting payment.
+
+**Tests**
+- successful, failed, abandoned and delayed checkout;
+- forged browser success redirect cannot grant entitlements;
+- invalid signature, duplicate, replayed and out-of-order webhook;
+- payment success followed by delayed/missing webhook and reconciliation;
+- renewal failure, grace, cancellation, plan change and refund;
+- tenant cannot read or alter another tenant's invoices, payment methods, usage or entitlements;
+- usage cap and hard-stop behaviour under concurrent requests;
+- invoice/tax calculation and export against approved accounting requirements;
+- account closure, data export/deletion and contract/support flows.
+
+**Exit**
+- The exact pricing, entitlement and payment state machines are approved.
+- Provider sandbox and reconciliation suites pass, and production webhook secrets are stored/rotated through the approved secret system.
+- Customer-facing legal documents and tax/accounting treatment have been reviewed by qualified professionals.
+- Support and incident ownership are staffed for the public release.
+
+An invite-only, non-self-service technical pilot may use a separately approved contract and manual invoicing process. That does not count as payment-system acceptance or public GA.
+
+---
+
+## 9. Re-audit addendum — 26 December 2026
+
+This is a source-and-GitHub-state recheck, not a substitute for executing the full Test Execution Runbook. It updates the December 14 planning snapshot only where the exact evidence below is available.
+
+### 9.1 Candidate and CI snapshot
+
+- The main branch was observed at 1f3b31f158abef29e2a0ea2b3198d86c29e3c748 on 26 December 2026.
+- The GitHub push workflows associated with that exact main commit returned success for Workflo QA, Security Scan, workflo CLI, linux-gate, Architecture Review, Worker Engine CI, CD and CI.
+- This is a CI result only. It does not establish that the deployed production topology, KVM fleet, signer custody, restore process or public-beta scope has passed.
+- PR #167 (release/mvp-day2-cutline) is still open and draft at the observed branch head 07c4598bb920465ddd93bec67785762eb18d0e07. Its PR description still lists the two-physical-host failover, three consecutive lease-expiry recoveries, hard-restart persistence, tamper/concurrent-claim and other qualification checks as required before merge. Do not infer completion from PR comments that refer to a different candidate SHA.
+- PR #161 (planner credential/gateway privacy) is open and unmerged at the observed head 9391dd7193ab1a6166c5dabb9e67c6ab21f645c0. Its privacy improvements must not be treated as part of main until merged and revalidated.
+
+### 9.2 Rechecked implementation strengths
+
+- The control plane has a fail-closed production startup guard for JWT strength, RLS enablement, credential encryption availability, durable dispatcher mode, idempotency keys, assignment signing material, login-proxy keys/peers and shared Redis configuration.
+- PostgreSQL startup verification checks that the runtime role is not superuser/BYPASSRLS, is not the owner of protected tables, and that required RLS/FORCE-RLS tables and policies exist.
+- The shared schema contains canonical receipt v5 / DSSE contracts; production trust still requires separate key custody and independent evidence validation.
+- The current CI result is green on main, but the complete release gates remain platform- and environment-specific.
+
+### 9.3 Rechecked blockers and limits
+
+| Area | Current observation | Release disposition |
+|---|---|---|
+| Hostile dependency preparation | packages/sandbox-runtime/src/sandbox_runtime/deps.py on main still called host-side pip install and npm ci without disabling lifecycle scripts. This branch changes pip to binary-wheel-only download and npm to --ignore-scripts, and binds cache file names into its digest. | Critical mitigation proposed on security/host-safe-dependency-prefetch-20261226; must pass its tests and review. This does not yet implement a complete isolated dependency-build stage. |
+| Test-result truth | The generic sandbox test path reads pytest-report.json from a guest-writable artifact bind. A guest-produced report is not independent proof of the tests that actually ran. | Open critical trust-boundary work. A signature over this report does not make its contents true. |
+| Zero-test / malformed-result semantics | The current test-result parser initializes counts to zero and must be checked end-to-end for every missing, empty, malformed, timed-out and interrupted report. | No QA pass until an independent, valid report and required test-count invariants are demonstrated. |
+| Runner failover | PR #167 is a draft candidate. Its PR description requires two physically separate hosts and distinct runner keys; the existing local graph journey is not that qualification. | Open; do not market same-machine workers as cross-host failover. |
+| Receipt trust | Receipt v5 and DSSE structures exist. The local development receipt implementation explicitly uses a file-dev signer. | Production signer custody, trust-root publication/rotation/revocation and clean-machine offline verification remain open. |
+| Key management | The control-plane envelope implementation in this build exposes StaticKEKProvider; availability_error rejects other KEK providers as unavailable. | No KMS/HSM-backed KEK is implemented in this build; static environment key is not a substitute for the planned production key service. |
+| Infrastructure as code | infra/terraform/main.tf describes itself as a starter template. It currently sets RDS skip_final_snapshot = true and does not define the complete private network, security-group, backup/PITR, encryption, access-block and recovery topology required by Section 2. | Do not apply this file as production infrastructure. Complete and review an approved provider/region design first. |
+| Local Compose | Root docker-compose.yml is a local dependency stack with static development credentials and host-published DB/Redis/MinIO ports. | Development only; never expose it as the production deployment topology. |
+| Commercial launch | No billing/payment/subscription implementation was found in the current control-plane route/service tree during this recheck. | Not a technical-pilot blocker if explicitly out of scope and contracted separately; G15 is mandatory before paid self-service GA. |
+| Legal/business operations | This recheck did not find an approved customer-facing Terms/Privacy/DPA/SLA and tax/accounting package tied to a chosen launch market. | Open for customer launch; obtain qualified review rather than treating engineering docs as legal approval. |
+| Deployment and recovery | A deployable production topology, production-like API image boot, live restore, RPO/RTO rehearsal and monitored incident escalation were not exercised in this session. | Open; no deployment/operations gate is claimed accepted. |
+
+### 9.4 Release decision
+
+**Status remains NO-GO for production and public beta.** The current main CI pass is useful evidence, not a release authorization. PR #167 is a separate draft MVP cut-line, not a production release. The dependency-preparation change in this branch addresses one critical host-execution path only.
+
+The next release work must remain ordered by trust impact:
+
+1. Close host execution and dependency-preparation risks; test and review the generic test-result path so guest-controlled output cannot yield QA pass.
+2. Close zero-test, malformed-report, timeout, cancellation and stale-result semantics with adversarial fixtures.
+3. Complete the two-physical-host runner qualification and hard-restart / lease-expiry recovery.
+4. Replace development/ephemeral signing with an approved production key service and independent offline verifier.
+5. Qualify the strict Firecracker/KVM boundary on authorized physical infrastructure; Docker and bwrap remain development/CI evidence.
+6. Complete real PostgreSQL tenant/RLS, production secret delivery, API-image deployment, private infrastructure, backup/restore, alerts and incident rehearsal.
+7. Complete independent security/privacy review and approve the public-beta feature manifest.
+8. Complete G15 before paid self-service GA.
+
+Every subsequent status change must cite the exact candidate SHA, environment, command/workflow, pass/fail/skip/NOT_RUN counts, evidence digest and reviewer disposition. No checklist percentage overrides a failed mandatory gate.
