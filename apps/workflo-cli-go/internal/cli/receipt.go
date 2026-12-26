@@ -174,7 +174,6 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 			return result, fmt.Errorf("bad independent JUnit digest")
 		}
 		exitNumber, exitOK := probe["independent_pytest_exit_code"].(json.Number)
-		assurance, _ := probe["assurance_status"].(string)
 		var exitCode int64
 		if !exitOK {
 			if assurance != "INCONCLUSIVE" || probe["independent_pytest_exit_code"] != nil {
