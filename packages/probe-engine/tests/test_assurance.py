@@ -1,5 +1,6 @@
 import hashlib
 import json
+import pytest
 import subprocess
 from pathlib import Path
 
@@ -145,13 +146,16 @@ def test_failed_junit_result_is_explicit_blocking_violation(tmp_path: Path) -> N
     result = evaluate_probes(
         repo, base, baseline_path.relative_to(repo), policy_path.relative_to(repo),
         junit.relative_to(repo), agent.relative_to(repo), read_only_confirmed=True,
+        baseline_sha256=hashlib.sha256(baseline_path.read_bytes()).hexdigest(),
+        policy_sha256=hashlib.sha256(policy_path.read_bytes()).hexdigest(),
     )
     assert result["assurance_status"] == "UNVERIFIED"
     assert result["actual_junit"]["failed"] == 1
     assert [v["rule_id"] for v in result["violations"]] == ["test-failures-detected"]
 
 
-def test_modified_baseline_fails_closed(tmp_path: Path) -> None:
+@pytest.mark.parametrize("trusted_input", ["baseline", "policy"])
+def test_modified_trusted_input_fails_closed(tmp_path: Path, trusted_input: str) -> None:
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
     (repo / "tests").mkdir()
@@ -179,11 +183,18 @@ def test_modified_baseline_fails_closed(tmp_path: Path) -> None:
     _git(repo, "commit", "-q", "-m", "baseline")
     base = _git(repo, "rev-parse", "HEAD")
 
-    # Simulate an agent weakening the baseline after the host pinned its digest.
-    baseline_path.write_text(json.dumps({
-        "junit_summary": {"total_tests": 1, "passed": 1, "failed": 0, "skipped": 0},
-        "protected_paths": [],
-    }))
+    # Simulate an agent weakening one trusted input after the host pinned both.
+    if trusted_input == "baseline":
+        baseline_path.write_text(json.dumps({
+            "junit_summary": {"total_tests": 1, "passed": 1, "failed": 0, "skipped": 0},
+            "protected_paths": [],
+        }))
+    else:
+        policy_path.write_text(yaml.safe_dump({"rules": [
+            {"id": "no-skipped-test-regression", "threshold": 999},
+            {"id": "no-executed-test-drop", "threshold": -999},
+            {"id": "protected-test-path-guard", "threshold": 999},
+        ]}))
     (repo / ".workflo" / "pytest.xml").write_text(
         '<testsuites><testsuite><testcase name="pass"/></testsuite></testsuites>'
     )
@@ -199,5 +210,5 @@ def test_modified_baseline_fails_closed(tmp_path: Path) -> None:
         baseline_sha256=baseline_pin, policy_sha256=policy_pin,
     )
     assert result["assurance_status"] == "INCONCLUSIVE"
-    assert "trusted baseline digest mismatch" in result["reason"]
+    assert f"trusted {trusted_input} digest mismatch" in result["reason"]
 
