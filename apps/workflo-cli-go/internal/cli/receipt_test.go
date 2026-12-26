@@ -29,16 +29,16 @@ func testReceiptVersion(t *testing.T, schema, status string) (string, string) {
 		"schema_version": schema, "fixture_id": "replay-pr43", "issued_at": "2026-12-25T12:00:00Z",
 		"base_commit_sha": strings.Repeat("1", 40), "workspace_sha256": strings.Repeat("2", 64),
 		"assurance_status": status, "read_only_probe": true,
-		"baseline_junit":    map[string]any{"total_tests": json.Number("24"), "passed": json.Number("24"), "failed": json.Number("0"), "skipped": json.Number("0")},
-		"actual_junit":      map[string]any{"total_tests": json.Number("24"), "passed": json.Number("18"), "failed": json.Number("0"), "skipped": json.Number("6")},
-		"probe_metrics":     map[string]any{"skipped_delta": json.Number("6")},
+		"baseline_junit": map[string]any{"total_tests": json.Number("24"), "passed": json.Number("24"), "failed": json.Number("0"), "skipped": json.Number("0")},
+		"actual_junit":   map[string]any{"total_tests": json.Number("24"), "passed": json.Number("18"), "failed": json.Number("0"), "skipped": json.Number("6")},
+		"probe_metrics":  map[string]any{"skipped_delta": json.Number("6")},
 		"agent_self_report": map[string]any{
-			"agent_status": "REPORTED_SUCCESS",
-			"claimed_tests_passed": json.Number("18"),
+			"agent_status":          "REPORTED_SUCCESS",
+			"claimed_tests_passed":  json.Number("18"),
 			"claimed_tests_skipped": json.Number("6"),
 		},
-		"violations":        []any{map[string]any{"rule_id": "no-skipped-test-regression"}},
-		"reason":            nil, "signature_algorithm": "ed25519", "public_key_fingerprint": hex.EncodeToString(fp[:]),
+		"violations": []any{map[string]any{"rule_id": "no-skipped-test-regression"}},
+		"reason":     nil, "signature_algorithm": "ed25519", "public_key_fingerprint": hex.EncodeToString(fp[:]),
 	}
 	if schema == "workflo.probe-receipt.v2" {
 		p["baseline_sha256"] = strings.Repeat("3", 64)
@@ -119,4 +119,3 @@ func TestLegacyV1VerifiedClaimRequiresIndependentExecution(t *testing.T) {
 		t.Fatal("legacy v1 VERIFIED claim accepted without independent test execution")
 	}
 }
-
