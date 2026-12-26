@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,16 @@ def verify_reports(
         raise RuntimeError("primary report must contain exactly three successful cycles")
     if standby.get("standby_worker_window") != "completed":
         raise RuntimeError("standby worker window did not complete")
+    try:
+        started_at = datetime.fromisoformat(str(standby["started_at"]).replace("Z", "+00:00"))
+        completed_at = datetime.fromisoformat(str(standby["completed_at"]).replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("standby worker timestamps are missing or invalid") from exc
+    if started_at.tzinfo is None or completed_at.tzinfo is None:
+        raise RuntimeError("standby worker timestamps must include a timezone")
+    actual_window_seconds = (completed_at - started_at).total_seconds()
+    if standby.get("duration_seconds") != 420 or actual_window_seconds < 400:
+        raise RuntimeError("standby worker did not remain active for the required 420-second window")
 
     primary_host = primary.get("primary_machine_fingerprint")
     primary_configured = primary.get("primary_host_id")
