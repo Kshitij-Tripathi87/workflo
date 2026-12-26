@@ -1,9 +1,12 @@
 from __future__ import annotations
+
 import hashlib
 import json
 from pathlib import Path
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from sandbox_isolation.verify_receipts import VerifyStatus, verify_receipt
 
 
