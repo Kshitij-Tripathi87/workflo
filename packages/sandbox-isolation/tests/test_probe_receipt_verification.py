@@ -10,6 +10,7 @@ from sandbox_isolation.verify_receipts import VerifyStatus, verify_receipt
 def _write_receipt(
     tmp_path: Path, *, failed: int = 0, include_failed_violation: bool = True,
     assurance_status: str = "UNVERIFIED", read_only_probe: bool = True,
+    schema_version: str = "workflo.probe-receipt.v2",
     independent_pytest_exit_code: int | None = 0,
     independent_junit_sha256: str | None = "5" * 64,
     agent_junit_matches: bool = True,
@@ -33,7 +34,7 @@ def _write_receipt(
     if not agent_junit_matches and include_agent_junit_mismatch_violation:
         violations.append({"rule_id": "agent-junit-report-mismatch"})
     payload = {
-        "schema_version": "workflo.probe-receipt.v1",
+        "schema_version": schema_version,
         "fixture_id": "replay-pr43",
         "issued_at": "2026-12-25T12:00:00+00:00",
         "base_commit_sha": "1" * 40,
@@ -159,4 +160,63 @@ def test_agent_junit_mismatch_requires_a_blocking_violation(tmp_path: Path):
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.INVALID
     assert "omits the agent-JUnit mismatch violation" in result.detail
+
+def test_legacy_v1_unverified_receipt_remains_verifiable(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        schema_version="workflo.probe-receipt.v1",
+    )
+    document = json.loads(receipt.read_text())
+    payload = document["probe_receipt"]
+    for field in (
+        "baseline_sha256", "policy_sha256", "agent_junit",
+        "independent_pytest_exit_code", "independent_junit_sha256",
+    ):
+        payload.pop(field)
+    payload.pop("signature")
+    # Re-sign the legacy shape to model a historical v1 producer.
+    private = Ed25519PrivateKey.generate()
+    public = private.public_key()
+    raw = public.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
+    payload["public_key_fingerprint"] = hashlib.sha256(raw).hexdigest()
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    payload["signature"] = private.sign(canonical).hex()
+    receipt.write_text(json.dumps(document))
+    pub.write_bytes(public.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ))
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.VALID
+    assert "assurance_status=UNVERIFIED" in result.detail
+
+
+def test_legacy_v1_verified_claim_is_not_accepted_as_independent_assurance(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        assurance_status="VERIFIED",
+        schema_version="workflo.probe-receipt.v1",
+    )
+    document = json.loads(receipt.read_text())
+    payload = document["probe_receipt"]
+    for field in (
+        "baseline_sha256", "policy_sha256", "agent_junit",
+        "independent_pytest_exit_code", "independent_junit_sha256",
+    ):
+        payload.pop(field)
+    payload.pop("signature")
+    private = Ed25519PrivateKey.generate()
+    public = private.public_key()
+    raw = public.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
+    payload["public_key_fingerprint"] = hashlib.sha256(raw).hexdigest()
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    payload["signature"] = private.sign(canonical).hex()
+    receipt.write_text(json.dumps(document))
+    pub.write_bytes(public.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ))
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.INCOMPLETE
+    assert "no probe-owned independent test execution" in result.detail
 
