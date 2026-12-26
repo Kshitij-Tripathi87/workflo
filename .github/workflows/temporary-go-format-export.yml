@@ -8,7 +8,7 @@ on:
       - ".github/workflows/temporary-go-format-export.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   format-and-export:
@@ -29,6 +29,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/formatted-native-cli"
           cp -R cmd internal "$RUNNER_TEMP/formatted-native-cli/"
           find "$RUNNER_TEMP/formatted-native-cli" -type f -name '*.go' -print
+      - name: Commit gofmt-normalized native CLI sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- apps/workflo-cli-go/cmd apps/workflo-cli-go/internal; then
+            echo "Native CLI Go files already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/workflo-cli-go/cmd apps/workflo-cli-go/internal
+          git commit -m "style(cli): format native CLI Go sources"
+          git push origin HEAD:release/mvp-day2-cutline
       - name: Upload normalized Go sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
