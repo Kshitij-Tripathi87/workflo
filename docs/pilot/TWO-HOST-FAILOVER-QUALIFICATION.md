@@ -4,6 +4,12 @@ This workflow is an operator-run qualification, not an automatic claim of
 cross-host support. It must be configured against two separately provisioned
 Linux physical machines and a reachable HTTPS Control Plane.
 
+**Scope boundary:** the test uses a one-node `source-binding` graph to qualify
+Control Plane lease recovery, standby claim generation, and stale-primary
+fencing across two hosts. It does not execute repository tests or customer code,
+and it does not qualify the Docker/OCI or Firecracker/KVM sandbox boundary.
+Keep those as separate execution-isolation gates.
+
 ## Host enrollment and runner labels
 
 Provision two distinct self-hosted GitHub Actions runners:
