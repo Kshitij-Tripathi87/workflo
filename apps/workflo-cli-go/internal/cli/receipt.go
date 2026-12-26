@@ -1,99 +1,220 @@
 package cli
 
 import (
- "bytes"
- "crypto/ed25519"
- "crypto/sha256"
- "crypto/x509"
- "encoding/hex"
- "encoding/json"
- "encoding/pem"
- "fmt"
- "io"
- "os"
- "path/filepath"
- "regexp"
- "strings"
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 )
 
 var (
- receiptSHA40=regexp.MustCompile(`^[0-9a-f]{40}$`)
- receiptSHA64=regexp.MustCompile(`^[0-9a-f]{64}$`)
- receiptSig=regexp.MustCompile(`^[0-9a-f]{128}$`)
+	receiptSHA40 = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	receiptSHA64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	receiptSig   = regexp.MustCompile(`^[0-9a-f]{128}$`)
 )
 
 type probeReceiptInspection struct {
- AssuranceStatus string
- FixtureID string
- BaseCommitSHA string
- ReadOnlyProbe bool
- ViolationCount int
+	AssuranceStatus string
+	FixtureID       string
+	BaseCommitSHA   string
+	ReadOnlyProbe   bool
+	ViolationCount  int
 }
 
-func runReceipt(args []string,out,errOut io.Writer) int {
- if len(args)==1 && (args[0]=="--help"||args[0]=="-h") || len(args)==2 && args[0]=="inspect" && (args[1]=="--help"||args[1]=="-h") {
-  _,err:=fmt.Fprint(out,"Usage: workflo receipt inspect <probe-receipt.json> --pubkey <Ed25519-public-key.pem>\n\nInspects workflo.probe-receipt.v1. A VALID signature authenticates the report envelope; it does not prove the application or release is correct.\n")
-  if err!=nil {fmt.Fprintln(errOut,"error: could not write receipt help");return 6};return 0
- }
- if len(args)==0||args[0]!="inspect" {fmt.Fprintln(errOut,"error: use workflo receipt inspect");return ConfigurationError}
- var receiptPath,keyPath string
- for i:=1;i<len(args);i++ {
-  switch args[i] {
-  case "--pubkey":
-   if keyPath!=""||i+1>=len(args)||strings.HasPrefix(args[i+1],"--"){fmt.Fprintln(errOut,"error: receipt inspect requires one --pubkey path");return ConfigurationError}
-   i++;keyPath=args[i]
-  default:
-   if strings.HasPrefix(args[i],"--")||receiptPath!="" {fmt.Fprintln(errOut,"error: invalid receipt inspect options");return ConfigurationError}
-   receiptPath=args[i]
-  }
- }
- if receiptPath==""||keyPath=="" {fmt.Fprintln(errOut,"error: receipt inspect requires a receipt file and --pubkey");return ConfigurationError}
- report,err:=inspectProbeReceipt(receiptPath,keyPath)
- if err!=nil {fmt.Fprintln(errOut,"error: receipt integrity or schema verification failed");return 1}
- if _,err:=fmt.Fprintf(out,"RECEIPT AUTHENTICITY: VALID (Ed25519 signature verified)\nASSURANCE STATUS: %s\nFixture: %s\nBase commit: %s\nRead-only probe: %t\nViolations: %d\n\nVALID authenticates the signed report, not the application or release.\n",report.AssuranceStatus,report.FixtureID,report.BaseCommitSHA,report.ReadOnlyProbe,report.ViolationCount);err!=nil {fmt.Fprintln(errOut,"error: could not write receipt inspection");return 6}
- return 0
+func runReceipt(args []string, out, errOut io.Writer) int {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") || len(args) == 2 && args[0] == "inspect" && (args[1] == "--help" || args[1] == "-h") {
+		_, err := fmt.Fprint(out, "Usage: workflo receipt inspect <probe-receipt.json> --pubkey <Ed25519-public-key.pem>\n\nInspects workflo.probe-receipt.v1. A VALID signature authenticates the report envelope; it does not prove the application or release is correct.\n")
+		if err != nil {
+			fmt.Fprintln(errOut, "error: could not write receipt help")
+			return 6
+		}
+		return 0
+	}
+	if len(args) == 0 || args[0] != "inspect" {
+		fmt.Fprintln(errOut, "error: use workflo receipt inspect")
+		return ConfigurationError
+	}
+	var receiptPath, keyPath string
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--pubkey":
+			if keyPath != "" || i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
+				fmt.Fprintln(errOut, "error: receipt inspect requires one --pubkey path")
+				return ConfigurationError
+			}
+			i++
+			keyPath = args[i]
+		default:
+			if strings.HasPrefix(args[i], "--") || receiptPath != "" {
+				fmt.Fprintln(errOut, "error: invalid receipt inspect options")
+				return ConfigurationError
+			}
+			receiptPath = args[i]
+		}
+	}
+	if receiptPath == "" || keyPath == "" {
+		fmt.Fprintln(errOut, "error: receipt inspect requires a receipt file and --pubkey")
+		return ConfigurationError
+	}
+	report, err := inspectProbeReceipt(receiptPath, keyPath)
+	if err != nil {
+		fmt.Fprintln(errOut, "error: receipt integrity or schema verification failed")
+		return 1
+	}
+	if _, err := fmt.Fprintf(out, "RECEIPT AUTHENTICITY: VALID (Ed25519 signature verified)\nASSURANCE STATUS: %s\nFixture: %s\nBase commit: %s\nRead-only probe: %t\nViolations: %d\n\nVALID authenticates the signed report, not the application or release.\n", report.AssuranceStatus, report.FixtureID, report.BaseCommitSHA, report.ReadOnlyProbe, report.ViolationCount); err != nil {
+		fmt.Fprintln(errOut, "error: could not write receipt inspection")
+		return 6
+	}
+	return 0
 }
 
-func inspectProbeReceipt(receiptPath,keyPath string)(probeReceiptInspection,error){
- var result probeReceiptInspection
- receiptBytes,err:=readReceiptFile(receiptPath,4*1024*1024);if err!=nil{return result,err}
- publicBytes,err:=readReceiptFile(keyPath,16*1024);if err!=nil{return result,err}
- dec:=json.NewDecoder(bytes.NewReader(receiptBytes));dec.UseNumber()
- var envelope map[string]any
- if dec.Decode(&envelope)!=nil||dec.Decode(new(any))!=io.EOF{return result,fmt.Errorf("bad receipt JSON")}
- probe,ok:=envelope["probe_receipt"].(map[string]any);if !ok{return result,fmt.Errorf("unsupported receipt")}
- required:=[]string{"schema_version","fixture_id","issued_at","base_commit_sha","workspace_sha256","assurance_status","read_only_probe","baseline_junit","actual_junit","probe_metrics","agent_self_report","violations","signature_algorithm","public_key_fingerprint","signature"}
- for _,k:=range required {if _,ok:=probe[k];!ok{return result,fmt.Errorf("missing field")}}
- str:=func(k string)(string,bool){v,ok:=probe[k].(string);return v,ok}
- schema,ok:=str("schema_version");if !ok||schema!="workflo.probe-receipt.v1"{return result,fmt.Errorf("bad schema")}
- alg,ok:=str("signature_algorithm");if !ok||alg!="ed25519"{return result,fmt.Errorf("bad algorithm")}
- status,ok:=str("assurance_status");if !ok||(status!="VERIFIED"&&status!="UNVERIFIED"&&status!="INCONCLUSIVE"){return result,fmt.Errorf("bad status")}
- fixture,ok:=str("fixture_id");if !ok||fixture==""{return result,fmt.Errorf("bad fixture")}
- base,ok:=str("base_commit_sha");if !ok||!receiptSHA40.MatchString(base){return result,fmt.Errorf("bad base SHA")}
- ws,ok:=str("workspace_sha256");if !ok||!receiptSHA64.MatchString(ws){return result,fmt.Errorf("bad workspace digest")}
- readOnly,ok:=probe["read_only_probe"].(bool);if !ok{return result,fmt.Errorf("bad read-only flag")}
- violations,ok:=probe["violations"].([]any);if !ok{return result,fmt.Errorf("bad violations")}
- if status=="VERIFIED"&&len(violations)>0||status=="UNVERIFIED"&&len(violations)==0{return result,fmt.Errorf("inconsistent assurance")}
- if !readOnly&&status!="INCONCLUSIVE"{return result,fmt.Errorf("probe not read-only")}
- if _,ok:=probe["probe_metrics"].(map[string]any);!ok{return result,fmt.Errorf("bad metrics")}
- if _,ok:=probe["agent_self_report"].(map[string]any);!ok{return result,fmt.Errorf("bad self-report")}
- if status!="INCONCLUSIVE" {if _,ok:=probe["baseline_junit"].(map[string]any);!ok{return result,fmt.Errorf("bad baseline")};if _,ok:=probe["actual_junit"].(map[string]any);!ok{return result,fmt.Errorf("bad actual")}}
- block,_:=pem.Decode(publicBytes);if block==nil{return result,fmt.Errorf("bad PEM")}
- parsed,err:=x509.ParsePKIXPublicKey(block.Bytes);if err!=nil{return result,err}
- pub,ok:=parsed.(ed25519.PublicKey);if !ok||len(pub)!=ed25519.PublicKeySize{return result,fmt.Errorf("not Ed25519")}
- fp:=sha256.Sum256(pub);expected,ok:=str("public_key_fingerprint");if !ok||expected!=hex.EncodeToString(fp[:]){return result,fmt.Errorf("fingerprint mismatch")}
- sigHex,ok:=str("signature");if !ok||!receiptSig.MatchString(sigHex){return result,fmt.Errorf("bad signature")}
- sig,err:=hex.DecodeString(sigHex);if err!=nil{return result,err}
- unsigned:=make(map[string]any,len(probe)-1);for k,v:=range probe{if k!="signature"{unsigned[k]=v}}
- canonical,err:=canonicalJSON(unsigned);if err!=nil||!ed25519.Verify(pub,canonical,sig){return result,fmt.Errorf("signature invalid")}
- return probeReceiptInspection{AssuranceStatus:status,FixtureID:fixture,BaseCommitSHA:base,ReadOnlyProbe:readOnly,ViolationCount:len(violations)},nil
+func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, error) {
+	var result probeReceiptInspection
+	receiptBytes, err := readReceiptFile(receiptPath, 4*1024*1024)
+	if err != nil {
+		return result, err
+	}
+	publicBytes, err := readReceiptFile(keyPath, 16*1024)
+	if err != nil {
+		return result, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(receiptBytes))
+	dec.UseNumber()
+	var envelope map[string]any
+	if dec.Decode(&envelope) != nil || dec.Decode(new(any)) != io.EOF {
+		return result, fmt.Errorf("bad receipt JSON")
+	}
+	probe, ok := envelope["probe_receipt"].(map[string]any)
+	if !ok {
+		return result, fmt.Errorf("unsupported receipt")
+	}
+	required := []string{"schema_version", "fixture_id", "issued_at", "base_commit_sha", "workspace_sha256", "assurance_status", "read_only_probe", "baseline_junit", "actual_junit", "probe_metrics", "agent_self_report", "violations", "signature_algorithm", "public_key_fingerprint", "signature"}
+	for _, k := range required {
+		if _, ok := probe[k]; !ok {
+			return result, fmt.Errorf("missing field")
+		}
+	}
+	str := func(k string) (string, bool) { v, ok := probe[k].(string); return v, ok }
+	schema, ok := str("schema_version")
+	if !ok || schema != "workflo.probe-receipt.v1" {
+		return result, fmt.Errorf("bad schema")
+	}
+	alg, ok := str("signature_algorithm")
+	if !ok || alg != "ed25519" {
+		return result, fmt.Errorf("bad algorithm")
+	}
+	status, ok := str("assurance_status")
+	if !ok || (status != "VERIFIED" && status != "UNVERIFIED" && status != "INCONCLUSIVE") {
+		return result, fmt.Errorf("bad status")
+	}
+	fixture, ok := str("fixture_id")
+	if !ok || fixture == "" {
+		return result, fmt.Errorf("bad fixture")
+	}
+	base, ok := str("base_commit_sha")
+	if !ok || !receiptSHA40.MatchString(base) {
+		return result, fmt.Errorf("bad base SHA")
+	}
+	ws, ok := str("workspace_sha256")
+	if !ok || !receiptSHA64.MatchString(ws) {
+		return result, fmt.Errorf("bad workspace digest")
+	}
+	readOnly, ok := probe["read_only_probe"].(bool)
+	if !ok {
+		return result, fmt.Errorf("bad read-only flag")
+	}
+	violations, ok := probe["violations"].([]any)
+	if !ok {
+		return result, fmt.Errorf("bad violations")
+	}
+	if status == "VERIFIED" && len(violations) > 0 || status == "UNVERIFIED" && len(violations) == 0 {
+		return result, fmt.Errorf("inconsistent assurance")
+	}
+	if !readOnly && status != "INCONCLUSIVE" {
+		return result, fmt.Errorf("probe not read-only")
+	}
+	if _, ok := probe["probe_metrics"].(map[string]any); !ok {
+		return result, fmt.Errorf("bad metrics")
+	}
+	if _, ok := probe["agent_self_report"].(map[string]any); !ok {
+		return result, fmt.Errorf("bad self-report")
+	}
+	if status != "INCONCLUSIVE" {
+		if _, ok := probe["baseline_junit"].(map[string]any); !ok {
+			return result, fmt.Errorf("bad baseline")
+		}
+		if _, ok := probe["actual_junit"].(map[string]any); !ok {
+			return result, fmt.Errorf("bad actual")
+		}
+	}
+	block, _ := pem.Decode(publicBytes)
+	if block == nil {
+		return result, fmt.Errorf("bad PEM")
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return result, err
+	}
+	pub, ok := parsed.(ed25519.PublicKey)
+	if !ok || len(pub) != ed25519.PublicKeySize {
+		return result, fmt.Errorf("not Ed25519")
+	}
+	fp := sha256.Sum256(pub)
+	expected, ok := str("public_key_fingerprint")
+	if !ok || expected != hex.EncodeToString(fp[:]) {
+		return result, fmt.Errorf("fingerprint mismatch")
+	}
+	sigHex, ok := str("signature")
+	if !ok || !receiptSig.MatchString(sigHex) {
+		return result, fmt.Errorf("bad signature")
+	}
+	sig, err := hex.DecodeString(sigHex)
+	if err != nil {
+		return result, err
+	}
+	unsigned := make(map[string]any, len(probe)-1)
+	for k, v := range probe {
+		if k != "signature" {
+			unsigned[k] = v
+		}
+	}
+	canonical, err := canonicalJSON(unsigned)
+	if err != nil || !ed25519.Verify(pub, canonical, sig) {
+		return result, fmt.Errorf("signature invalid")
+	}
+	return probeReceiptInspection{AssuranceStatus: status, FixtureID: fixture, BaseCommitSHA: base, ReadOnlyProbe: readOnly, ViolationCount: len(violations)}, nil
 }
 
-func readReceiptFile(path string,max int64)([]byte,error){
- abs,err:=filepath.Abs(path);if err!=nil{return nil,err}
- resolved,err:=filepath.EvalSymlinks(abs);if err!=nil||resolved!=abs{return nil,fmt.Errorf("unsafe path")}
- f,err:=os.Open(abs);if err!=nil{return nil,err};defer f.Close()
- st,err:=f.Stat();if err!=nil||!st.Mode().IsRegular()||st.Size()<1||st.Size()>max{return nil,fmt.Errorf("unsafe or oversized file")}
- data,err:=io.ReadAll(io.LimitReader(f,max+1));if err!=nil||int64(len(data))>max{return nil,fmt.Errorf("oversized file")}
- return data,nil
+func readReceiptFile(path string, max int64) ([]byte, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil || resolved != abs {
+		return nil, fmt.Errorf("unsafe path")
+	}
+	f, err := os.Open(abs)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() < 1 || st.Size() > max {
+		return nil, fmt.Errorf("unsafe or oversized file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, max+1))
+	if err != nil || int64(len(data)) > max {
+		return nil, fmt.Errorf("oversized file")
+	}
+	return data, nil
 }
