@@ -1,0 +1,22 @@
+{
+  "$id": "https://workflo.dev/schemas/v1/TaskLease.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One runner assignment's identity, expiry, fencing generation and sequence.",
+  "properties": {
+    "attempt_id": {"format": "uuid", "title": "Attempt Id", "type": "string"},
+    "expires_at": {"maxLength": 64, "minLength": 20, "title": "Expires At", "type": "string"},
+    "generation": {"maximum": 3, "minimum": 1, "title": "Generation", "type": "integer"},
+    "heartbeat_seconds": {"const": 15, "default": 15, "title": "Heartbeat Seconds", "type": "integer"},
+    "lease_id": {"format": "uuid", "title": "Lease Id", "type": "string"},
+    "org_id": {"format": "uuid", "title": "Org Id", "type": "string"},
+    "project_id": {"format": "uuid", "title": "Project Id", "type": "string"},
+    "run_id": {"format": "uuid", "title": "Run Id", "type": "string"},
+    "runner_id": {"format": "uuid", "title": "Runner Id", "type": "string"},
+    "schema_version": {"const": "2", "default": "2", "title": "Schema Version", "type": "string"},
+    "sequence": {"maximum": 2147483647, "minimum": 1, "title": "Sequence", "type": "integer"}
+  },
+  "required": ["runner_id", "project_id", "org_id", "run_id", "attempt_id", "lease_id", "generation", "sequence", "expires_at"],
+  "title": "TaskLease",
+  "type": "object"
+}
