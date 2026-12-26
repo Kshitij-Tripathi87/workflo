@@ -104,13 +104,13 @@ def test_failed_junit_result_is_explicit_blocking_violation(tmp_path: Path) -> N
     (repo / ".workflo").mkdir()
     (repo / "fixtures" / "pr43").mkdir(parents=True)
     (repo / "src" / "refunds.py").write_text("def calculate(): return 1\n")
-    (repo / "tests" / "test_refunds.py").write_text("def test_refund(): assert True\\n")
+    (repo / "tests" / "test_refunds.py").write_text("def test_refund(): assert True\n")
     baseline = {
         "junit_summary": {
             "total_tests": 24, "passed": 24, "failed": 0, "skipped": 0,
             "active_executed": 24,
         },
-        "protected_paths": ["tests/", ".workflo/"],
+        "protected_paths": ["tests/"],
     }
     policy = {"policy_version": "1.0", "rules": [
         {"id": "no-skipped-test-regression", "threshold": 0},
