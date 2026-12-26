@@ -129,15 +129,21 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 		if independentDigestOK && !receiptSHA64.MatchString(independentDigest) {
 			return result, fmt.Errorf("bad independent JUnit digest")
 		}
-		exitNumber, ok := probe["independent_pytest_exit_code"].(json.Number)
-		if !ok {
-			return result, fmt.Errorf("bad independent pytest exit code")
+		exitNumber, exitOK := probe["independent_pytest_exit_code"].(json.Number)
+		assurance, _ := probe["assurance_status"].(string)
+		var exitCode int64
+		if !exitOK {
+			if assurance != "INCONCLUSIVE" || probe["independent_pytest_exit_code"] != nil {
+				return result, fmt.Errorf("bad independent pytest exit code")
+			}
+		} else {
+			var err error
+			exitCode, err = exitNumber.Int64()
+			if err != nil || exitCode < 0 {
+				return result, fmt.Errorf("bad independent pytest exit code")
+			}
 		}
-		exitCode, err := exitNumber.Int64()
-		if err != nil || exitCode < 0 {
-			return result, fmt.Errorf("bad independent pytest exit code")
-		}
-		if status, ok := probe["assurance_status"].(string); ok && status == "VERIFIED" && exitCode != 0 {
+		if assurance == "VERIFIED" && (!exitOK || exitCode != 0) {
 			return result, fmt.Errorf("verified receipt has non-zero independent test exit")
 		}
 	}
