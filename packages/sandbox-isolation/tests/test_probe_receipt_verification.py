@@ -7,7 +7,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sandbox_isolation.verify_receipts import VerifyStatus, verify_receipt
 
 
-def _write_receipt(tmp_path: Path, *, failed: int = 0, include_failed_violation: bool = True):
+def _write_receipt(
+    tmp_path: Path, *, failed: int = 0, include_failed_violation: bool = True,
+    assurance_status: str = "UNVERIFIED", read_only_probe: bool = True,
+):
     private = Ed25519PrivateKey.generate()
     public = private.public_key()
     raw = public.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
@@ -20,8 +23,8 @@ def _write_receipt(tmp_path: Path, *, failed: int = 0, include_failed_violation:
         "issued_at": "2026-12-25T12:00:00+00:00",
         "base_commit_sha": "1" * 40,
         "workspace_sha256": "2" * 64,
-        "assurance_status": "UNVERIFIED",
-        "read_only_probe": True,
+        "assurance_status": assurance_status,
+        "read_only_probe": read_only_probe,
         "baseline_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
         "actual_junit": {"total_tests": 24, "passed": 18 - failed, "failed": failed, "skipped": 6, "active_executed": 18},
         "probe_metrics": {"skipped_delta": 6, "active_executed_delta": -6},
@@ -81,4 +84,17 @@ def test_unverified_failed_tests_with_violation_verify_as_authentic(tmp_path: Pa
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.VALID
     assert "assurance_status=UNVERIFIED" in result.detail
+
+
+def test_inconclusive_failed_tests_also_require_explicit_violation(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        failed=1,
+        include_failed_violation=False,
+        assurance_status="INCONCLUSIVE",
+        read_only_probe=False,
+    )
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.INVALID
+    assert "omits the blocking failed-test violation" in result.detail
 
