@@ -51,16 +51,27 @@ test asserts that an API key alone receives 401 on `POST /v2/runs`.
 
 ## Qualification is still required
 
-Run the Linux Control Plane and Worker Engine workflows. Run the standby
-recovery journey three consecutive times. The current
+The Linux Control Plane, Worker Engine/Docker, CLI, dashboard, and
+qualification-harness CI paths have passed on the earlier validated candidate;
+the latest commit remains subject to its own rerun. The current
 `scripts/local_graph_journey.py` uses two worker processes on one machine over
-loopback TLS; it does **not** prove two-physical-host operation. A real
-two-host demonstration requires two independently provisioned machines with
-distinct runner keys connecting to the same control plane.
+loopback TLS; it does **not** prove two-physical-host operation.
 
-Record both host identities and runner IDs, graph ID, lease generations,
-timestamps, the stale-primary rejection, and separate host logs. Do not mark
-the two-host gate green based on the loopback journey.
+The operator-run `two-host-failover-qualification` workflow now checks out one
+explicitly selected commit on all three jobs and requires Host A and Host B
+reports to carry that same commit. Its final join cross-checks machine
+fingerprints, actual/configured runner names, runner IDs, three graph IDs,
+generation-2 observation after lease expiry, stale-primary rejection, and
+Host B's measured watch duration. Both physical-host jobs are gated by the
+`two-host-qualification` GitHub Environment. Configure required independent
+reviewers on that Environment and store `WORKFLO_TWO_HOST_SHARED_TOKEN` as an
+Environment secret before enabling the marker-triggered run.
+
+A successful join proves two distinct OS machine identities, not distinct
+physical chassis or hypervisors. Retain independent hardware/VM inventory
+attestation and separate host logs. Do not mark the physical two-host gate
+green from the loopback journey, CI unit tests, or the joined machine-ID
+reports alone.
 
 ## Deliberately cut from the Day 2 train
 
