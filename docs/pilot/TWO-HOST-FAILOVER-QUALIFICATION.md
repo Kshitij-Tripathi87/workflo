@@ -69,9 +69,17 @@ Each cycle:
 6. Verifies the standby completion, final graph state `completed`, and generation
    2 history.
 
-The report contains run/attempt/graph IDs, both host fingerprints and runner
-IDs, lease expiry, both generations, stale-primary HTTP response and final
-task/graph states. It contains no auth token or private key.
+The primary and standby jobs upload separate evidence reports. A final
+`verify-host-pair-evidence` job downloads both reports and checks the identity
+cross-pins in both directions, distinct host fingerprints and runner IDs,
+three distinct graph IDs, completed standby generation 2, and stale-primary
+403/409 rejection in every cycle. The joined verdict is uploaded as
+`workflo-two-host-pair-verdict`. The workflow cannot pass unless this final
+join job passes.
+
+The reports contain run/attempt/graph IDs, host fingerprints and runner IDs,
+lease expiry, both generations, stale-primary HTTP response and final
+task/graph states. They contain no auth token or private key.
 
 ## Pass criterion
 
