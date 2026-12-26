@@ -11,6 +11,10 @@ dependencies = [
     "sandbox-runtime",
 ]
 
+[project.scripts]
+workflo_supervisor = "workflo_supervisor.daemon:main"
+workflo-supervisor = "workflo_supervisor.daemon:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",

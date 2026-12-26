@@ -1,4 +1,3 @@
-// Package cli implements the limited native pilot client.
 package cli
 
 import (
@@ -8,8 +7,6 @@ import (
 )
 
 const Version = "0.0.0-dev"
-
-// ConfigurationError matches the existing Python CLI's usage/configuration code.
 const ConfigurationError = 5
 
 const help = `workflo — native pilot client (development preview)
@@ -17,23 +14,22 @@ const help = `workflo — native pilot client (development preview)
 Usage: workflo <command>
 
 Commands:
-  auth         Authenticate with the control plane (login, status, logout)
-  doctor       Report readiness; optionally check control-plane health
-  run          Preview a GitHub commit ID with --test --dry-run
-  help         Show this help
-  --version    Show development version and build platform
+  auth                 Authenticate with the control plane (login, status, logout)
+  doctor               Report readiness; optionally check control-plane health
+  run --dry-run ...    Preview a GitHub commit without submitting it
+  run trigger ...      Admit a pinned commit against the project's current policy
+  worker up            Start an already-enrolled graph worker in watch mode
+  receipt inspect ...  Inspect a signed independent-probe receipt
+  help                 Show this help
+  --version            Show development version and build platform
 
-The native CLI supports OAuth device login and an offline run syntax preview.
-Run submission, cancellation, runner enrollment/claims, sandbox execution and
-offline receipt verification are not implemented. Use the existing Python CLI
-for its documented workflows.
+The Go CLI can admit runs, start a pre-enrolled graph worker, and verify the
+integrity of a signed PR43 probe receipt. It does not enroll hosts, provision
+KVM guests, prove cross-host failover, or turn a receipt signature into a QA
+verdict. Worker credentials must be provisioned securely by an operator.
 Authentication refresh credentials are stored only in the native OS vault.
-This development client is not evidence of Firecracker/KVM isolation.
 `
 
-// Run handles only implemented commands. No repository code is executed.
-// Network access occurs only for explicit auth operations or a doctor
-// control-plane health check. Arguments are never echoed in diagnostics.
 func Run(args []string, out, errOut io.Writer) int {
 	if len(args) == 0 || len(args) == 1 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help") {
 		if _, err := fmt.Fprint(out, help); err != nil {
@@ -53,7 +49,14 @@ func Run(args []string, out, errOut io.Writer) int {
 	case "auth":
 		return runAuth(args[1:], out, errOut)
 	case "run":
+		if len(args) > 1 && args[1] == "trigger" {
+			return runTrigger(args[2:], out, errOut)
+		}
 		return runPreview(args[1:], out, errOut)
+	case "worker":
+		return runWorker(args[1:], out, errOut)
+	case "receipt":
+		return runReceipt(args[1:], out, errOut)
 	case "doctor":
 		return doctor(args[1:], out, errOut)
 	default:

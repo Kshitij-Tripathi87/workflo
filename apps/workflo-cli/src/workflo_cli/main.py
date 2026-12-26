@@ -1578,6 +1578,32 @@ def verify(receipt_path, receipt_arg, pubkey, fingerprint, control_plane, eviden
         _verify_local_dev(receipt_data, receipt_file, pubkey, fingerprint, control_plane, evidence_dir)
         return
 
+    if "probe_receipt" in receipt_data:
+        from sandbox_isolation.verify_receipts import verify_receipt as verify_probe_receipt
+
+        if not pubkey:
+            click.echo("FAILED: probe receipts require a trusted --pubkey PEM file.", err=True)
+            sys.exit(2)
+        probe_result = verify_probe_receipt(
+            str(receipt_file), pubkey_path=pubkey, fingerprint=fingerprint
+        )
+        if not probe_result.ok:
+            click.echo(
+                f"FAILED: probe receipt authenticity check: {probe_result.status.value}: "
+                f"{probe_result.detail}",
+                err=True,
+            )
+            sys.exit(1)
+        assurance_status = receipt_data["probe_receipt"].get("assurance_status", "INCONCLUSIVE")
+        click.echo("RECEIPT AUTHENTICITY: VALID (Ed25519 signature verified)")
+        click.echo(f"ASSURANCE STATUS: {assurance_status}")
+        if assurance_status != "VERIFIED":
+            click.echo(
+                "This authentic receipt does not establish that the application or release is verified."
+            )
+        click.echo(probe_result.detail)
+        return
+
     receipt_dict = receipt_data.get("receipt", receipt_data)
 
     try:

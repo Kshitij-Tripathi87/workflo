@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15]
+        os: [windows-2022] # Day 2 cut-line: macOS packaging resumes after the MVP freeze
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:

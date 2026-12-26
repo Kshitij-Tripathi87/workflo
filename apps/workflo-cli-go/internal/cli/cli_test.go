@@ -17,7 +17,7 @@ func invoke(args ...string) (int, string, string) {
 func TestHelpAndVersion(t *testing.T) {
 	for _, args := range [][]string{nil, {"--help"}, {"help"}} {
 		code, out, _ := invoke(args...)
-		if code != 0 || !strings.Contains(out, "doctor") || !strings.Contains(out, "development") {
+		if code != 0 || !strings.Contains(out, "doctor") || !strings.Contains(out, "development") || !strings.Contains(out, "worker up") || !strings.Contains(out, "receipt inspect") {
 			t.Fatalf("args %v: code=%d output=%q", args, code, out)
 		}
 	}

@@ -1,0 +1,30 @@
+version: "1.0"
+workflow: release-readiness
+project: acme/checkout-api
+settings:
+  lease_ttl_seconds: 10
+  heartbeat_interval_seconds: 3
+  max_workflow_cost_usd: 0.50
+tasks:
+  - id: source-pin
+    type: git-pin
+    config: {verify_clean_worktree: true}
+  - id: policy-check
+    type: policy-eval
+    depends_on: [source-pin]
+    config: {policy_file: .workflo/probe-policy.yaml}
+  - id: sandboxed-agent-qa
+    type: agent-exec
+    depends_on: [policy-check]
+    config:
+      sandbox_profile: rootless-no-net
+      timeout_seconds: 30
+      command: "workflo-agent run --task fix-and-test"
+  - id: independent-probe-verify
+    type: probe-verify
+    depends_on: [sandboxed-agent-qa]
+    config:
+      mount_workspace: read-only
+      policy_file: .workflo/probe-policy.yaml
+      baseline_file: fixtures/pr43/baseline_metrics.json
+      junit_xml_path: .workflo/out/pytest-report.xml
