@@ -106,7 +106,6 @@ def test_probe_receipt_requires_valid_trust_input_digests(tmp_path: Path):
     document["probe_receipt"]["policy_sha256"] = "bad"
     payload = document["probe_receipt"]
     payload.pop("signature")
-    private = None
     # The mutated receipt is rejected as malformed before signature verification.
     payload["signature"] = "0" * 128
     receipt.write_text(json.dumps(document))
