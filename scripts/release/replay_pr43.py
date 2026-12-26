@@ -184,7 +184,7 @@ def _sign_probe_receipt(probe: dict, base_commit: str, workspace_sha: str) -> tu
         encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw,
     )
     payload = {
-        "schema_version": "workflo.probe-receipt.v1",
+        "schema_version": "workflo.probe-receipt.v2",
         "fixture_id": "replay-pr43",
         "issued_at": datetime.now(timezone.utc).isoformat(),
         "base_commit_sha": base_commit,
