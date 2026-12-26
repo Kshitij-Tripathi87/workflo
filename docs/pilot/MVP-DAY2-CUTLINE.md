@@ -14,6 +14,12 @@ mission-review and runtime-planner work from PRs #162–#165.
 - Read-only graph status in the Web App and a dedicated graph-worker entry point.
 - Staged JSON manifest inspection. This is an advisory worker report, not
   independent QA evidence or proof of isolation.
+- The independent PR43 probe compares JUnit XML, Git diff and protected paths.
+  Baseline metrics and probe-policy SHA-256 digests are captured before the agent
+  starts and rechecked from the read-only probe workspace. A mismatch is
+  INCONCLUSIVE, never VERIFIED; both pins are included in the signed probe receipt.
+- Failed JUnit tests produce an explicit blocking `test-failures-detected` violation.
+- The receipt verifier distinguishes report authenticity from the assurance decision.
 
 ## Qualification is still required
 
