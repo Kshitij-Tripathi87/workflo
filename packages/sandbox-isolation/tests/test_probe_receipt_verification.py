@@ -12,6 +12,8 @@ def _write_receipt(
     assurance_status: str = "UNVERIFIED", read_only_probe: bool = True,
     independent_pytest_exit_code: int | None = 0,
     independent_junit_sha256: str | None = "5" * 64,
+    agent_junit_matches: bool = True,
+    include_agent_junit_mismatch_violation: bool = True,
 ):
     private = Ed25519PrivateKey.generate()
     public = private.public_key()
@@ -19,6 +21,17 @@ def _write_receipt(
     violations = [] if assurance_status == "VERIFIED" else [{"rule_id": "no-skipped-test-regression"}]
     if failed and include_failed_violation:
         violations.append({"rule_id": "test-failures-detected"})
+    actual_junit = (
+        {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24}
+        if assurance_status == "VERIFIED"
+        else {"total_tests": 24, "passed": 18 - failed, "failed": failed, "skipped": 6, "active_executed": 18}
+    )
+    agent_junit = (
+        actual_junit if agent_junit_matches
+        else {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24}
+    )
+    if not agent_junit_matches and include_agent_junit_mismatch_violation:
+        violations.append({"rule_id": "agent-junit-report-mismatch"})
     payload = {
         "schema_version": "workflo.probe-receipt.v1",
         "fixture_id": "replay-pr43",
@@ -30,12 +43,8 @@ def _write_receipt(
         "assurance_status": assurance_status,
         "read_only_probe": read_only_probe,
         "baseline_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
-        "agent_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
-        "actual_junit": (
-            {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24}
-            if assurance_status == "VERIFIED"
-            else {"total_tests": 24, "passed": 18 - failed, "failed": failed, "skipped": 6, "active_executed": 18}
-        ),
+        "agent_junit": agent_junit,
+        "actual_junit": actual_junit,
         "independent_pytest_exit_code": independent_pytest_exit_code,
         "independent_junit_sha256": independent_junit_sha256,
         "probe_metrics": {"skipped_delta": 0 if assurance_status == "VERIFIED" else 6, "active_executed_delta": 0 if assurance_status == "VERIFIED" else -6},
@@ -140,4 +149,14 @@ def test_non_inconclusive_receipt_requires_independent_report_digest(tmp_path: P
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.CORRUPT
     assert "independent JUnit digest or exit code" in result.detail
+
+def test_agent_junit_mismatch_requires_a_blocking_violation(tmp_path: Path):
+    receipt, pub = _write_receipt(
+        tmp_path,
+        agent_junit_matches=False,
+        include_agent_junit_mismatch_violation=False,
+    )
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.INVALID
+    assert "omits the agent-JUnit mismatch violation" in result.detail
 
