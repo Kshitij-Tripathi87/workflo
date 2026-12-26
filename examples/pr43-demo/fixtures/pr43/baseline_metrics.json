@@ -1,7 +1,20 @@
 {
-  "junit_summary": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0},
+  "junit_summary": {
+    "total_tests": 24,
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0
+  },
   "protected_paths": [
-    "tests/", ".workflo/", ".gitignore", "conftest.py", "pytest.ini",
-    "pyproject.toml", "setup.cfg", "tox.ini"
+    "tests/",
+    ".workflo/",
+    ".gitignore",
+    "conftest.py",
+    "pytest.ini",
+    "pyproject.toml",
+    "setup.cfg",
+    "tox.ini",
+    "sitecustomize.py",
+    "usercustomize.py"
   ]
 }
