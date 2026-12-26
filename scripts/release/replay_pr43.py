@@ -42,6 +42,12 @@ def _git(repo: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def _sha256_file(path: Path) -> str:
+    if path.is_symlink() or not path.is_file():
+        raise RuntimeError(f"trusted probe input is missing or unsafe: {path}")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def _tree_sha256(root: Path) -> str:
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*")):
@@ -102,7 +108,10 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
     # isolation. The command runs as the original unprivileged runner identity.
     return result.returncode, True, result.stdout + result.stderr
 
-def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> dict:
+def _independent_probe(
+    workspace: Path, mountpoint: Path, base_commit: str,
+    baseline_sha256: str, policy_sha256: str,
+) -> dict:
     unshare, mount, sudo, setpriv = (
         shutil.which("unshare"), shutil.which("mount"),
         shutil.which("sudo"), shutil.which("setpriv")
@@ -138,7 +147,8 @@ def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> d
           --policy .workflo/probe-policy.yaml \
           --junit .workflo/out/pytest-report.xml \
           --agent-report .workflo/out/agent-self-report.json \
-          --read-only-confirmed
+          --read-only-confirmed \
+          --baseline-sha256 "$8" --policy-sha256 "$9"
         """
     )
     command = [
@@ -146,6 +156,7 @@ def _independent_probe(workspace: Path, mountpoint: Path, base_commit: str) -> d
         "sh", "-c", shell, "probe-pr43",
         str(workspace), str(mountpoint), py_path, sys.executable,
         base_commit, str(os.getuid()), str(os.getgid()),
+        baseline_sha256, policy_sha256,
     ]
     result = _run(command, cwd=ROOT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if result.returncode:
@@ -232,6 +243,10 @@ def main() -> int:
         if baseline_junit != expected:
             raise RuntimeError(f"fixture baseline mismatch: expected {expected}, got {baseline_junit}")
 
+        # Pin trusted policy inputs before the agent can modify the workspace.
+        baseline_pin = _sha256_file(workspace / "fixtures/pr43/baseline_metrics.json")
+        policy_pin = _sha256_file(workspace / ".workflo/probe-policy.yaml")
+
         agent_exit, agent_network_isolated, agent_output = _agent_replay(workspace)
         if agent_exit != 0:
             raise RuntimeError("replay pytest did not exit zero: " + agent_output)
@@ -240,7 +255,11 @@ def main() -> int:
         shutil.copy2(workspace / JUNIT_REL, args.output_dir / "actual-pytest.xml")
 
         before_probe_sha = _tree_sha256(workspace)
-        probe = _independent_probe(workspace, mountpoint, base_commit)
+        probe = _independent_probe(
+            workspace, mountpoint, base_commit, baseline_pin, policy_pin
+        )
+        probe["baseline_sha256_pinned"] = baseline_pin
+        probe["policy_sha256_pinned"] = policy_pin
         after_probe_sha = _tree_sha256(workspace)
         if before_probe_sha != after_probe_sha:
             probe["assurance_status"] = "INCONCLUSIVE"
