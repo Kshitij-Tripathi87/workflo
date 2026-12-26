@@ -63,10 +63,10 @@ private keys or user tokens on command lines.
 Create the GitHub Actions Environment `two-host-qualification` in
 Repository Settings → Environments. Configure at least one independent
 release/security reviewer as a required reviewer, enable prevention of
-self-review, and disallow bypass of the protection rule where the repository
-plan supports those controls. Do not allow the workflow author to self-approve.
-Restrict who can update `release/mvp-day2-cutline`; a marker-file push runs
-candidate code on both persistent self-hosted hosts.
+self-review, disallow bypass of the protection rule, and restrict deployment
+branches to `release/mvp-day2-cutline`. Do not allow the workflow author to
+self-approve. Restrict who can update `release/mvp-day2-cutline`; a marker-file
+push runs candidate code on both persistent self-hosted hosts.
 
 **Fail-closed setup check:** GitHub automatically creates a missing environment
 when a workflow references it, but a newly created environment has no
