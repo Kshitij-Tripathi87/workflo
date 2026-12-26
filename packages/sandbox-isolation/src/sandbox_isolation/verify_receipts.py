@@ -242,7 +242,7 @@ def _verify_probe_receipt(
 
     if status == "VERIFIED" and actual is not None and actual.get("failed", 0) > 0:
         return VerifyResult(VerifyStatus.INVALID, detail="VERIFIED probe receipt reports failed tests")
-    if status == "UNVERIFIED" and actual is not None and actual.get("failed", 0) > 0:
+    if actual is not None and actual.get("failed", 0) > 0:
         has_failure_violation = any(
             isinstance(item, dict) and item.get("rule_id") == "test-failures-detected"
             for item in violations
