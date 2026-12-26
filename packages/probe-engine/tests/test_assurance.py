@@ -1,9 +1,9 @@
 import hashlib
 import json
-import pytest
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from probe_engine.assurance import evaluate_probes, parse_junit_summary, run_independent_pytest
