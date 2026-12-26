@@ -34,6 +34,7 @@ from workflo_schema.contracts import (
     AgentTaskV1,
     AgentToolDefinitionV1,
     DsseEnvelopeV1,
+    ExecutionReceipt,
     ExecutionPolicyBundleV1,
     EvidenceArtifactV1,
     EvidenceManifestV1,
@@ -46,6 +47,7 @@ from workflo_schema.contracts import (
     RunOutcomeV1,
     RunSpecV1,
     TeardownVerificationV1,
+    TaskLease,
 )
 
 REPO_SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas" / "v1"
@@ -74,6 +76,8 @@ EXPORTED: dict[str, type[BaseModel] | type[LifecycleState]] = {
     "teardown-verification": TeardownVerificationV1,
     "receipt-v5-payload": ReceiptV5Payload,
     "dsse-envelope": DsseEnvelopeV1,
+    "execution-receipt": ExecutionReceipt,
+    "task-lease": TaskLease,
     "patch-proposal": PatchProposalV1,
     "patch-approval": PatchApprovalV1,
 }
