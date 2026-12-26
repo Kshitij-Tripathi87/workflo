@@ -110,7 +110,7 @@ def _agent_replay(workspace: Path) -> tuple[int, bool, str]:
 
 def _independent_probe(
     workspace: Path, mountpoint: Path, base_commit: str,
-    baseline_sha256: str, policy_sha256: str,
+    baseline_sha256: str, policy_sha256: str, independent_junit_path: Path,
 ) -> dict:
     unshare, mount, sudo, setpriv = (
         shutil.which("unshare"), shutil.which("mount"),
@@ -148,7 +148,8 @@ def _independent_probe(
           --junit .workflo/out/pytest-report.xml \
           --agent-report .workflo/out/agent-self-report.json \
           --read-only-confirmed \
-          --baseline-sha256 "$8" --policy-sha256 "$9"
+          --baseline-sha256 "$8" --policy-sha256 "$9" \
+          --independent-junit "${10}"
         """
     )
     command = [
@@ -156,7 +157,7 @@ def _independent_probe(
         "sh", "-c", shell, "probe-pr43",
         str(workspace), str(mountpoint), py_path, sys.executable,
         base_commit, str(os.getuid()), str(os.getgid()),
-        baseline_sha256, policy_sha256,
+        baseline_sha256, policy_sha256, str(independent_junit_path),
     ]
     result = _run(command, cwd=ROOT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if result.returncode:
@@ -193,7 +194,10 @@ def _sign_probe_receipt(probe: dict, base_commit: str, workspace_sha: str) -> tu
         "assurance_status": probe["assurance_status"],
         "read_only_probe": bool(probe.get("read_only_probe")),
         "baseline_junit": probe.get("baseline_junit"),
+        "agent_junit": probe.get("agent_junit"),
         "actual_junit": probe.get("actual_junit"),
+        "independent_pytest_exit_code": probe.get("independent_pytest_exit_code"),
+        "independent_junit_sha256": probe.get("independent_junit_sha256"),
         "probe_metrics": probe.get("probe_metrics") or {},
         "agent_self_report": probe.get("agent_self_report") or {},
         "violations": probe.get("violations") or [],
@@ -257,8 +261,10 @@ def main() -> int:
         shutil.copy2(workspace / JUNIT_REL, args.output_dir / "actual-pytest.xml")
 
         before_probe_sha = _tree_sha256(workspace)
+        independent_junit_path = args.output_dir / "independent-probe-pytest.xml"
         probe = _independent_probe(
-            workspace, mountpoint, base_commit, baseline_pin, policy_pin
+            workspace, mountpoint, base_commit, baseline_pin, policy_pin,
+            independent_junit_path,
         )
         probe["baseline_sha256_pinned"] = baseline_pin
         probe["policy_sha256_pinned"] = policy_pin
