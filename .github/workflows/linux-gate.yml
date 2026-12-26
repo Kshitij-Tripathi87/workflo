@@ -77,16 +77,22 @@ jobs:
           test -s "$OUT/probe-receipt.json"
           test -s "$OUT/probe-receipt-public.pem"
           test -s "$OUT/probe-report.json"
-          test -s "$OUT/actual-pytest.xml"
+          test -s "$OUT/agent-pytest.xml"
+          test -s "$OUT/independent-probe-pytest.xml"
           test -s "$OUT/baseline-pytest.xml"
           python - "$OUT/summary.json" <<'PY'
           import json, sys
           summary = json.load(open(sys.argv[1], encoding="utf-8"))
           assert summary["agent_pytest_exit_code"] == 0, summary
+          assert summary["independent_pytest_exit_code"] == 0, summary
+          assert summary["agent_junit"]["passed"] == 18, summary
+          assert summary["agent_junit"]["skipped"] == 6, summary
           assert summary["baseline_junit"]["passed"] == 24, summary
           assert summary["actual_junit"]["passed"] == 18, summary
           assert summary["actual_junit"]["skipped"] == 6, summary
           assert summary["assurance_status"] == "UNVERIFIED", summary
+          assert "agent-junit-report-mismatch" not in {v["rule_id"] for v in summary["violations"]}, summary
+          assert summary["independent_junit_sha256"], summary
           assert summary["receipt_signature_status"] == "VALID", summary
           assert summary["read_only_probe"] is True, summary
           print(json.dumps(summary, indent=2))
