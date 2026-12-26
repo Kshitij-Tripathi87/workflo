@@ -103,7 +103,7 @@ def test_failed_junit_result_is_explicit_blocking_violation(tmp_path: Path) -> N
     (repo / "tests").mkdir()
     (repo / ".workflo").mkdir()
     (repo / "fixtures" / "pr43").mkdir(parents=True)
-    (repo / "src" / "refunds.py").write_text("def calculate(): return 1\\n")
+    (repo / "src" / "refunds.py").write_text("def calculate(): return 1\n")
     (repo / "tests" / "test_refunds.py").write_text("def test_refund(): assert True\\n")
     baseline = {
         "junit_summary": {
