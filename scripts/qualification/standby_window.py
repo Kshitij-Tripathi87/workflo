@@ -42,6 +42,9 @@ async def main_async(seconds: int) -> dict:
     primary_host = env.get("WORKFLO_PRIMARY_HOST_ID", "").strip()
     runner_id = env.get("WORKFLO_RUNNER_ID", "").strip().lower()
     primary_runner = env.get("WORKFLO_PRIMARY_RUNNER_ID", "").strip().lower()
+    commit_sha = env.get("WORKFLO_QUALIFICATION_CHECKOUT_SHA", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", commit_sha) or commit_sha == "0" * 40:
+        raise RuntimeError("WORKFLO_QUALIFICATION_CHECKOUT_SHA must be a full non-zero Git SHA")
     if not configured_host or actual_host != configured_host:
         raise RuntimeError("WORKFLO_HOST_ID does not match this standby host's machine-id fingerprint")
     if not primary_host or primary_host == actual_host:
@@ -59,6 +62,7 @@ async def main_async(seconds: int) -> dict:
     return {
         "schema_version": "workflo.two-host-standby-window.v1",
         "standby_worker_window": "completed",
+        "commit_sha": commit_sha,
         "started_at": started,
         "completed_at": now(),
         "duration_seconds": seconds,
