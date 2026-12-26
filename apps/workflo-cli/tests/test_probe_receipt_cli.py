@@ -68,7 +68,7 @@ def test_verify_cli_separates_authenticity_from_assurance(tmp_path: Path) -> Non
 def test_verify_cli_rejects_tampered_probe_receipt(tmp_path: Path) -> None:
     receipt, public = _signed_probe_receipt(tmp_path)
     document = json.loads(receipt.read_text(encoding="utf-8"))
-    document["probe_receipt"]["actual_junit"]["skipped"] = 0
+    document["probe_receipt"]["workspace_sha256"] = "f" * 64
     receipt.write_text(json.dumps(document), encoding="utf-8")
     result = CliRunner().invoke(cli, ["verify", str(receipt), "--pubkey", str(public)])
     assert result.exit_code != 0
