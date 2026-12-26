@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
+from sandbox_runtime.config import DepConfig, DepMode
 from sandbox_runtime.deps import (
+    _fixture_mirror,
     _generate_cache_manifest,
     _npm_cache_install,
     _pip_cache_install,
-    _fixture_mirror,
 )
-from sandbox_runtime.config import DepConfig, DepMode
 
 
 def test_pip_prefetch_downloads_wheels_without_installing_or_building(tmp_path: Path):
