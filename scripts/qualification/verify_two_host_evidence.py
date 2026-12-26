@@ -11,6 +11,7 @@ from typing import Any
 
 
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
+_SHA64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _load_object(path: Path, label: str) -> dict[str, Any]:
@@ -67,6 +68,15 @@ def verify_reports(
         primary_expected_by_standby, primary_runner, standby_runner,
     )):
         raise RuntimeError("host-pair reports are missing host fingerprints or runner IDs")
+    for label, fingerprint in (
+        ("Host A", primary_host),
+        ("Host B", standby_actual),
+        ("Host A configured", primary_configured),
+        ("Host B expected", standby_expected),
+        ("Host A expected by Host B", primary_expected_by_standby),
+    ):
+        if not _SHA64.fullmatch(fingerprint):
+            raise RuntimeError(f"{label} machine fingerprint is not a lowercase SHA-256 digest")
     if primary_host != primary_configured:
         raise RuntimeError("Host A configured identity differs from its measured fingerprint")
     if standby_expected != standby_actual:
