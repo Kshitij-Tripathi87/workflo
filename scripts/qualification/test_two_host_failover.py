@@ -4,6 +4,7 @@ import pytest
 
 from scripts.qualification.primary_two_host_failover import (
     validate_distinct_host_pair,
+    validate_qualification_commit,
     validate_takeover_history,
 )
 
