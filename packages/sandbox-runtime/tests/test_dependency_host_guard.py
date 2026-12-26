@@ -107,3 +107,74 @@ def test_cache_manifest_rejects_symlinks(tmp_path: Path):
         assert "symlink" in str(exc)
     else:
         raise AssertionError("cache manifest accepted a symlink")
+
+
+def test_fixture_mirror_disables_npm_lifecycle_scripts(tmp_path: Path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "package.json").write_text('{"scripts":{"postinstall":"touch /tmp/pwned"}}')
+    config = DepConfig(
+        mode=DepMode.FIXTURE_MIRROR,
+        repo_path=repo,
+        cache_dir=tmp_path / "cache",
+    )
+
+    with (
+        patch.dict("os.environ", {"WORKFLO_PACKAGE_MIRROR": "https://mirror.example"}),
+        patch("sandbox_runtime.deps._npm_cache_install") as npm_prefetch,
+        patch("sandbox_runtime.deps._generate_cache_manifest", return_value="b" * 64),
+    ):
+        result = _fixture_mirror(config, None)
+
+    npm_prefetch.assert_called_once_with(
+        repo,
+        config.cache_dir,
+        registry="https://mirror.example",
+        offline=False,
+    )
+    assert result.resolved is True
+    assert result.network_policy == "internal-only"
+
+
+def test_user_approved_npm_mode_uses_guarded_prefetch(tmp_path: Path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "package.json").write_text('{"scripts":{"postinstall":"touch /tmp/pwned"}}')
+    config = DepConfig(
+        mode=DepMode.USER_APPROVED,
+        repo_path=repo,
+        cache_dir=tmp_path / "cache",
+    )
+
+    from sandbox_runtime.deps import _user_approved
+
+    with (
+        patch("sandbox_runtime.deps._npm_cache_install") as npm_prefetch,
+        patch("sandbox_runtime.deps._generate_cache_manifest", return_value="c" * 64),
+    ):
+        result = _user_approved(config, None)
+
+    npm_prefetch.assert_called_once_with(repo, config.cache_dir)
+    assert result.resolved is True
+    assert result.network_policy == "user-approved-temporary"
+
+
+def test_preflight_mode_uses_guarded_pip_wheel_download(tmp_path: Path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "requirements.txt").write_text("hostile-package==1.0\n")
+    config = DepConfig(
+        mode=DepMode.PREFLIGHT_CACHE,
+        repo_path=repo,
+        cache_dir=tmp_path / "cache",
+    )
+
+    with (
+        patch("sandbox_runtime.deps._pip_cache_install") as pip_prefetch,
+        patch("sandbox_runtime.deps._generate_cache_manifest", return_value="d" * 64),
+    ):
+        from sandbox_runtime.deps import _preflight_cache
+        result = _preflight_cache(config, None)
+
+    pip_prefetch.assert_called_once_with(repo, config.cache_dir)
+    assert result.resolved is True
