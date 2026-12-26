@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import os
-from pathlib import Path
+import subprocess
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 from sandbox_runtime.config import DepConfig, DepResult, DepMode
@@ -115,15 +116,11 @@ def _fixture_mirror(config: DepConfig, lockfile: Optional[Path]) -> DepResult:
     
     # Install from mirror
     if (config.repo_path / "requirements.txt").exists():
-        subprocess.run([
-            "pip", "install", "--no-deps", "--no-build-isolation",
-            "--index-url", mirror_url,
-            "-r", str(config.repo_path / "requirements.txt")
-        ], check=True, cwd=config.repo_path)
+        _pip_cache_install(config.repo_path, config.cache_dir, index_url=mirror_url)
     elif (config.repo_path / "package.json").exists():
-        subprocess.run([
-            "npm", "ci", "--registry", mirror_url
-        ], check=True, cwd=config.repo_path)
+        _npm_cache_install(
+            config.repo_path, config.cache_dir, registry=mirror_url, offline=False
+        )
     
     cache_manifest = _generate_cache_manifest(config.cache_dir)
     
@@ -162,18 +159,59 @@ def _user_approved(config: DepConfig, lockfile: Optional[Path]) -> DepResult:
     )
 
 
-def _pip_cache_install(repo: Path, cache: Path) -> None:
-    subprocess.run([
-        "pip", "install", "--no-deps", "--no-build-isolation",
-        "--cache-dir", str(cache / "pip"),
-        "-r", str(repo / "requirements.txt")
-    ], check=True, cwd=repo)
+def _pip_cache_install(
+    repo: Path, cache: Path, *, index_url: str | None = None
+) -> None:
+    """Prefetch wheels without installing or building repository-controlled code.
+
+    pip install may execute a source distribution build backend (for example
+    setup.py / PEP 517 hooks) in the supervisor host environment. Only binary
+    wheels are accepted here; source distributions fail closed. Installation
+    and test execution belong inside the workload sandbox.
+    """
+    destination = cache / "pip-wheelhouse"
+    pip_cache = cache / "pip-http"
+    destination.mkdir(parents=True, exist_ok=True)
+    pip_cache.mkdir(parents=True, exist_ok=True)
+    command = [
+        sys.executable, "-m", "pip", "download",
+        "--no-deps",
+        "--only-binary=:all:",
+        "--disable-pip-version-check",
+        "--cache-dir", str(pip_cache),
+        "--dest", str(destination),
+    ]
+    if index_url:
+        command.extend(["--index-url", index_url])
+    command.extend(["-r", str(repo / "requirements.txt")])
+    subprocess.run(command, check=True, cwd=repo)
 
 
-def _npm_cache_install(repo: Path, cache: Path) -> None:
-    subprocess.run([
-        "npm", "ci", "--cache", str(cache / "npm"), "--offline"
-    ], check=True, cwd=repo)
+def _npm_cache_install(
+    repo: Path,
+    cache: Path,
+    *,
+    registry: str | None = None,
+    offline: bool = True,
+) -> None:
+    """Populate node_modules with package lifecycle hooks disabled.
+
+    npm install hooks (preinstall/install/postinstall/prepare) are arbitrary
+    repository or dependency code. They must only execute inside Workflo's
+    workload sandbox, never in the supervisor host process.
+    """
+    command = [
+        "npm", "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        "--cache", str(cache / "npm"),
+    ]
+    if offline:
+        command.append("--offline")
+    if registry:
+        command.extend(["--registry", registry])
+    subprocess.run(command, check=True, cwd=repo)
 
 
 def _go_cache_install(repo: Path, cache: Path) -> None:
@@ -191,11 +229,26 @@ def _cargo_cache_install(repo: Path, cache: Path) -> None:
 
 
 def _generate_cache_manifest(cache_dir: Path) -> str:
-    """SHA-256 of all cached artifacts."""
+    """Hash cached file names and bytes in deterministic relative-path order."""
     hasher = hashlib.sha256()
-    for f in sorted(cache_dir.rglob("*")):
-        if f.is_file():
-            hasher.update(f.read_bytes())
+    paths = sorted(
+        cache_dir.rglob("*"),
+        key=lambda item: item.relative_to(cache_dir).as_posix(),
+    )
+    for path in paths:
+        if path.is_symlink():
+            raise RuntimeError(
+                "dependency cache contains a symlink; refusing ambiguous manifest"
+            )
+        if not path.is_file():
+            continue
+        relative = path.relative_to(cache_dir).as_posix().encode("utf-8")
+        hasher.update(len(relative).to_bytes(4, "big"))
+        hasher.update(relative)
+        hasher.update(path.stat().st_size.to_bytes(8, "big"))
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                hasher.update(chunk)
     return hasher.hexdigest()
 
 
