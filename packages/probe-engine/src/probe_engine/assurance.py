@@ -148,6 +148,12 @@ def evaluate_probes(
         if not required.issubset(rules):
             raise ProbeInputError("policy is missing a required blocking rule")
         violations: list[dict[str, Any]] = []
+        if actual["failed"] > 0:
+            violations.append(_violation(
+                "test-failures-detected",
+                f"JUnit reports {actual['failed']} failed test(s).",
+                0, actual["failed"],
+            ))
         skip_limit = int(rules["no-skipped-test-regression"].get("threshold", 0))
         active_limit = int(rules["no-executed-test-drop"].get("threshold", 0))
         protected_limit = int(rules["protected-test-path-guard"].get("threshold", 0))
