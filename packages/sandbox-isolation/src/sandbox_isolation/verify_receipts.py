@@ -262,7 +262,10 @@ def _verify_probe_receipt(
 
     # Validate count arithmetic before trusting the signed assurance label.
     # Older receipts may omit active_executed; when present it must be coherent.
-    for label, summary in (("baseline", baseline), ("actual", actual)):
+    agent_junit = probe.get("agent_junit")
+    for label, summary in (
+        ("baseline", baseline), ("agent", agent_junit), ("actual", actual)
+    ):
         if summary is None:
             continue
         count_fields = ("total_tests", "passed", "failed", "skipped")
@@ -276,6 +279,33 @@ def _verify_probe_receipt(
         ):
             return VerifyResult(VerifyStatus.CORRUPT, detail=f"{label} active-executed count is inconsistent")
 
+    violation_ids = {
+        item.get("rule_id") for item in violations if isinstance(item, dict)
+    }
+    if status != "INCONCLUSIVE":
+        if agent_junit is None and "agent-junit-report-unreadable" not in violation_ids:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="probe receipt omits the unreadable-agent-JUnit violation",
+            )
+        if agent_junit is not None and actual is not None:
+            if agent_junit != actual and "agent-junit-report-mismatch" not in violation_ids:
+                return VerifyResult(
+                    VerifyStatus.INVALID,
+                    detail="probe receipt omits the agent-JUnit mismatch violation",
+                )
+            if agent_junit == actual and "agent-junit-report-mismatch" in violation_ids:
+                return VerifyResult(
+                    VerifyStatus.INVALID,
+                    detail="probe receipt reports a false agent-JUnit mismatch",
+                )
+    if independent_exit not in (None, 0) and (
+        "independent-test-run-exit-nonzero" not in violation_ids
+    ):
+        return VerifyResult(
+            VerifyStatus.INVALID,
+            detail="probe receipt omits the non-zero independent pytest violation",
+        )
     if status == "VERIFIED" and actual is not None and actual.get("failed", 0) > 0:
         return VerifyResult(VerifyStatus.INVALID, detail="VERIFIED probe receipt reports failed tests")
     if actual is not None and actual.get("failed", 0) > 0:
