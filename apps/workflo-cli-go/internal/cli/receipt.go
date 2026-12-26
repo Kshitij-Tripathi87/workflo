@@ -115,11 +115,19 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 				return result, fmt.Errorf("missing v2 evidence field")
 			}
 		}
-		for _, k := range []string{"baseline_sha256", "policy_sha256", "independent_junit_sha256"} {
+		for _, k := range []string{"baseline_sha256", "policy_sha256"} {
 			value, ok := str(k)
 			if !ok || !receiptSHA64.MatchString(value) {
 				return result, fmt.Errorf("bad v2 evidence digest")
 			}
+		}
+		independentDigest, independentDigestOK := str("independent_junit_sha256")
+		assurance, _ := probe["assurance_status"].(string)
+		if assurance != "INCONCLUSIVE" && (!independentDigestOK || !receiptSHA64.MatchString(independentDigest)) {
+			return result, fmt.Errorf("missing independent JUnit digest")
+		}
+		if independentDigestOK && !receiptSHA64.MatchString(independentDigest) {
+			return result, fmt.Errorf("bad independent JUnit digest")
 		}
 		exitNumber, ok := probe["independent_pytest_exit_code"].(json.Number)
 		if !ok {
