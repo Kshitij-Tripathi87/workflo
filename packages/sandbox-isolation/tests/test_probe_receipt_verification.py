@@ -23,6 +23,8 @@ def _write_receipt(
         "issued_at": "2026-12-25T12:00:00+00:00",
         "base_commit_sha": "1" * 40,
         "workspace_sha256": "2" * 64,
+        "baseline_sha256": "3" * 64,
+        "policy_sha256": "4" * 64,
         "assurance_status": assurance_status,
         "read_only_probe": read_only_probe,
         "baseline_junit": {"total_tests": 24, "passed": 24, "failed": 0, "skipped": 0, "active_executed": 24},
@@ -97,4 +99,18 @@ def test_inconclusive_failed_tests_also_require_explicit_violation(tmp_path: Pat
     result = verify_receipt(str(receipt), pubkey_path=str(pub))
     assert result.status == VerifyStatus.INVALID
     assert "omits the blocking failed-test violation" in result.detail
+
+def test_probe_receipt_requires_valid_trust_input_digests(tmp_path: Path):
+    receipt, pub = _write_receipt(tmp_path)
+    document = json.loads(receipt.read_text())
+    document["probe_receipt"]["policy_sha256"] = "bad"
+    payload = document["probe_receipt"]
+    payload.pop("signature")
+    private = None
+    # The mutated receipt is rejected as malformed before signature verification.
+    payload["signature"] = "0" * 128
+    receipt.write_text(json.dumps(document))
+    result = verify_receipt(str(receipt), pubkey_path=str(pub))
+    assert result.status == VerifyStatus.CORRUPT
+    assert "policy sha256 is invalid" in result.detail
 
