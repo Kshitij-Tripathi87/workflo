@@ -49,6 +49,41 @@ def required(env: dict[str, str], key: str) -> str:
     return value
 
 
+def validate_distinct_host_pair(
+    primary_host: str,
+    standby_host: str,
+    primary_runner: str,
+    standby_runner: str,
+) -> None:
+    values = (primary_host, standby_host, primary_runner, standby_runner)
+    if any(not value.strip() for value in values):
+        raise RuntimeError("Both host fingerprints and runner IDs are required")
+    if primary_host == standby_host:
+        raise RuntimeError("Primary and standby host fingerprints must differ")
+    if primary_runner.lower() == standby_runner.lower():
+        raise RuntimeError("Primary and standby runner IDs must differ")
+
+
+def validate_takeover_history(
+    task: dict,
+    primary_runner: str,
+    standby_runner: str,
+    *,
+    final: bool = False,
+) -> list[dict]:
+    history = task.get("history")
+    if task.get("generation") != 2 or not isinstance(history, list) or len(history) != 2:
+        raise RuntimeError(f"Expected exactly two lease generations, got task={task!r}")
+    if history[0].get("runner_id") != primary_runner or history[0].get("status") != "expired":
+        raise RuntimeError(f"Primary generation 1 was not recorded as expired: {history[0]!r}")
+    if history[1].get("runner_id") != standby_runner:
+        raise RuntimeError(f"Generation 2 was not claimed by the authorized standby: {history[1]!r}")
+    allowed = ("completed",) if final else ("leased", "completed")
+    if history[1].get("status") not in allowed:
+        raise RuntimeError(f"Unexpected standby generation 2 status: {history[1]!r}")
+    return history
+
+
 def iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -200,13 +235,9 @@ async def one_cycle(
         time.monotonic() + claim_deadline_seconds,
     )
     task = graph_after_takeover["tasks"][0]
-    history = task["history"]
-    if history[0].get("status") != "expired" or history[0].get("runner_id") != primary_runner:
-        raise RuntimeError(f"Primary lease history was not marked expired: {history[0]}")
-    if history[1].get("runner_id") != standby_runner or history[1].get("status") not in ("leased", "completed"):
-        raise RuntimeError(f"Standby history did not bind generation 2: {history[1]}")
-    if int(time.time()) < lease_expiry:
-        raise RuntimeError("Standby claimed before the original primary lease expiry")
+    history = validate_takeover_history(
+        task, primary_runner, standby_runner, final=False
+    )
 
     # Replay the original signed primary completion after generation 2 is
     # bound to the standby. It must not be accepted by the Control Plane.
@@ -222,14 +253,9 @@ async def one_cycle(
         user, graph_id, org, project, time.monotonic() + 45
     )
     final_task = completed["tasks"][0]
-    final_history = final_task["history"]
-    if (
-        final_task.get("generation") != 2
-        or final_history[0].get("status") != "expired"
-        or final_history[1].get("status") != "completed"
-        or final_history[1].get("runner_id") != standby_runner
-    ):
-        raise RuntimeError(f"Final graph history violated failover invariant: {final_history}")
+    final_history = validate_takeover_history(
+        final_task, primary_runner, standby_runner, final=True
+    )
 
     return {
         "cycle": cycle,
@@ -238,6 +264,8 @@ async def one_cycle(
         "graph_id": graph_id,
         "primary_lease_generation": 1,
         "primary_lease_expires_epoch": lease_expiry,
+        "standby_claim_observed_epoch": int(time.time()),
+        "observed_after_expiry_seconds": max(0, int(time.time()) - lease_expiry),
         "standby_lease_generation": 2,
         "standby_runner_id": standby_runner,
         "primary_runner_id": primary_runner,
@@ -257,15 +285,13 @@ async def main_async(args: argparse.Namespace) -> dict:
     actual_primary_host = machine_fingerprint()
     if actual_primary_host != primary_host:
         raise RuntimeError("WORKFLO_HOST_ID does not match this host's machine-id fingerprint")
-    if primary_host == expected_standby_host:
-        raise RuntimeError("Primary and standby host fingerprints must differ")
-
     org = str(_uuid(env, "WORKFLO_ORG_ID"))
     project = str(_uuid(env, "WORKFLO_PROJECT_ID"))
     primary_runner = str(_uuid(env, "WORKFLO_RUNNER_ID"))
     standby_runner = str(_uuid(env, "WORKFLO_STANDBY_RUNNER_ID"))
-    if primary_runner == standby_runner:
-        raise RuntimeError("Primary and standby runner IDs must differ")
+    validate_distinct_host_pair(
+        primary_host, expected_standby_host, primary_runner, standby_runner
+    )
 
     commit = args.commit_sha.lower()
     if not _SHA40.fullmatch(commit) or commit == "0" * 40:

@@ -81,3 +81,23 @@ different runner IDs. Retain both the primary and standby artifacts and the
 GitHub Actions run URL. Do not mark the release gate green from the single-
 machine `scripts/local_graph_journey.py` journey or from an uploaded report
 without the successful workflow result.
+
+## Machine identity values
+
+For each Linux host, derive the configured fingerprint locally (do not send the
+raw machine-id):
+
+```sh
+python3 -c 'import hashlib,pathlib; v=pathlib.Path("/etc/machine-id").read_text().strip().lower(); print(hashlib.sha256(b"workflo-two-host-v1:"+v.encode()).hexdigest())'
+```
+
+Set Host A's `WORKFLO_HOST_ID` to its own fingerprint and
+`WORKFLO_STANDBY_HOST_ID` to Host B's fingerprint. Set Host B's
+`WORKFLO_HOST_ID` to its own fingerprint and `WORKFLO_PRIMARY_HOST_ID`
+to Host A's fingerprint. Set the corresponding primary/standby runner IDs
+on both machines. The scripts check these cross-pins and reject duplicate
+host fingerprints or runner IDs.
+
+The machine-id hash identifies an OS installation, not physical chassis.
+The operator must still verify that the two GitHub runner labels attach to
+different physical hosts (and not two VMs or containers on the same machine).
