@@ -72,8 +72,9 @@ Each cycle:
 The primary and standby jobs upload separate evidence reports. A final
 `verify-host-pair-evidence` job downloads both reports and checks the identity
 cross-pins in both directions, distinct host fingerprints and runner IDs,
-three distinct graph IDs, completed standby generation 2, and stale-primary
-403/409 rejection in every cycle. The joined verdict is uploaded as
+three distinct graph IDs, completed standby generation 2, stale-primary
+403/409 rejection in every cycle, and Host B's measured 420-second watch
+window. The joined verdict is uploaded as
 `workflo-two-host-pair-verdict`. The workflow cannot pass unless this final
 join job passes.
 
