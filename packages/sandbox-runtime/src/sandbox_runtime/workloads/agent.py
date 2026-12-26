@@ -25,6 +25,7 @@ from sandbox_runtime.seccomp import get_seccomp_profile
 from sandbox_runtime.landlock import rules_for_workload
 from sandbox_runtime.evidence import EvidenceCollector
 from sandbox_runtime.workloads.util import cgroup_procs_for
+from sandbox_runtime.process_control import kill_process_tree
 
 TASK_FILE = "agent_task.json"
 REPORT_FILE = "agent_report.json"

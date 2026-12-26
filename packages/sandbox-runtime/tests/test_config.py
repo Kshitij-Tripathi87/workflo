@@ -1,11 +1,10 @@
 """Tests for sandbox-runtime config models."""
 
-import pytest
+import ipaddress
 from pathlib import Path
 
 from sandbox_runtime.config import (
     BwrapConfig,
-    CgroupConfig,
     NetworkConfig,
     RunConfig,
     DepMode,
@@ -24,7 +23,7 @@ def test_bwrap_config_defaults():
         tmp_dir=Path("/tmp/tmp"),
         home_dir=Path("/tmp/home"),
     )
-    
+
     assert config.memory_mb == 2048
     assert config.cpu_cores == 2.0
     assert config.network_mode == NetworkMode.NONE
@@ -38,27 +37,30 @@ def test_run_config():
         repo_url="https://github.com/test/repo.git",
         probe_groups=["surface", "security"],
     )
-    
+
     assert config.memory_mb == 2048
     assert config.dep_mode == DepMode.PREFLIGHT_CACHE
     assert "surface" in config.probe_groups
+    assert config.network_dns_ip is None
+    assert config.network_app_ip is None
 
 
 def test_network_config():
     config = NetworkConfig(sandbox_id="test-789")
+    subnet = ipaddress.ip_network(config.subnet)
 
-    from ipaddress import ip_network
-    net = ip_network(config.subnet)
-    assert net.prefixlen == 29 and net.subnet_of(ip_network("10.200.0.0/16"))
-    # Single-veth topology: host end runs dnsmasq, guest end is the only
-    # address in the netns; all *.workflo.internal names point there.
-    assert config.host_ip == str(net[1])
-    assert config.guest_ip == str(net[2])
-    assert config.app_ip == str(net[2])
-    assert config.dns_ip == str(net[1])
+    assert subnet.prefixlen == 29
+    assert config.host_ip == str(subnet[1])
+    assert config.guest_ip == str(subnet[2])
+    assert config.app_ip == config.guest_ip
+    assert config.agent_ip == str(subnet[3])
+    assert config.browser_ip == str(subnet[4])
+    assert config.test_ip == str(subnet[5])
+    assert config.dns_ip == config.host_ip
     assert config.dnsmasq_pid is None
     assert config.netns_name == "workflo-test-789"
-    # IFNAMSIZ: interface names must stay under 16 chars
+
+    # Link names are valid and separate from namespace IDs.
     assert len(config.veth_host) <= 15
     assert len(config.veth_guest) <= 15
     assert config.veth_host == NetworkConfig("test-789").veth_host

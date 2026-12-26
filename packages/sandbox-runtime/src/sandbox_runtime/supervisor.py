@@ -29,6 +29,7 @@ from typing import Optional
 from sandbox_runtime.process_cleanup import kill_and_reap
 from sandbox_runtime.config import RunConfig, RunResult, WorkloadType, NetworkMode, ProbeResult
 from sandbox_runtime.bwrap import run_bwrap
+from sandbox_runtime.process_control import kill_process_tree
 from sandbox_runtime.cgroups import CgroupConfig, setup_cgroup, attach_process
 from sandbox_runtime.network import NetworkConfig, setup_private_network
 from sandbox_runtime.rootfs import RootfsConfig, prepare_rootfs
@@ -571,7 +572,8 @@ class Supervisor:
         # Network
         self.network_config = NetworkConfig(sandbox_id=self.config.sandbox_id)
         setup_private_network(self.network_config)
-        self._network_ready = True
+        self.config.network_dns_ip = self.network_config.dns_ip
+        self.config.network_app_ip = self.network_config.app_ip
 
         # Landlock: host-side kernel ABI probe (host and sandbox share the
         # kernel). In hardened mode an unsupported kernel REFUSES the run
