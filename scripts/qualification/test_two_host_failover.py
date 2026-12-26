@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import pytest
 
 from scripts.qualification.primary_two_host_failover import (
@@ -208,4 +209,31 @@ def test_joined_host_reports_reject_short_standby_watch_window() -> None:
     ).isoformat()
     with pytest.raises(RuntimeError, match="420-second window"):
         verify_reports(primary, standby, "c" * 40)
+
+def test_two_host_workflow_uses_one_explicit_commit_for_all_jobs() -> None:
+    workflow_path = (
+        Path(__file__).resolve().parents[2]
+        / ".github"
+        / "workflows"
+        / "two-host-failover-qualification.yml"
+    )
+    workflow = workflow_path.read_text(encoding="utf-8")
+    selected = "${{ inputs.commit_sha || github.sha }}"
+    assert workflow.count(f"ref: {selected}") == 3
+    assert workflow.count(f"WORKFLO_QUALIFICATION_CHECKOUT_SHA: {selected}") == 2
+    assert f'--commit-sha "{selected}"' in workflow
+
+
+def test_two_host_workflow_gates_both_self_hosted_jobs() -> None:
+    workflow_path = (
+        Path(__file__).resolve().parents[2]
+        / ".github"
+        / "workflows"
+        / "two-host-failover-qualification.yml"
+    )
+    workflow = workflow_path.read_text(encoding="utf-8")
+    assert workflow.count("environment: two-host-qualification") == 2
+    assert "workflo-host-a" in workflow
+    assert "workflo-host-b" in workflow
+    assert "verify-host-pair-evidence:" in workflow
 
