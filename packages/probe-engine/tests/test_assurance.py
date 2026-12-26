@@ -326,3 +326,28 @@ def test_agent_can_forge_its_junit_but_probe_owned_rerun_catches_it(tmp_path: Pa
         "agent-self-report-mismatch",
     }.issubset(ids)
 
+
+def test_independent_pytest_ignores_host_pytest_flags(tmp_path: Path, monkeypatch) -> None:
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "test_sample.py").write_text(
+        "def test_probe_ignores_host_flags(): assert True\n"
+    )
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--collect-only")
+    monkeypatch.setenv("PYTEST_PLUGINS", "module_that_must_not_load")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "host-controlled-pythonpath"))
+    report = tmp_path / "external" / "independent.xml"
+
+    exit_code, output = run_independent_pytest(repo, report)
+
+    assert exit_code == 0, output
+    assert parse_junit_summary(report)["passed"] == 1
+
+
+def test_independent_junit_output_must_be_outside_agent_workspace(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "test_sample.py").write_text("def test_sample(): assert True\n")
+    with pytest.raises(ValueError, match="outside the agent workspace"):
+        run_independent_pytest(repo, repo / "agent-controlled.xml")
+
