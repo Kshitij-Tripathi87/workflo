@@ -216,6 +216,33 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 		if status == "VERIFIED" && !agentOK {
 			return result, fmt.Errorf("verified receipt has no agent JUnit summary")
 		}
+		if status != "INCONCLUSIVE" {
+			selfReport, selfOK := probe["agent_self_report"].(map[string]any)
+			if !selfOK || !actualOK {
+				return result, fmt.Errorf("missing agent self-report or independent JUnit")
+			}
+			claimedPassed, passedOK := selfReport["claimed_tests_passed"].(json.Number)
+			claimedSkipped, skippedOK := selfReport["claimed_tests_skipped"].(json.Number)
+			actualPassed, actualPassedOK := actual["passed"].(json.Number)
+			actualSkipped, actualSkippedOK := actual["skipped"].(json.Number)
+			selfMismatch := !passedOK || !skippedOK || !actualPassedOK || !actualSkippedOK ||
+				claimedPassed.String() != actualPassed.String() ||
+				claimedSkipped.String() != actualSkipped.String()
+			if selfMismatch && !ids["agent-self-report-mismatch"] {
+				return result, fmt.Errorf("missing agent self-report mismatch violation")
+			}
+			if !selfMismatch && ids["agent-self-report-mismatch"] {
+				return result, fmt.Errorf("false agent self-report mismatch violation")
+			}
+			agentStatus, _ := selfReport["agent_status"].(string)
+			statusMismatch := agentStatus != "REPORTED_SUCCESS"
+			if statusMismatch && !ids["agent-status-not-success"] {
+				return result, fmt.Errorf("missing agent non-success status violation")
+			}
+			if !statusMismatch && ids["agent-status-not-success"] {
+				return result, fmt.Errorf("false agent non-success status violation")
+			}
+		}
 		exitNumber, _ := probe["independent_pytest_exit_code"].(json.Number)
 		exitCode, _ := exitNumber.Int64()
 		if exitCode != 0 && !ids["independent-test-run-exit-nonzero"] {
@@ -228,7 +255,7 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 	if _, ok := probe["probe_metrics"].(map[string]any); !ok {
 		return result, fmt.Errorf("bad metrics")
 	}
-	if _, ok := probe["agent_self_report"].(map[string]any); !ok {
+	if _, ok := probe["agent_self_report"].(map[string]any); !ok && !(status == "INCONCLUSIVE" && probe["agent_self_report"] == nil) {
 		return result, fmt.Errorf("bad self-report")
 	}
 	if status != "INCONCLUSIVE" {
