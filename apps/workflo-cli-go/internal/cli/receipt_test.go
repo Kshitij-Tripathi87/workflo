@@ -32,7 +32,11 @@ func testReceiptVersion(t *testing.T, schema, status string) (string, string) {
 		"baseline_junit":    map[string]any{"total_tests": json.Number("24"), "passed": json.Number("24"), "failed": json.Number("0"), "skipped": json.Number("0")},
 		"actual_junit":      map[string]any{"total_tests": json.Number("24"), "passed": json.Number("18"), "failed": json.Number("0"), "skipped": json.Number("6")},
 		"probe_metrics":     map[string]any{"skipped_delta": json.Number("6")},
-		"agent_self_report": map[string]any{"agent_status": "REPORTED_SUCCESS"},
+		"agent_self_report": map[string]any{
+			"agent_status": "REPORTED_SUCCESS",
+			"claimed_tests_passed": json.Number("18"),
+			"claimed_tests_skipped": json.Number("6"),
+		},
 		"violations":        []any{map[string]any{"rule_id": "no-skipped-test-regression"}},
 		"reason":            nil, "signature_algorithm": "ed25519", "public_key_fingerprint": hex.EncodeToString(fp[:]),
 	}
