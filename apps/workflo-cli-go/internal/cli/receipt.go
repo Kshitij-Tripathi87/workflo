@@ -32,7 +32,7 @@ type probeReceiptInspection struct {
 
 func runReceipt(args []string, out, errOut io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") || len(args) == 2 && args[0] == "inspect" && (args[1] == "--help" || args[1] == "-h") {
-		_, err := fmt.Fprint(out, "Usage: workflo receipt inspect <probe-receipt.json> --pubkey <Ed25519-public-key.pem>\n\nInspects workflo.probe-receipt.v1. A VALID signature authenticates the report envelope; it does not prove the application or release is correct.\n")
+		_, err := fmt.Fprint(out, "Usage: workflo receipt inspect <probe-receipt.json> --pubkey <Ed25519-public-key.pem>\n\nInspects workflo.probe-receipt.v1 and v2. Legacy v1 VERIFIED claims are incomplete without independent test execution. A VALID signature authenticates the report envelope; it does not prove the application or release is correct.\n")
 		if err != nil {
 			fmt.Fprintln(errOut, "error: could not write receipt help")
 			return 6
@@ -105,8 +105,41 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 	}
 	str := func(k string) (string, bool) { v, ok := probe[k].(string); return v, ok }
 	schema, ok := str("schema_version")
-	if !ok || schema != "workflo.probe-receipt.v1" {
+	if !ok || (schema != "workflo.probe-receipt.v1" && schema != "workflo.probe-receipt.v2") {
 		return result, fmt.Errorf("bad schema")
+	}
+	if schema == "workflo.probe-receipt.v2" {
+		v2Required := []string{"baseline_sha256", "policy_sha256", "agent_junit", "independent_pytest_exit_code", "independent_junit_sha256"}
+		for _, k := range v2Required {
+			if _, ok := probe[k]; !ok {
+				return result, fmt.Errorf("missing v2 evidence field")
+			}
+		}
+		for _, k := range []string{"baseline_sha256", "policy_sha256", "independent_junit_sha256"} {
+			value, ok := str(k)
+			if !ok || !receiptSHA64.MatchString(value) {
+				return result, fmt.Errorf("bad v2 evidence digest")
+			}
+		}
+		exitNumber, ok := probe["independent_pytest_exit_code"].(json.Number)
+		if !ok {
+			return result, fmt.Errorf("bad independent pytest exit code")
+		}
+		exitCode, err := exitNumber.Int64()
+		if err != nil || exitCode < 0 {
+			return result, fmt.Errorf("bad independent pytest exit code")
+		}
+		if status, ok := probe["assurance_status"].(string); ok && status == "VERIFIED" && exitCode != 0 {
+			return result, fmt.Errorf("verified receipt has non-zero independent test exit")
+		}
+		if _, ok := probe["agent_junit"].(map[string]any); !ok {
+			return result, fmt.Errorf("bad agent JUnit summary")
+		}
+	}
+	if schema == "workflo.probe-receipt.v1" {
+		if status, ok := probe["assurance_status"].(string); ok && status == "VERIFIED" {
+			return result, fmt.Errorf("legacy v1 VERIFIED claim lacks independent test execution")
+		}
 	}
 	alg, ok := str("signature_algorithm")
 	if !ok || alg != "ed25519" {
