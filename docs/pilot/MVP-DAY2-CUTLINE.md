@@ -39,6 +39,16 @@ mission-review and runtime-planner work from PRs #162–#165.
 - Failed independently executed tests produce an explicit blocking `test-failures-detected` violation.
 - The receipt verifier distinguishes report authenticity from the assurance decision.
 
+## Authentication contract
+
+The user-facing `/v2/*` routes, including `POST /v2/runs`, require an OAuth
+bearer access token with the `workflo:workspace` scope. The existing API-key
+headers (`X-Workflo-Key`, `X-API-Key`) remain a `/v1` contract and do not
+authenticate v2 user routes. This matches the M1 interface draft and the
+current `actor` dependency; the Day 10 readiness pack's statement that
+`/v2/runs` accepts either credential is stale. A PostgreSQL-backed regression
+test asserts that an API key alone receives 401 on `POST /v2/runs`.
+
 ## Qualification is still required
 
 Run the Linux Control Plane and Worker Engine workflows. Run the standby
@@ -78,8 +88,10 @@ The native Go CLI now includes these MVP pilot commands:
   worker in watch mode. It does not enroll a runner, install dependencies or
   provision KVM.
 - `workflo receipt inspect`: verifies the Ed25519 signature of a
-  `workflo.probe-receipt.v2` envelope and prints receipt authenticity separately; legacy v1 UNVERIFIED/INCONCLUSIVE reports remain inspectable, while legacy v1 VERIFIED claims are marked INCOMPLETE.
-  from `VERIFIED`, `UNVERIFIED` or `INCONCLUSIVE` assurance status.
+  `workflo.probe-receipt.v2` envelope and prints receipt authenticity separately
+  from the `VERIFIED`, `UNVERIFIED` or `INCONCLUSIVE` assurance status. Legacy
+  v1 UNVERIFIED/INCONCLUSIVE reports remain inspectable, while legacy v1 VERIFIED
+  claims are marked INCOMPLETE.
 
 These command implementations remain subject to the native Go test, vet,
 formatting and supported-target CI matrix. They do not satisfy the physical
