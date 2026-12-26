@@ -31,6 +31,8 @@ keyring. The runner service environment must include:
 - `WORKFLO_RUNNER_KEY_FILE`
 - `WORKFLO_ASSIGNMENT_PUBLIC_KEYS_JSON`
 - `WORKFLO_PYTHON` (optional, if the worker venv is not the system Python)
+- `WORKFLO_QUALIFICATION_CHECKOUT_SHA` is injected by the workflow on both hosts;
+  it pins each report to the exact commit selected for checkout.
 - `WORKFLO_HOST_ID` (SHA-256 of the lowercased 32-character Linux
   `/etc/machine-id`, domain-prefixed with `workflo-two-host-v1:`)
 
@@ -55,7 +57,9 @@ the standby host uses its enrolled runner identity.
 
 From Actions, select `two-host-failover-qualification` and dispatch it on
 `release/mvp-day2-cutline`. Supply the full tested commit SHA in
-`commit_sha`. The workflow starts the Host B standby poller and the Host A
+`commit_sha`. All three jobs check out that exact selected commit; both host
+scripts record it, and the final evidence join rejects a Host B report from a
+different commit. The workflow starts the Host B standby poller and the Host A
 three-cycle test concurrently.
 
 Each cycle:
@@ -70,13 +74,17 @@ Each cycle:
    2 history.
 
 The primary and standby jobs upload separate evidence reports. A final
-`verify-host-pair-evidence` job downloads both reports and checks the identity
-cross-pins in both directions, distinct host fingerprints and runner IDs,
-three distinct graph IDs, completed standby generation 2, stale-primary
-403/409 rejection in every cycle, and Host B's measured 420-second watch
-window. The joined verdict is uploaded as
-`workflo-two-host-pair-verdict`. The workflow cannot pass unless this final
-join job passes.
+`verify-host-pair-evidence` job downloads both reports and checks that both
+were produced from the selected commit, cross-pins machine fingerprints and
+runner IDs, matches Host A's expected Host B runner name to Host B's actual
+GitHub runner name, checks three distinct graph IDs, and verifies that each
+standby claim was observed at or after the primary lease-expiry timestamp.
+It also requires completed standby generation 2, stale-primary 403/409
+rejection in every cycle, and Host B's measured 420-second watch window. The
+joined verdict is uploaded as `workflo-two-host-pair-verdict`. The workflow
+cannot pass unless this final join job passes. Its identity result means
+distinct OS machine identities; it does not prove separate physical chassis.
+The operator must retain hardware/VM inventory evidence separately.
 
 The reports contain run/attempt/graph IDs, host fingerprints and runner IDs,
 lease expiry, both generations, stale-primary HTTP response and final
