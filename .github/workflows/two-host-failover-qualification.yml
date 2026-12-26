@@ -79,7 +79,7 @@ jobs:
         env:
           WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
           WORKFLO_TWO_HOST_SHARED_TOKEN: ${{ secrets.WORKFLO_TWO_HOST_SHARED_TOKEN }}
-          WORKFLO_QUALIFICATION_COMMIT_SHA: ${{ inputs.commit_sha }}
+          WORKFLO_QUALIFICATION_COMMIT_SHA: ${{ inputs.commit_sha || github.sha }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/two-host-failover"
