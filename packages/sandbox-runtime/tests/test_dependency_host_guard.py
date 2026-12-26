@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import call, patch
+import sys
+from unittest.mock import patch
 
 from sandbox_runtime.deps import (
     _generate_cache_manifest,
@@ -25,7 +26,7 @@ def test_pip_prefetch_downloads_wheels_without_installing_or_building(tmp_path: 
 
     command = run.call_args.args[0]
     assert command[:4] == [
-        __import__("sys").executable,
+        sys.executable,
         "-m",
         "pip",
         "download",
