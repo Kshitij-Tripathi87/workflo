@@ -136,7 +136,10 @@ def _safe_external_file(path: Path, workspace: Path) -> Path:
 def run_independent_pytest(repo: Path, junit_output: Path) -> tuple[int, str]:
     """Re-run tests in a disposable probe-owned copy; never trust agent JUnit output."""
     source = repo.resolve()
-    output = junit_output.resolve()
+    candidate = junit_output.expanduser().absolute()
+    if any(parent.is_symlink() for parent in (candidate, *candidate.parents) if parent.exists()):
+        raise ProbeInputError("independent JUnit output path traverses a symlink")
+    output = candidate.parent.resolve() / candidate.name
     if output.is_relative_to(source):
         raise ProbeInputError("independent JUnit output must be outside the agent workspace")
     if output.exists():
@@ -161,15 +164,20 @@ def run_independent_pytest(repo: Path, junit_output: Path) -> tuple[int, str]:
         tests_dir = test_workspace / "tests"
         if not tests_dir.is_dir():
             raise ProbeInputError("independent probe workspace has no tests/ directory")
+        probe_config = test_workspace / ".workflo" / "probe-pytest.ini"
+        probe_config.parent.mkdir(parents=True, exist_ok=True)
+        probe_config.write_text("[pytest]\n", encoding="utf-8")
         env = {
             **os.environ,
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+            "PYTHONNOUSERSITE": "1",
+            "PYTHONPATH": str(test_workspace) + os.pathsep + os.environ.get("PYTHONPATH", ""),
         }
         command = [
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-            "--confcutdir", str(tests_dir),
-            "--junitxml", str(output),
+            "-c", str(probe_config), "--confcutdir", str(tests_dir),
+            "--junitxml", str(output), str(tests_dir),
         ]
         try:
             result = subprocess.run(
