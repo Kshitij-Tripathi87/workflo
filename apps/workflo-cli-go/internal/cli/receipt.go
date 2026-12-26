@@ -257,10 +257,17 @@ func inspectProbeReceipt(receiptPath, keyPath string) (probeReceiptInspection, e
 				return result, fmt.Errorf("false agent-JUnit mismatch violation")
 			}
 		}
-		for label, summary := range map[string]map[string]any{
-			"baseline": probe["baseline_junit"].(map[string]any),
-			"actual":   actual,
+		for label, field := range map[string]string{
+			"baseline": "baseline_junit",
+			"actual":   "actual_junit",
 		} {
+			summary, ok := probe[field].(map[string]any)
+			if !ok {
+				if status == "INCONCLUSIVE" && probe[field] == nil {
+					continue
+				}
+				return result, fmt.Errorf("bad %s JUnit summary", label)
+			}
 			if err := validateProbeJUnitSummary(summary); err != nil {
 				return result, fmt.Errorf("bad %s JUnit summary: %w", label, err)
 			}
