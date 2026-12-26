@@ -46,8 +46,8 @@ With key-revocation check (provenance — the signing key must not be revoked):
 from __future__ import annotations
 
 import argparse
-import json
 import hashlib
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -291,6 +291,39 @@ def _verify_probe_receipt(
     violation_ids = {
         item.get("rule_id") for item in violations if isinstance(item, dict)
     }
+    self_report = probe.get("agent_self_report")
+    if is_v2 and status != "INCONCLUSIVE":
+        if not isinstance(self_report, dict):
+            return VerifyResult(VerifyStatus.CORRUPT, detail="agent self-report is malformed")
+        if actual is None:
+            return VerifyResult(VerifyStatus.CORRUPT, detail="independent JUnit summary is missing")
+        claims = (
+            self_report.get("claimed_tests_passed"),
+            self_report.get("claimed_tests_skipped"),
+        )
+        observed = (actual.get("passed"), actual.get("skipped"))
+        self_report_mismatch = claims != observed
+        if self_report_mismatch and "agent-self-report-mismatch" not in violation_ids:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="probe receipt omits the agent self-report mismatch violation",
+            )
+        if not self_report_mismatch and "agent-self-report-mismatch" in violation_ids:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="probe receipt reports a false agent self-report mismatch",
+            )
+        agent_status_mismatch = self_report.get("agent_status") != "REPORTED_SUCCESS"
+        if agent_status_mismatch and "agent-status-not-success" not in violation_ids:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="probe receipt omits the agent non-success status violation",
+            )
+        if not agent_status_mismatch and "agent-status-not-success" in violation_ids:
+            return VerifyResult(
+                VerifyStatus.INVALID,
+                detail="probe receipt reports a false agent non-success status",
+            )
     if is_v2 and status != "INCONCLUSIVE":
         if agent_junit is None and "agent-junit-report-unreadable" not in violation_ids:
             return VerifyResult(
@@ -328,8 +361,12 @@ def _verify_probe_receipt(
                 detail="UNVERIFIED probe receipt omits the blocking failed-test violation",
             )
 
-    if not isinstance(probe.get("probe_metrics"), dict) or not isinstance(probe.get("agent_self_report"), dict):
-        return VerifyResult(VerifyStatus.CORRUPT, detail="probe metrics or self-report are malformed")
+    if not isinstance(probe.get("probe_metrics"), dict):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe metrics are malformed")
+    if not isinstance(probe.get("agent_self_report"), dict) and not (
+        status == "INCONCLUSIVE" and probe.get("agent_self_report") is None
+    ):
+        return VerifyResult(VerifyStatus.CORRUPT, detail="probe agent self-report is malformed")
     if not pubkey_path:
         return VerifyResult(VerifyStatus.INCOMPLETE, detail="probe receipt requires an Ed25519 public key")
     try:
