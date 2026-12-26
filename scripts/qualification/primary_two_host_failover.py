@@ -377,7 +377,7 @@ async def main_async(args: argparse.Namespace) -> dict:
             "standby_host_id": expected_standby_host,
             "standby_runner_name": required(env, "WORKFLO_STANDBY_RUNNER_NAME"),
             "standby_runner_id": standby_runner,
-            "control_plane_origin_host": httpx.URL(origin).host,
+            "control_plane_transport": "https",
             "commit_sha": commit,
             "policy_digest": policy_digest,
             "cycles": cycles,
