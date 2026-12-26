@@ -188,6 +188,8 @@ def _sign_probe_receipt(probe: dict, base_commit: str, workspace_sha: str) -> tu
         "issued_at": datetime.now(timezone.utc).isoformat(),
         "base_commit_sha": base_commit,
         "workspace_sha256": workspace_sha,
+        "baseline_sha256": probe.get("baseline_sha256_pinned"),
+        "policy_sha256": probe.get("policy_sha256_pinned"),
         "assurance_status": probe["assurance_status"],
         "read_only_probe": bool(probe.get("read_only_probe")),
         "baseline_junit": probe.get("baseline_junit"),
