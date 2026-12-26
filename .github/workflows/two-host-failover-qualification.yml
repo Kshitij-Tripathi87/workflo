@@ -31,7 +31,7 @@ jobs:
       - name: Checkout selected release candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.commit_sha || github.sha }}
       - name: Validate provisioned standby dependencies
         shell: bash
         env:
@@ -44,6 +44,7 @@ jobs:
         shell: bash
         env:
           WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
+          WORKFLO_QUALIFICATION_CHECKOUT_SHA: ${{ inputs.commit_sha || github.sha }}
         run: |
           set -euo pipefail
           "${WORKFLO_PYTHON:-python3}" scripts/qualification/standby_window.py \
@@ -65,7 +66,7 @@ jobs:
       - name: Checkout selected release candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.commit_sha || github.sha }}
       - name: Validate qualification dependencies
         shell: bash
         env:
@@ -80,6 +81,7 @@ jobs:
           WORKFLO_ACTION_RUNNER_NAME: ${{ runner.name }}
           WORKFLO_TWO_HOST_SHARED_TOKEN: ${{ secrets.WORKFLO_TWO_HOST_SHARED_TOKEN }}
           WORKFLO_QUALIFICATION_COMMIT_SHA: ${{ inputs.commit_sha || github.sha }}
+          WORKFLO_QUALIFICATION_CHECKOUT_SHA: ${{ inputs.commit_sha || github.sha }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/two-host-failover"
@@ -107,7 +109,7 @@ jobs:
       - name: Checkout the exact qualified commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.commit_sha || github.sha }}
       - name: Allow both host artifacts to become discoverable
         run: sleep 10
       - name: Download standby Host B evidence
@@ -127,7 +129,7 @@ jobs:
           python3 scripts/qualification/verify_two_host_evidence.py \
             --primary "$RUNNER_TEMP/workflo-host-a/report.json" \
             --standby "$RUNNER_TEMP/workflo-host-b/standby-host-report.json" \
-            --commit-sha "$GITHUB_SHA" \
+            --commit-sha "${{ inputs.commit_sha || github.sha }}" \
             --output "$RUNNER_TEMP/workflo-host-pair-report.json"
       - name: Upload joined physical-host qualification evidence
         if: ${{ always() }}
