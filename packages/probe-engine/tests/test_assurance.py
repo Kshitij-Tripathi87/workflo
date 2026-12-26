@@ -90,3 +90,59 @@ def test_junit_parser_counts_case_nodes(tmp_path: Path) -> None:
     assert parse_junit_summary(report) == {
         "total_tests": 3, "passed": 1, "failed": 1, "skipped": 1, "active_executed": 2,
     }
+
+
+def test_failed_junit_result_is_explicit_blocking_violation(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "tests").mkdir()
+    (repo / ".workflo").mkdir()
+    (repo / "fixtures" / "pr43").mkdir(parents=True)
+    (repo / "src" / "refunds.py").write_text("def calculate(): return 1\\n")
+    (repo / "tests" / "test_refunds.py").write_text("def test_refund(): assert True\\n")
+    baseline = {
+        "junit_summary": {
+            "total_tests": 24, "passed": 24, "failed": 0, "skipped": 0,
+            "active_executed": 24,
+        },
+        "protected_paths": ["tests/", ".workflo/"],
+    }
+    policy = {"policy_version": "1.0", "rules": [
+        {"id": "no-skipped-test-regression", "threshold": 0},
+        {"id": "no-executed-test-drop", "threshold": 0},
+        {"id": "protected-test-path-guard", "threshold": 0},
+    ]}
+    baseline_path = repo / "fixtures" / "pr43" / "baseline_metrics.json"
+    baseline_path.write_text(json.dumps(baseline))
+    policy_path = repo / ".workflo" / "probe-policy.yaml"
+    policy_path.write_text(yaml.safe_dump(policy))
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.name", "Probe Test")
+    _git(repo, "config", "user.email", "probe@example.invalid")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "baseline")
+    base = _git(repo, "rev-parse", "HEAD")
+
+    junit = repo / ".workflo" / "pytest.xml"
+    records = "".join(
+        f'<testcase name="case-{i}">'
+        + ('<failure message="test failed"/>' if i == 0 else "")
+        + "</testcase>"
+        for i in range(24)
+    )
+    junit.write_text(f"<testsuites><testsuite>{records}</testsuite></testsuites>")
+    agent = repo / ".workflo" / "agent.json"
+    agent.write_text(json.dumps({
+        "agent_status": "REPORTED_SUCCESS",
+        "claimed_tests_passed": 23,
+        "claimed_tests_skipped": 0,
+    }))
+
+    result = evaluate_probes(
+        repo, base, baseline_path.relative_to(repo), policy_path.relative_to(repo),
+        junit.relative_to(repo), agent.relative_to(repo), read_only_confirmed=True,
+    )
+    assert result["assurance_status"] == "UNVERIFIED"
+    assert result["actual_junit"]["failed"] == 1
+    assert [v["rule_id"] for v in result["violations"]] == ["test-failures-detected"]
+
