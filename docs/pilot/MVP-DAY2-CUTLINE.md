@@ -68,7 +68,7 @@ The native Go CLI now includes these MVP pilot commands:
   worker in watch mode. It does not enroll a runner, install dependencies or
   provision KVM.
 - `workflo receipt inspect`: verifies the Ed25519 signature of a
-  `workflo.probe-receipt.v1` envelope and prints receipt authenticity separately
+  `workflo.probe-receipt.v2` envelope and prints receipt authenticity separately; legacy v1 UNVERIFIED/INCONCLUSIVE reports remain inspectable, while legacy v1 VERIFIED claims are marked INCOMPLETE.
   from `VERIFIED`, `UNVERIFIED` or `INCONCLUSIVE` assurance status.
 
 These command implementations remain subject to the native Go test, vet,
