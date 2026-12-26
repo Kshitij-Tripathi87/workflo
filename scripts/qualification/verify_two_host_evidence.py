@@ -44,6 +44,8 @@ def verify_reports(
         raise RuntimeError("primary report must contain exactly three successful cycles")
     if standby.get("standby_worker_window") != "completed":
         raise RuntimeError("standby worker window did not complete")
+    if standby.get("commit_sha") != commit:
+        raise RuntimeError("standby report commit SHA does not match the selected workflow checkout")
     try:
         started_at = datetime.fromisoformat(str(standby["started_at"]).replace("Z", "+00:00"))
         completed_at = datetime.fromisoformat(str(standby["completed_at"]).replace("Z", "+00:00"))
@@ -62,10 +64,14 @@ def verify_reports(
     primary_expected_by_standby = standby.get("primary_host_id")
     primary_runner = primary.get("primary_runner_id")
     standby_runner = primary.get("standby_runner_id")
+    primary_runner_name = primary.get("primary_runner_name")
+    expected_standby_runner_name = primary.get("standby_runner_name")
+    actual_standby_runner_name = standby.get("standby_runner_name")
 
     if not all(isinstance(v, str) and v.strip() for v in (
         primary_host, primary_configured, standby_expected, standby_actual,
         primary_expected_by_standby, primary_runner, standby_runner,
+        primary_runner_name, expected_standby_runner_name, actual_standby_runner_name,
     )):
         raise RuntimeError("host-pair reports are missing host fingerprints or runner IDs")
     for label, fingerprint in (
@@ -91,6 +97,10 @@ def verify_reports(
         raise RuntimeError("Host B's configured primary runner ID does not match Host A")
     if standby.get("standby_runner_id") != standby_runner:
         raise RuntimeError("Host B's measured runner ID does not match Host A's standby assignment")
+    if expected_standby_runner_name != actual_standby_runner_name:
+        raise RuntimeError("Host B runner name does not match Host A's configured standby runner")
+    if primary_runner_name == actual_standby_runner_name:
+        raise RuntimeError("Primary and standby GitHub runner names are identical")
 
     cycles = primary.get("cycles")
     if not isinstance(cycles, list) or len(cycles) != 3:
@@ -107,6 +117,13 @@ def verify_reports(
             raise RuntimeError(f"cycle {expected_index} did not complete on standby generation 2")
         if cycle.get("primary_lease_generation") != 1 or cycle.get("standby_lease_generation") != 2:
             raise RuntimeError(f"cycle {expected_index} has unexpected lease generations")
+        lease_expiry = cycle.get("primary_lease_expires_epoch")
+        standby_observed = cycle.get("standby_claim_observed_epoch")
+        observed_delta = cycle.get("observed_after_expiry_seconds")
+        if any(type(value) is not int for value in (lease_expiry, standby_observed, observed_delta)):
+            raise RuntimeError(f"cycle {expected_index} is missing integer lease-expiry observations")
+        if standby_observed < lease_expiry or observed_delta != standby_observed - lease_expiry:
+            raise RuntimeError(f"cycle {expected_index} standby claim was not observed after primary lease expiry")
         if cycle.get("stale_primary_completion_http_status") not in (403, 409):
             raise RuntimeError(f"cycle {expected_index} did not reject the stale primary completion")
         if cycle.get("primary_runner_id") != primary_runner or cycle.get("standby_runner_id") != standby_runner:
@@ -129,7 +146,8 @@ def verify_reports(
         "standby_runner_id": standby_runner,
         "passed_cycles": 3,
         "stale_primary_results_rejected": 3,
-        "distinct_host_pair_verified": True,
+        "distinct_machine_identity_pair": True,
+        "physical_host_attestation_required": True,
         "cross_report_identity_match": True,
     }
 
