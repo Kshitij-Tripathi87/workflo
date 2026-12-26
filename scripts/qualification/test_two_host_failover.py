@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import pytest
 
 from scripts.qualification.primary_two_host_failover import (
@@ -131,8 +132,12 @@ def valid_host_reports() -> tuple[dict, dict]:
         "standby_runner_id": standby_runner,
         "cycles": cycles,
     }
+    started_at = datetime(2026, 12, 26, 0, 0, tzinfo=timezone.utc)
     standby = {
         "standby_worker_window": "completed",
+        "started_at": started_at.isoformat(),
+        "completed_at": (started_at + timedelta(seconds=420)).isoformat(),
+        "duration_seconds": 420,
         "standby_host_id": standby_host,
         "standby_runner_id": standby_runner,
         "primary_host_id": primary_host,
@@ -175,5 +180,13 @@ def test_joined_host_reports_reject_cross_identity_or_cycle_failures(
     else:
         primary["cycles"][1]["stale_primary_completion_http_status"] = 200
     with pytest.raises(RuntimeError, match=message):
+        verify_reports(primary, standby, "c" * 40)
+
+def test_joined_host_reports_reject_short_standby_watch_window() -> None:
+    primary, standby = valid_host_reports()
+    standby["completed_at"] = (
+        datetime.fromisoformat(standby["started_at"]) + timedelta(seconds=60)
+    ).isoformat()
+    with pytest.raises(RuntimeError, match="420-second window"):
         verify_reports(primary, standby, "c" * 40)
 
