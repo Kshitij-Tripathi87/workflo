@@ -244,6 +244,9 @@ async def one_cycle(
         standby_runner,
         time.monotonic() + claim_deadline_seconds,
     )
+    # This is the time Host A first observed generation 2, not the hidden
+    # instant at which Host B claimed it and not the later completion time.
+    generation_two_observed_epoch = int(time.time())
     task = graph_after_takeover["tasks"][0]
     history = validate_takeover_history(
         task, primary_runner, standby_runner, final=False
@@ -267,7 +270,6 @@ async def one_cycle(
         final_task, primary_runner, standby_runner, final=True
     )
 
-    standby_observed_epoch = int(time.time())
     return {
         "cycle": cycle,
         "run_id": str(admitted.run_id),
@@ -275,8 +277,8 @@ async def one_cycle(
         "graph_id": graph_id,
         "primary_lease_generation": 1,
         "primary_lease_expires_epoch": lease_expiry,
-        "standby_claim_observed_epoch": standby_observed_epoch,
-        "observed_after_expiry_seconds": max(0, standby_observed_epoch - lease_expiry),
+        "standby_generation_2_observed_epoch": generation_two_observed_epoch,
+        "observed_after_expiry_seconds": max(0, generation_two_observed_epoch - lease_expiry),
         "standby_lease_generation": 2,
         "standby_runner_id": standby_runner,
         "primary_runner_id": primary_runner,
