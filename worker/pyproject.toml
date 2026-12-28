@@ -18,7 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
 dev-docker = ["httpx>=0.26"]
-graph = ["httpx==0.28.1"]
+graph = ["httpx==0.29.0"]
 
 [project.scripts]
 workflo-dev-docker-enroll = "workflo_worker_host.dev_enroll:main"
