@@ -86,3 +86,37 @@ def test_dependency_and_limits():
         bounded(files, contexts, edits * 2)
     with pytest.raises(ValueError):
         bounded({p: s + "\n" for p, s in files.items()}, contexts, edits)
+
+
+def test_statement_after_documentation():
+    code = (
+        'def invoice_total():\n    """'
+        + ("documentation\n" * 24)
+        + '    """\n    return 5\n'
+    )
+    files = {"payments.py": code}
+    graph = index(files, "invoice_total failed")
+    assert graph["ranking"][0]["line"] == len(code.splitlines())
+    assert "return 5" in windows(files, graph)[0]["context"]
+
+
+def test_related_symbols_same_file():
+    files = {
+        "cart.py": "def basket_price():\n    return 4\n\ndef basket_count():\n    return 2\n"
+    }
+    selected = windows(files, index(files, "basket_price and basket_count"))
+    assert len(selected) == 2
+    assert {w["symbol"] for w in selected} == {"basket_price", "basket_count"}
+    assert (
+        len(
+            bounded(
+                files,
+                selected,
+                [
+                    {"file": i, "line": w["end"], "code": "return 9"}
+                    for i, w in enumerate(selected)
+                ],
+            )["changes"]
+        )
+        == 2
+    )

@@ -79,7 +79,7 @@ def infer():
             raise ValueError("weights")
         data = json.load(sys.stdin)
         snippets = "\n".join(
-            f"File {i}: {w['path']}\n{w['context']}"
+            f"File {i}: {w['path']} in {w['symbol']}\n{w['context']}"
             for i, w in enumerate(data["windows"])
         )
         prompt = (

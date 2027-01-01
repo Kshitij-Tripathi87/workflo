@@ -58,6 +58,7 @@ def index(files, ticket):
         ] = path
     edges = set()
     docs = []
+    anchors = {}
     owners = defaultdict(set)
     calls = []
     for mod, path in sorted(modules.items()):
@@ -84,6 +85,18 @@ def index(files, ticket):
                 calls.append((path, node.func.id))
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 owners[node.name].add(path)
+                anchors[(path, node.lineno)] = sorted(
+                    {
+                        stmt.lineno
+                        for stmt in ast.walk(node)
+                        if isinstance(stmt, ast.stmt)
+                        and stmt is not node
+                        and not (
+                            isinstance(stmt, ast.Expr)
+                            and isinstance(stmt.value, ast.Constant)
+                        )
+                    }
+                )
                 end = node.end_lineno
                 if isinstance(node, ast.ClassDef):
                     end = min(end, node.lineno + 3)
@@ -137,16 +150,22 @@ def index(files, ticket):
                 score(direct) + 0.75 * score(neighbors) + len(query & neighbors) ** 1.7
             )
 
-        line = max(range(start, end + 1), key=local)
-        if "_" in name and re.search(r"\b" + re.escape(name) + r"\b", ticket):
+        options = anchors.get((path, start)) if name != "<module>" else None
+        line = max(options or range(start, end + 1), key=local)
+        explicit = (
+            "_" in name
+            and re.search(r"\b" + re.escape(name) + r"\b", ticket) is not None
+        )
+        if explicit:
             weight += 100
-            if end - start < 18:
-                line = min(end, start + 7)
+            if options and len(options) <= 4:
+                line = options[len(options) // 2]
         weight += local(line) * 0.6
         rows.append(
             {
                 "path": path,
                 "symbol": name,
+                "explicit": explicit,
                 "line": line,
                 "start": start,
                 "end": end,
@@ -158,21 +177,26 @@ def index(files, ticket):
 
 
 def windows(files, graph):
-    seen = set()
     rows = []
-    for hit in graph["ranking"]:
+    named = [r for r in graph["ranking"] if r.get("explicit")]
+    seen = set()
+    for hit in named or graph["ranking"]:
         path = hit["path"]
-        if path in seen:
+        if path in seen and not named:
             continue
         seen.add(path)
         lines = files[path].splitlines()
         n = hit["line"]
         lo = max(1, n - 7)
         hi = min(len(lines), n + 10)
+        if named:
+            lo = max(hit["start"], n - 5)
+            hi = min(hit["end"], n + 6)
         rows.append(
             {
                 "path": path,
                 "base": sha(files[path]),
+                "symbol": hit["symbol"],
                 "start": lo,
                 "end": hi,
                 "context": "\n".join(
