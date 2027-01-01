@@ -70,12 +70,12 @@ def propose(runtime, weights, scope, grant, lines):
     return edits
 
 
-def restrict(*, larger=False, memory=4):
+def restrict(*, larger=False, memory=4, cpu_seconds=None):
     if sys.platform != "linux" or os.geteuid() == 0:
         raise PermissionError("non-root Linux required")
     for key, limit in [
         (resource.RLIMIT_CORE, 0),
-        (resource.RLIMIT_CPU, 480 if larger else 100),
+        (resource.RLIMIT_CPU, cpu_seconds or (480 if larger else 100)),
         (resource.RLIMIT_AS, memory * 1024**3),
     ]:
         resource.setrlimit(key, (limit, limit))
