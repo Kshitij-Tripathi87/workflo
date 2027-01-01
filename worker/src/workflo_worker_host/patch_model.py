@@ -105,11 +105,7 @@ def infer():
                     "file": {"enum": list(range(len(data["windows"])))},
                     "line": {
                         "enum": sorted(
-                            {
-                                i
-                                for w in data["windows"]
-                                for i in range(w["start"], w["end"] + 1)
-                            }
+                            {i for w in data["windows"] for i in w["allowed"]}
                         )
                     },
                     "code": {"type": "string"},

@@ -176,6 +176,15 @@ def index(files, ticket):
     return {"ranking": rows[:12], "edges": sorted(edges), "modules": len(files)}
 
 
+def addresses(text):
+    return {
+        node.lineno
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.stmt)
+        and not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
+    }
+
+
 def windows(files, graph):
     rows = []
     named = [r for r in graph["ranking"] if r.get("explicit")]
@@ -192,16 +201,22 @@ def windows(files, graph):
         if named:
             lo = max(hit["start"], n - 5)
             hi = min(hit["end"], n + 6)
+        allowed = sorted(
+            i
+            for i in addresses(files[path])
+            if lo <= i <= hi and not (named and i == hit["start"])
+        )
+        if not allowed:
+            continue
         rows.append(
             {
                 "path": path,
+                "allowed": allowed,
                 "base": sha(files[path]),
                 "symbol": hit["symbol"],
                 "start": lo,
                 "end": hi,
-                "context": "\n".join(
-                    f"{i}: {lines[i - 1][:160]}" for i in range(lo, hi + 1)
-                ),
+                "context": "\n".join(f"{i}: {lines[i - 1][:160]}" for i in allowed),
             }
         )
         if len(rows) == 2:
@@ -230,6 +245,8 @@ def bounded(files, contexts, edits):
         path = ctx["path"]
         if not ctx["start"] <= n <= ctx["end"] or sha(files[path]) != ctx["base"]:
             raise ValueError("outside context or stale")
+        if n not in addresses(files[path]) or n not in ctx["allowed"]:
+            raise ValueError("non-statement")
         lines = staged.setdefault(path, files[path].split("\n"))
         if any(c["path"] == path and c["line"] == n for c in changed):
             raise ValueError("overlap")
@@ -250,6 +267,7 @@ def bounded(files, contexts, edits):
     candidates = {}
     for path, lines in staged.items():
         value = "\n".join(lines)
-        ast.parse(value)
+        if ast.dump(ast.parse(value)) == ast.dump(ast.parse(files[path])):
+            raise ValueError("no structural change")
         candidates[path] = sha(value)
     return {"changes": changed, "candidates": candidates}

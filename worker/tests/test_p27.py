@@ -120,3 +120,12 @@ def test_related_symbols_same_file():
         )
         == 2
     )
+
+
+def test_documentation_is_not_a_patch():
+    files = {"a.py": 'def get_sum():\n    """calculate\n    sum"""\n    return 4\n'}
+    ctx = windows(files, index(files, "get_sum"))
+    assert ctx[0]["allowed"] == [4]
+    for line, code in [(3, "wrong"), (4, "return 4 # comment")]:
+        with pytest.raises(ValueError):
+            bounded(files, ctx, [{"file": 0, "line": line, "code": code}])
