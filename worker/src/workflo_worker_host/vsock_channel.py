@@ -154,6 +154,7 @@ class HostVsockChannel:
         self._listener: socket.socket | None = None
         self._conn: socket.socket | None = None
         self._closed = False
+        self._bound: tuple[int, int] | None = None
 
     @property
     def listen_path(self) -> str:
@@ -181,6 +182,8 @@ class HostVsockChannel:
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             listener.bind(self._listen_path)
+            entry = path.lstat()
+            self._bound = (entry.st_dev, entry.st_ino)
             listener.listen(1)
         except OSError as exc:
             listener.close()
@@ -246,8 +249,12 @@ class HostVsockChannel:
                     pass
         self._conn = None
         self._listener = None
+        if self._bound is None:
+            return
         try:
-            os.unlink(self._listen_path)
+            entry = os.lstat(self._listen_path)
+            if (entry.st_dev, entry.st_ino) == self._bound:
+                os.unlink(self._listen_path)
         except FileNotFoundError:
             pass
         except OSError:  # pragma: no cover — best effort

@@ -122,7 +122,8 @@ def run_slice(
     output_dir: str | Path,
     apply_network=None,
     remove_network=None,
-    require_signed_assignment: bool = False,
+    require_signed_assignment: bool = True,
+    admission=None,
     guest_ready_timeout_seconds: int = 30,
     workload_timeout_seconds: int = 60,
     shutdown_grace_seconds: int = 10,
@@ -164,6 +165,8 @@ def run_slice(
         pinned=pinned,
         capabilities=capabilities,
         require_signed_assignment=require_signed_assignment,
+        admission=admission,
+        open_transport=channel.listen,
         guest_ready_timeout_seconds=guest_ready_timeout_seconds,
         probes=probes,
         scratch_dir=scratch_dir,
@@ -195,7 +198,6 @@ def run_slice(
         assignment_digest = None
 
     try:
-        channel.listen()
         # -- provision: network → scratch → boot → capability → ready ------
         try:
             handle = manager.provision_sandbox(assignment)

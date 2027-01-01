@@ -16,7 +16,6 @@ from __future__ import annotations
 import platform
 
 import pytest
-
 from workflo_worker_host.admission import probe_capabilities
 
 pytestmark = [
@@ -107,31 +106,48 @@ def test_slice_end_to_end_on_kvm(tmp_path):
     documented non-proof, never a pass (ADR-0022: mocks do not satisfy
     Gate B).
     """
-    from workflo_worker_host.admission import WorkerCapabilities, probe_capabilities
-    from workflo_worker_host.assignment import (
-        GuestImageV1,
-        ResourceLimitsV1,
-        SandboxAssignmentV1,
-    )
+    import json
+    import os
+    from pathlib import Path
+
+    from workflo_schema.contracts.outcomes import TrustVerificationStatus
+    from workflo_worker_host.admission import probe_capabilities
+    from workflo_worker_host.assignment import SandboxAssignmentV1
     from workflo_worker_host.firecracker_client import JailerFirecrackerClient
     from workflo_worker_host.network import apply_nftables, remove_nftables
+    from workflo_worker_host.shadow_admission import Admission, Grant
     from workflo_worker_host.slice import run_slice
-    from workflo_schema.contracts.canonical import sha256_hex
-    from workflo_schema.contracts.common import utc_now_ms
-    from workflo_schema.contracts.runspec import NetworkPolicySpecV1
-    from workflo_schema.contracts.outcomes import TrustVerificationStatus
 
     kernel_path, rootfs_path = _require_slice_env()
 
-    caps = probe_capabilities()
+    import hashlib
+    import shutil
+
+    scratch = Path("/var/lib/workflo/scratch")
+    manifest = Path("/opt/workflo/release.json").read_bytes()
+    assert hashlib.sha256(manifest).hexdigest() == os.environ["WORKFLO_RELEASE_SHA256"]
+    release = json.loads(manifest)
+    assert release["release"] == "v1.18.0"
+    for role, name in (
+        ("firecracker", shutil.which("firecracker")),
+        ("jailer", shutil.which("jailer")),
+        ("rootfs", rootfs_path),
+        ("kernel", kernel_path),
+    ):
+        record = release["artifacts"][role]
+        assert name and record["path"] == name
+        artifact = Path(name)
+        assert artifact.resolve(strict=True) == artifact
+        for entry in (artifact, *artifact.parents):
+            assert entry.stat().st_uid == 0 and not entry.stat().st_mode & 0o022
+        with artifact.open("rb") as f:
+            assert hashlib.file_digest(f, "sha256").hexdigest() == record["sha256"]
+    caps = probe_capabilities(total_disk_mib=shutil.disk_usage(scratch).free // 1048576)
     assert caps.kvm_available is True
     assert caps.firecracker_path and caps.jailer_path
 
-    # Pin the images this run will use (digest allowlist — defect (e) fix:
-    # the slice supplies guest_images; probe_capabilities alone returns {}).
-    kernel_digest = "sha256:" + sha256_hex(open(kernel_path, "rb").read())
-    rootfs_digest = "sha256:" + sha256_hex(open(rootfs_path, "rb").read())
-    caps = WorkerCapabilities(**{**caps.__dict__})
+    kernel_digest = "sha256:" + release["artifacts"]["kernel"]["sha256"]
+    rootfs_digest = "sha256:" + release["artifacts"]["rootfs"]["sha256"]
     caps.guest_images = {
         kernel_digest: kernel_path,
         rootfs_digest: rootfs_path,
@@ -147,38 +163,33 @@ def test_slice_end_to_end_on_kvm(tmp_path):
         guest_images=dict(caps.guest_images),
     )
 
-    sandbox_id = "sbx-e2e-slice"
-    attempt_id = "attempt-e2e-slice"
-    run_id = "run-e2e-slice"
-    assignment = SandboxAssignmentV1(
-        assignment_id="asg-e2e-slice",
-        run_id=run_id,
-        attempt_id=attempt_id,
-        sandbox_id=sandbox_id,
-        policy_digest="sha256:" + "ab" * 32,
-        runtime_image_digest="sha256:" + "cd" * 32,
-        guest_image=GuestImageV1(
-            kernel_path=kernel_path,
-            kernel_sha256=kernel_digest,
-            rootfs_path=rootfs_path,
-            rootfs_sha256=rootfs_digest,
-        ),
-        resource_limits=ResourceLimitsV1(
-            vcpus=2, memory_mib=1024, disk_mib=512, wall_clock_seconds=120
-        ),
-        network_policy=NetworkPolicySpecV1(),
-        capabilities=("tests.execute", "evidence.submit"),
-        issued_by="e2e",
-        issued_at=utc_now_ms(),
-        signature="e2e-unsigned-allowed-by-flag",
+    # The test operator installs the trust anchor and scheduler expectation
+    # separately from the untrusted delivery. Never mint them in this test.
+    trusted = Path("/etc/workflo/shadow")
+    for path in (trusted, trusted / "issuer.hex", trusted / "expected.json"):
+        assert path.resolve(strict=True) == path
+        assert path.stat().st_uid == 0 and not path.stat().st_mode & 0o022
+    grant = Grant(**json.loads((trusted / "expected.json").read_text()))
+    admission = Admission(
+        grant,
+        bytes.fromhex((trusted / "issuer.hex").read_text()),
+        Path("/var/lib/workflo/admission"),
     )
+    assignment = SandboxAssignmentV1.model_validate_json(
+        Path(os.environ["WORKFLO_SIGNED_ASSIGNMENT"]).read_bytes()
+    )
+    sandbox_id = assignment.sandbox_id
+    assert assignment.guest_image.kernel_sha256 == kernel_digest
+    assert assignment.guest_image.rootfs_sha256 == rootfs_digest
+    assert assignment.guest_image.kernel_path == kernel_path
+    assert assignment.guest_image.rootfs_path == rootfs_path
 
     client = JailerFirecrackerClient(
         pinned=pinned,
-        chroot_base=str(tmp_path / "jailer"),
+        chroot_base="/srv/jailer",
         work_dir=str(tmp_path / "vmm"),
-        uid=0,
-        gid=0,
+        uid=grant.uid,
+        gid=grant.gid,
         stop_grace_seconds=10.0,
     )
 
@@ -192,14 +203,15 @@ def test_slice_end_to_end_on_kvm(tmp_path):
         output_dir=tmp_path / "reports",
         apply_network=apply_nftables,
         remove_network=remove_nftables,
-        require_signed_assignment=False,
+        require_signed_assignment=True,
+        admission=admission,
         guest_ready_timeout_seconds=60,
         workload_timeout_seconds=60,
         shutdown_grace_seconds=15,
-        scratch_dir=str(tmp_path / "scratch"),
-        vsock_dir=str(tmp_path / "vsock"),
-        uid=0,
-        gid=0,
+        scratch_dir=str(scratch),
+        vsock_dir="/run/wf",
+        uid=grant.uid,
+        gid=grant.gid,
     )
 
     # The three axes must each be honest on real hardware.
