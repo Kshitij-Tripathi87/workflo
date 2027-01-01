@@ -60,3 +60,37 @@ def test_duplicate_source_lines_are_distinct_spans():
         ]
         == 5
     )
+
+
+def test_model_grant_is_bound_to_scope_profile_and_payload():
+    import hashlib
+    import json
+    import time
+
+    from workflo_worker_host.repair_model import validate_request
+
+    payload = {"ticket": "LIMIT", "index": build(FILES, "LIMIT"), "profile": "compact"}
+    grant = {
+        "mode": "shadow",
+        "execution_allowed": False,
+        "model": "3B",
+        "scope": "sha256:" + "0" * 64,
+        "expires": time.time() + 20,
+        "context": hashlib.sha256(
+            json.dumps(payload, sort_keys=True).encode()
+        ).hexdigest(),
+    }
+    assert validate_request({"grant": grant, "payload": payload}, "3B") == payload
+    for change in (
+        {"execution_allowed": True},
+        {"mode": "production"},
+        {"model": "7B"},
+        {"expires": time.time() - 1},
+        {"scope": "fake"},
+    ):
+        with pytest.raises((ValueError, PermissionError)):
+            validate_request({"grant": {**grant, **change}, "payload": payload}, "3B")
+    with pytest.raises(PermissionError):
+        validate_request(
+            {"grant": grant, "payload": {**payload, "ticket": "different"}}, "3B"
+        )

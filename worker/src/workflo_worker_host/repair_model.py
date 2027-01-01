@@ -7,6 +7,7 @@ worker, not an inference authorization authority, and never runs source code.
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -27,11 +28,28 @@ def validate_request(request, size):
     if not isinstance(request, dict) or set(request) != {"grant", "payload"}:
         raise ValueError("request")
     grant, payload = request["grant"], request["payload"]
+    if not isinstance(grant, dict) or set(grant) != {
+        "mode",
+        "execution_allowed",
+        "model",
+        "scope",
+        "expires",
+        "context",
+    }:
+        raise ValueError("grant shape")
+    if (
+        not isinstance(payload, dict)
+        or set(payload) not in ({"ticket", "index"}, {"ticket", "index", "profile"})
+        or payload.get("profile", "full") not in {"full", "compact"}
+    ):
+        raise ValueError("payload shape")
     if (
         grant["mode"] != "shadow"
         or grant["execution_allowed"] is not False
         or grant["model"] != size
-        or not grant["scope"]
+        or not isinstance(grant["scope"], str)
+        or not re.fullmatch(r"sha256:[a-f0-9]{64}", grant["scope"])
+        or type(grant["expires"]) not in {int, float}
         or grant["context"] != sha_bytes(json.dumps(payload, sort_keys=True).encode())
         or not 0 < grant["expires"] - time.time() <= 1800
         or len(json.dumps(payload)) > 160000
@@ -40,8 +58,22 @@ def validate_request(request, size):
     indexed = payload["index"]
     if not 1 <= len(indexed["initial"]) <= 12 or len(indexed["pool"]) > 48:
         raise ValueError("retrieval budget")
-    if not 1 <= len(payload["ticket"]) <= 500:
+    if not isinstance(payload["ticket"], str) or not 1 <= len(payload["ticket"]) <= 500:
         raise ValueError("ticket")
+    ids = [d["id"] for d in indexed["pool"]]
+    initial = indexed["initial"]
+    if (
+        any(type(i) is not int or not 0 <= i < 40000 for i in ids)
+        or len(ids) != len(set(ids))
+        or len(initial) != len(set(initial))
+        or not set(initial) <= set(ids)
+        or set(indexed["related"]) != {str(i) for i in initial}
+        or any(
+            len(values) > 3 or not set(values) <= set(ids)
+            for values in indexed["related"].values()
+        )
+    ):
+        raise ValueError("anchor grant")
     return payload
 
 
