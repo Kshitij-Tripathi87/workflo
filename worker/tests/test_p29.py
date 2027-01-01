@@ -94,3 +94,42 @@ def test_model_grant_is_bound_to_scope_profile_and_payload():
         validate_request(
             {"grant": grant, "payload": {**payload, "ticket": "different"}}, "3B"
         )
+
+
+def test_multifile_and_definition_header_edits_are_exact():
+    result = build(FILES, "calculate work LIMIT")
+    anchors = result["pool"]
+    a = next(
+        d
+        for d in anchors
+        if d["path"] == "src/pkg/settings.py"
+        and d["text"].strip() == "return value + LIMIT"
+    )
+    b = next(
+        d
+        for d in anchors
+        if d["path"] == "src/pkg/worker.py"
+        and d["text"].strip() == "return calculate(value)"
+    )
+    patch = apply(
+        FILES,
+        [a, b],
+        [
+            {"id": a["id"], "replacement": "return value - LIMIT"},
+            {"id": b["id"], "replacement": "return calculate(value) + 1"},
+        ],
+    )
+    assert len(patch) == 2
+    assert patch[0]["edits"][0]["new"] == "    return value - LIMIT"
+    assert patch[1]["edits"][0]["new"] == "    return calculate(value) + 1"
+    header = next(
+        d for d in anchors if d["name"] == "calculate" and d["kind"] == "function"
+    )
+    out = apply(
+        FILES,
+        [header],
+        [{"id": header["id"], "replacement": "def calculate(value=0):"}],
+    )
+    assert out[0]["edits"][0]["start"] == out[0]["edits"][0]["end"] == 6
+    with pytest.raises(ValueError):
+        build({"../x.py": "x = 1\n"}, "x")
