@@ -46,3 +46,17 @@ def test_exploration_handles_small_pools_and_untrusted_ids():
     assert select_ids([{"id": 4}, {"id": 9}], [9, 100]) == [4, 9]
     assert select_ids([{"id": 4}], {"id": 5}) == [4]
     assert select_ids([], [0]) == []
+
+
+def test_indexed_proposals_can_only_use_visible_statement_ids():
+    from workflo_worker_host.explore import resolve_anchor, statement_anchors
+
+    files = {"x.py": "def f(v):\n    return v + 1\n"}
+    context = retrieve(files, "f")["pool"]
+    anchors = statement_anchors(context)
+    assert anchors == [{"id": 0, "old": "return v + 1"}]
+    edits = resolve_anchor(anchors, [{"anchor": 0, "new": "return v + 2"}])
+    assert apply(files, context, edits)[0]["path"] == "x.py"
+    for bad in (True, -1, 1, "0"):
+        with pytest.raises(ValueError):
+            resolve_anchor(anchors, [{"anchor": bad, "new": "return 0"}])

@@ -1,5 +1,6 @@
 """Two-round offline inference. Untrusted source is data, never executed."""
 
+import ast
 import hashlib
 import json
 import os
@@ -65,6 +66,53 @@ def select_ids(pool, chosen):
     )[:3]
 
 
+def statement_anchors(contexts):
+    """Offer short executable statements by stable integer ID instead of asking the model to recopy them."""
+    anchors = []
+    for c in contexts:
+        import textwrap
+
+        original = c["text"].splitlines()
+        try:
+            tree = ast.parse(textwrap.dedent(c["text"]))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.stmt) or node.end_lineno != node.lineno:
+                continue
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            line = original[node.lineno - 1].strip()
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+                continue
+            if (
+                not line
+                or len(line) > 200
+                or sum(l.strip() == line for l in original) != 1
+            ):
+                continue
+            anchors.append({"id": c["id"], "old": line})
+    return anchors[:48]
+
+
+def resolve_anchor(anchors, proposal):
+    if not isinstance(proposal, list) or not 1 <= len(proposal) <= 2:
+        raise ValueError("indexed edit count")
+    edits = []
+    for item in proposal:
+        if not isinstance(item, dict) or set(item) != {"anchor", "new"}:
+            raise ValueError("indexed shape")
+        i = item["anchor"]
+        if (
+            type(i) is not int
+            or not 0 <= i < len(anchors)
+            or not isinstance(item["new"], str)
+        ):
+            raise ValueError("indexed anchor")
+        edits.append({**anchors[i], "new": item["new"]})
+    return edits
+
+
 def infer():
     sys.path.insert(0, str(Path(__file__).parent))
     from local_coder import restrict
@@ -87,7 +135,8 @@ def infer():
             seed=28,
         )
         data = json.load(sys.stdin)
-        pool = data["pool"]
+        indexed = data.get("protocol") == "indexed-v1"
+        pool = data["pool"][:8] if indexed else data["pool"]
         records = []
 
         def call(prompt, schema, max_tokens):
@@ -116,7 +165,8 @@ def infer():
             return json.loads(text)
 
         shortlist = "\n".join(
-            f"{d['id']} {d['path']}:{d['name']} {d['text'][:210]}" for d in pool
+            f"{d['id']} {d['path']}:{d['name']} {d['text'][: (100 if indexed else 210)]}"
+            for d in pool
         )
         try:
             chosen = call(
@@ -127,7 +177,7 @@ def infer():
                     "minItems": 1,
                     "maxItems": 3,
                 },
-                24,
+                16 if indexed else 24,
             )
         except (ValueError, TypeError):
             chosen = []
@@ -135,10 +185,10 @@ def infer():
         ids = select_ids(pool, chosen)
         by_id = {d["id"]: d for d in pool}
         contexts = []
-        for i in ids:
+        for i in ids[:2] if indexed else ids:
             d = by_id[i]
             # Keep full function text when it fits. Large functions are explicitly marked truncated.
-            if len(d["text"]) > 6500:
+            if len(d["text"]) > (2600 if indexed else 6500):
                 continue
             if sum(len(x["text"]) for x in contexts) + len(d["text"]) > 13500:
                 continue
@@ -173,6 +223,58 @@ def infer():
             "minItems": 1,
             "maxItems": 4,
         }
+        if indexed:
+            anchors = statement_anchors(contexts)
+            if not anchors:
+                print(
+                    json.dumps(
+                        {
+                            "records": records,
+                            "selected": [d["id"] for d in contexts],
+                            "edits": [],
+                            "reason": "no anchors",
+                        }
+                    )
+                )
+                return
+            schema = {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "anchor": {"enum": list(range(len(anchors)))},
+                        "new": {"type": "string"},
+                    },
+                    "required": ["anchor", "new"],
+                    "additionalProperties": False,
+                },
+            }
+            options = "\n".join(
+                f"{i} ({a['id']}): {a['old']}" for i, a in enumerate(anchors)
+            )
+            try:
+                proposed = call(
+                    f"Issue: {data['ticket']}\n{text}\nEditable statements:\n{options}\nReturn an array of minimal replacement objects: anchor integer, new Python statement. Do not copy the old line.",
+                    schema,
+                    96,
+                )
+                edits = resolve_anchor(anchors, proposed)
+                reason = None
+            except (ValueError, TypeError):
+                edits, reason = [], "incomplete indexed proposal"
+            print(
+                json.dumps(
+                    {
+                        "records": records,
+                        "selected": [d["id"] for d in contexts],
+                        "edits": edits,
+                        "reason": reason,
+                    }
+                )
+            )
+            return
         try:
             edits = call(
                 f"Issue: {data['ticket']}\n{text}\nPropose minimal edits. Each old string must copy exact existing executable statement text verbatim, new is its replacement. Preserve indentation in multiline strings. Output objects with id, old, new.",
