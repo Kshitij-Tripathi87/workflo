@@ -42,6 +42,12 @@ class Admission:
     state: Path
 
     def consume(self, job: SandboxAssignmentV1, uid: int, gid: int) -> None:
+        if type(self.grant) is not Grant:
+            raise PermissionError("shared admission required")
+        self.validate(job, uid, gid)
+        self.reserve(job)
+
+    def validate(self, job: SandboxAssignmentV1, uid: int, gid: int) -> None:
         g = self.grant
         if (
             type(job) is not SandboxAssignmentV1
@@ -71,6 +77,9 @@ class Admission:
         Ed25519PublicKey.from_public_bytes(self.public_key).verify(
             bytes.fromhex(job.signature or ""), g.message()
         )
+
+    def reserve(self, job: SandboxAssignmentV1) -> None:
+        g = self.grant
         if (
             not self.state.is_absolute()
             or self.state.resolve(strict=True) != self.state
