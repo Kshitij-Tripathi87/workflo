@@ -238,6 +238,7 @@ class HostVsockChannel:
         if self._closed:
             return
         self._closed = True
+        bound = self._listener is not None
         for sock in (self._conn, self._listener):
             if sock is not None:
                 try:
@@ -246,6 +247,8 @@ class HostVsockChannel:
                     pass
         self._conn = None
         self._listener = None
+        if not bound:
+            return
         try:
             os.unlink(self._listen_path)
         except FileNotFoundError:

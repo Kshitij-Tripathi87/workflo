@@ -24,6 +24,7 @@ the KVM-gated e2e covers the real binaries.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -77,8 +78,8 @@ class JailerFirecrackerClient:
         pinned: PinnedRuntime,
         chroot_base: str = "/srv/jailer",
         work_dir: str = "/run/workflo/vmm",
-        uid: int = 0,
-        gid: int = 0,
+        uid: int = 61001,
+        gid: int = 61001,
         stop_grace_seconds: float = 5.0,
         popen=None,
     ):
@@ -89,22 +90,30 @@ class JailerFirecrackerClient:
         self._pinned = pinned
         self._chroot_base = chroot_base.rstrip("/")
         self._work_dir = work_dir.rstrip("/")
+        if any(type(x) is not int or not 1 <= x < 2**31 for x in (uid, gid)):
+            raise VmmError("non-root VMM credentials required")
         self._uid = uid
         self._gid = gid
         self._grace = stop_grace_seconds
         self._popen = popen or subprocess.Popen
         self._records: dict[str, _VmmRecord] = {}
 
+    @property
+    def vmm_identity(self) -> tuple[int, int]:
+        return self._uid, self._gid
+
     # -- Paths ------------------------------------------------------------
 
     def sandbox_chroot(self, sandbox_id: str) -> str:
         """The jailer's chroot dir for this sandbox (docs/jailer.md layout)."""
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", sandbox_id):
+            raise VmmError("unsafe sandbox id")
         exec_name = Path(self._pinned.firecracker_path).name
         return f"{self._chroot_base}/{exec_name}/{sandbox_id}/root"
 
     def host_view_path(self, sandbox_id: str, in_chroot_path: str) -> str:
         """Map an in-jail absolute path to the host filesystem view."""
-        if not in_chroot_path.startswith("/"):
+        if not in_chroot_path.startswith("/") or ".." in Path(in_chroot_path).parts:
             raise VmmError(f"in-jail path must be absolute: {in_chroot_path}")
         return f"{self.sandbox_chroot(sandbox_id)}{in_chroot_path}"
 
@@ -114,6 +123,8 @@ class JailerFirecrackerClient:
     # -- FirecrackerClient seam -------------------------------------------
 
     def start(self, sandbox_id: str, vm_config: dict, argv: list) -> None:
+        if argv:
+            raise VmmError("extra VMM arguments disabled")
         existing = self._records.get(sandbox_id)
         if existing is not None and existing.proc.poll() is None:
             raise VmmError(f"VMM already running for sandbox {sandbox_id}")
@@ -137,9 +148,8 @@ class JailerFirecrackerClient:
             for src in self._config_paths(vm_config):
                 dst = self.host_view_path(sandbox_id, src)
                 Path(dst).parent.mkdir(parents=True, exist_ok=True)
-                if not os.path.islink(dst) and os.path.exists(dst):
-                    # Prior run with the same (unique) sandbox id: replace.
-                    os.unlink(dst)
+                if os.path.lexists(dst):
+                    raise VmmError("refusing to replace a staged file")
                 try:
                     os.link(src, dst)
                 except OSError as exc:
@@ -153,7 +163,9 @@ class JailerFirecrackerClient:
             config_dst = self.host_view_path(sandbox_id, CONFIG_PATH_IN_CHROOT)
             Path(config_dst).parent.mkdir(parents=True, exist_ok=True)
             config_bytes = canonical_bytes(vm_config)
-            Path(config_dst).write_bytes(config_bytes)
+            with open(config_dst, "xb") as config:
+                config.write(config_bytes)
+                os.fchmod(config.fileno(), 0o644)
             staged.append(config_dst)
             # The vsock parent dir must exist for Firecracker to bind its
             # host-initiated listener (and our guest-initiated listener
@@ -163,7 +175,15 @@ class JailerFirecrackerClient:
                 Path(self.host_view_path(sandbox_id, vsock_path)).parent.mkdir(
                     parents=True, exist_ok=True
                 )
-        except VmmError:
+                if os.geteuid() == 0:
+                    # Only the fresh scratch inode and dedicated vsock directory
+                    # become writable. Never chown the immutable image hardlinks.
+                    sock = Path(self.host_view_path(sandbox_id, vsock_path))
+                    for listener in sock.parent.glob(sock.name + "_*"):
+                        if listener.is_socket():
+                            os.chown(listener, self._uid, self._gid, follow_symlinks=False)
+                    os.chown(sock.parent, self._uid, self._gid, follow_symlinks=False)
+        except (VmmError, OSError):
             self._cleanup_staging(staged, sandbox_id)
             # Staging created the per-id jail tree before failing; a failed
             # start must not leave directory residue behind.
@@ -183,6 +203,7 @@ class JailerFirecrackerClient:
         try:
             proc = self._popen(
                 jailer_argv,
+                env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"},
                 stdin=subprocess.DEVNULL,
                 stdout=serial_file,
                 stderr=subprocess.STDOUT,

@@ -19,6 +19,7 @@ provisioner pattern and the brief §3.1 sequence.
 from __future__ import annotations
 
 import hashlib
+import os
 import uuid
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
@@ -39,6 +40,7 @@ from workflo_worker_host.admission import (
     check_eligibility,
 )
 from workflo_worker_host.assignment import SandboxAssignmentV1
+from workflo_worker_host.shadow_admission import Admission
 from workflo_worker_host.network import EgressPolicyError, apply_ruleset_or_block
 from workflo_worker_host.protocol import (
     GuestMessageType,
@@ -242,7 +244,7 @@ def _create_scratch_disk(path: str, disk_mib: int) -> None:
     if target.exists():
         raise ProvisionError(f"scratch disk {path} already exists (fresh disk required)")
     target.parent.mkdir(parents=True, exist_ok=True)
-    with open(target, "wb") as handle:
+    with open(target, "xb") as handle:
         handle.truncate(disk_mib * 1024 * 1024)
 
 
@@ -413,6 +415,8 @@ class SandboxManager:
         pinned: PinnedRuntime,
         capabilities: WorkerCapabilities,
         require_signed_assignment: bool = True,
+        admission: Admission | None = None,
+        open_transport: Callable | None = None,
         guest_ready_timeout_seconds: int = 30,
         probes: dict | None = None,
         scratch_dir: str = "/var/lib/workflo/scratch",
@@ -430,6 +434,8 @@ class SandboxManager:
         self._pinned = pinned
         self._caps = capabilities
         self._require_signed = require_signed_assignment
+        self._admission = admission
+        self._open_transport = open_transport
         self._guest_ready_timeout = guest_ready_timeout_seconds
         # An explicitly EMPTY probe set means "no checks configured" (all
         # unperformable -> UNKNOWN); only None selects the defaults.
@@ -462,10 +468,16 @@ class SandboxManager:
                     "refusing an unsigned assignment (production requires "
                     "authenticated execution assignments)"
                 )
-            # A nonempty signature is not verification. Until a trusted key
-            # directory and attempt-bound verifier are wired into this path,
-            # production admission must remain unavailable.
-            raise ProvisionError("assignment signature verification is not configured")
+            if self._admission is None:
+                raise ProvisionError("assignment signature verification is not configured")
+            if getattr(self._client, "vmm_identity", None) != (self._uid, self._gid):
+                raise ProvisionError("VMM identity mismatch")
+            try:
+                self._admission.consume(assignment, self._uid, self._gid)
+            except Exception as exc:
+                raise ProvisionError("shadow admission rejected") from exc
+        elif hasattr(self._client, "vmm_identity"):
+            raise ProvisionError("unsigned real VMM execution is disabled")
         blockers = check_eligibility(self._caps, assignment, self._pinned)
         if blockers:
             raise ProvisionError(
@@ -489,6 +501,9 @@ class SandboxManager:
             )
         if self._apply_network is None:
             raise ProvisionError("egress policy could not be enforced: no network applier configured")
+
+        if self._open_transport is not None:
+            self._open_transport()
 
         # An absent applier is never equivalent to default-deny enforcement.
         verdict = apply_ruleset_or_block(
@@ -531,6 +546,8 @@ class SandboxManager:
             guest_cid=guest_cid,
         )
         try:
+            if self._require_signed:
+                os.chown(scratch_path, self._uid, self._gid, follow_symlinks=False)
             self._client.start(sandbox_id, vm_config, [])
         except Exception as exc:  # noqa: BLE001 — boot failure is terminal for this attempt
             self._remove_scratch(sandbox_id, scratch_path)
