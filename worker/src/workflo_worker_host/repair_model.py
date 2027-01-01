@@ -141,7 +141,11 @@ def main():
     if os.geteuid() == 0:
         raise PermissionError("non-root required")
     # One resident model, bounded sequential batch. The parent enforces wall time.
-    restrict(larger=True, memory=8 if size == "7B" else 5, cpu_seconds=2400)
+    restrict(
+        larger=True,
+        memory=8 if size == "7B" else 5,
+        cpu_seconds=5400 if size == "7B" else 2400,
+    )
     import llama_cpp
 
     if llama_cpp.__version__ != "0.3.38":
@@ -153,8 +157,8 @@ def main():
         model = llama_cpp.Llama(
             model_path=f"/proc/self/fd/{f.fileno()}",
             n_ctx=2048,
-            n_threads=7,
-            n_threads_batch=7,
+            n_threads=3 if size == "7B" else 7,
+            n_threads_batch=3 if size == "7B" else 7,
             n_gpu_layers=0,
             verbose=False,
             seed=29,
