@@ -37,3 +37,12 @@ def test_cannot_edit_docstring_or_unseen_function():
     for old in ('"""example"""', "return 2"):
         with pytest.raises(ValueError):
             apply(files, [ctx], [{"id": ctx["id"], "old": old, "new": "return 3"}])
+
+
+def test_exploration_handles_small_pools_and_untrusted_ids():
+    from workflo_worker_host.explore import select_ids
+
+    assert select_ids([{"id": 0}], [2, True, 0]) == [0]
+    assert select_ids([{"id": 4}, {"id": 9}], [9, 100]) == [4, 9]
+    assert select_ids([{"id": 4}], {"id": 5}) == [4]
+    assert select_ids([], [0]) == []

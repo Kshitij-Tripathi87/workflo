@@ -48,6 +48,23 @@ def propose(root, grant, payload):
     return json.loads(proc.stdout)
 
 
+def select_ids(pool, chosen):
+    """Resolve only IDs present in the authorized shortlist, including small pools."""
+    allowed = [d["id"] for d in pool]
+    if not allowed:
+        return []
+    choices = chosen if isinstance(chosen, list) else []
+    return list(
+        dict.fromkeys(
+            [
+                allowed[0],
+                *(i for i in choices if type(i) is int and i in allowed),
+                *allowed,
+            ]
+        )
+    )[:3]
+
+
 def infer():
     sys.path.insert(0, str(Path(__file__).parent))
     from local_coder import restrict
@@ -115,10 +132,11 @@ def infer():
         except (ValueError, TypeError):
             chosen = []
         # Always retain the strongest retrieval hit. Add model-selected and related contexts.
-        ids = list(dict.fromkeys([0, *chosen, 1, 2]))[:3]
+        ids = select_ids(pool, chosen)
+        by_id = {d["id"]: d for d in pool}
         contexts = []
         for i in ids:
-            d = pool[i]
+            d = by_id[i]
             # Keep full function text when it fits. Large functions are explicitly marked truncated.
             if len(d["text"]) > 6500:
                 continue
