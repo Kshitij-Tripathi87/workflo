@@ -183,6 +183,12 @@ def main():
 
     size = sys.argv[2]
     expected = MODELS[size]
+    profile = sys.argv[3] if len(sys.argv) > 3 else "full"
+    threads = (
+        (6 if size == "7B" else 3)
+        if profile == "compact"
+        else (3 if size == "7B" else 7)
+    )
     if os.geteuid() == 0:
         raise PermissionError("non-root required")
     # One resident model, bounded sequential batch. The parent enforces wall time.
@@ -204,8 +210,8 @@ def main():
             n_ctx=2048,
             n_batch=128 if size == "7B" else 512,
             n_ubatch=128 if size == "7B" else 512,
-            n_threads=3 if size == "7B" else 7,
-            n_threads_batch=3 if size == "7B" else 7,
+            n_threads=threads,
+            n_threads_batch=threads,
             n_gpu_layers=0,
             verbose=False,
             seed=29,
@@ -217,6 +223,8 @@ def main():
             try:
                 request = json.loads(line)
                 payload = validate_request(request, size)
+                if payload.get("profile", "full") != profile:
+                    raise ValueError("profile mismatch")
                 model.reset()
                 result = infer_case(model, llama_cpp.LlamaGrammar, payload)
                 if time.time() >= request["grant"]["expires"]:
