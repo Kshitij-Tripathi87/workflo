@@ -13,7 +13,7 @@ def sha(s):
 
 def terms(s):
     s = re.sub("([a-z])([A-Z])", r"\1 \2", s)
-    return {word for word in re.findall("[a-z0-9]+", s.lower()) if len(word) > 1} - {
+    tokens = {word for word in re.findall("[a-z0-9]+", s.lower()) if len(word) > 1} - {
         "and",
         "or",
         "the",
@@ -38,6 +38,8 @@ def terms(s):
         "should",
         "use",
     }
+
+    return tokens | {re.sub(r"(ing|ed|es|s)$", "", x) for x in tokens if len(x) > 5}
 
 
 def index(files, ticket):
@@ -99,11 +101,18 @@ def index(files, ticket):
             math.log((len(docs) + 1) / (df[t] + 0.5)) for t in sorted(words & query)
         )
 
+    text = {
+        path: [terms(line) for line in src.splitlines()] for path, src in files.items()
+    }
     ranked = []
     for path, name, start, end, words in docs:
+        if end < start:
+            continue
         weight = (
             score(words) / (1 + len(words) / 150)
-            + 2.5 * score(terms(name))
+            + 1.2 * score(terms(name))
+            + (12 if name.lower() in ticket.lower() and len(name) > 4 else 0)
+            + len(query & words) ** 1.65
             + score(terms(path)) * 0.35
         )
         if weight:
@@ -118,10 +127,18 @@ def index(files, ticket):
     rows = []
     for weight, path, name, start, end in ranked:
         lines = files[path].splitlines()
-        line = max(
-            range(start, end + 1),
-            key=lambda i: score(terms(lines[i - 1])) / (1 + 0.005 * (i - start)),
-        )
+
+        def local(i, path=path, name=name, start=start, end=end):
+            direct = text[path][i - 1] - terms(name)
+            neighbors = set().union(
+                *text[path][max(start - 1, i - 4) : min(end, i + 3)]
+            )
+            return (
+                score(direct) + 0.75 * score(neighbors) + len(query & neighbors) ** 1.7
+            )
+
+        line = max(range(start, end + 1), key=local)
+        weight += local(line) * 0.6
         rows.append(
             {
                 "path": path,
@@ -146,8 +163,8 @@ def windows(files, graph):
         seen.add(path)
         lines = files[path].splitlines()
         n = hit["line"]
-        lo = max(1, n - 4)
-        hi = min(len(lines), n + 8)
+        lo = max(1, n - 7)
+        hi = min(len(lines), n + 10)
         rows.append(
             {
                 "path": path,
@@ -198,7 +215,7 @@ def bounded(files, contexts, edits):
         ):
             raise ValueError("size or controls")
         after = original[: len(original) - len(original.lstrip())] + code.lstrip()
-        if original.rstrip() == after.rstrip():
+        if not original.strip() or original.rstrip() == after.rstrip():
             raise ValueError("unchanged")
         lines[n - 1] = after
         changed.append({"path": path, "line": n, "before": original, "after": after})
