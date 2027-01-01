@@ -50,6 +50,7 @@ def infer_case(model, grammar, payload):
     ticket = payload["ticket"]
     by_id = {d["id"]: d for d in indexed["pool"]}
     records = []
+    compact = payload.get("profile", "full") == "compact"
 
     def call(query, schema, budget):
         prompt = (
@@ -78,6 +79,11 @@ def infer_case(model, grammar, payload):
         f"{i}: {by_id[i]['path']}:{by_id[i]['name']} {by_id[i]['text'].strip()[:100]}"
         for i in indexed["initial"]
     ]
+    if compact:
+        initial = [
+            f"{i} {by_id[i]['path'].split('/')[-1]}:{by_id[i]['name'].split('.')[-1]} {by_id[i]['text'].strip()[:45]}"
+            for i in indexed["initial"]
+        ]
     # Selecting just one ID uses a very small decoder budget. Do not silently
     # reinterpret malformed selections as an agent decision.
     try:
@@ -89,6 +95,8 @@ def infer_case(model, grammar, payload):
             8,
         )
         contexts = explore(indexed, selected)
+        if compact and len(contexts) > 2:
+            contexts = [contexts[0], contexts[-1]]
     except (ValueError, TypeError, KeyError):
         return {
             "records": records,
@@ -100,10 +108,15 @@ def infer_case(model, grammar, payload):
         f"ID {c['id']} {c['path']}:{c['name']} lines {c['start']}-{c['end']}\nREPLACE: {c['text'].strip()}\nNEARBY:\n{c['context'][:900]}"
         for c in contexts
     )
+    if compact:
+        context_text = "\n".join(
+            f"ID {c['id']} {c['path'].split('/')[-1]}:{c['name']}\n{c['text'].strip()}"
+            for c in contexts
+        )
     schema = {
         "type": "array",
         "minItems": 1,
-        "maxItems": 2,
+        "maxItems": 1 if compact else 2,
         "items": {
             "type": "object",
             "properties": {
@@ -118,7 +131,7 @@ def infer_case(model, grammar, payload):
         edits = call(
             f"Bug: {ticket}\n{context_text}\nReplace only the identified statement/header. Keep body and other code unchanged. Make the smallest valid Python edit. Return JSON objects id and replacement, with no explanation.",
             schema,
-            100,
+            64 if compact else 100,
         )
         reason = None
     except (ValueError, TypeError):
