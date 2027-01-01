@@ -9,12 +9,15 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from engineering import plan
     from investigate import confine, investigate
+    from roles import critique, locate, revise
 
     confine()
     raw = sys.stdin.buffer.read(65537)
     if len(raw) > 65536:
         raise ValueError("oversize request")
     req = json.loads(raw)
+    revision = req.pop("revision", None)
+    owners = {locate(req["files"], symbol): symbol for symbol in req["targets"]}
     report = investigate(req, plan)
     index = {}
     for path, src in req["files"].items():
@@ -33,6 +36,9 @@ if __name__ == "__main__":
             ],
         }
     for item in report["changes"]:
+        if revision:
+            revise(item, revision)
+        critique(req["files"][item["file"]], item, owners[item["file"]])
         base = ast.parse(req["files"][item["file"]])
         trial = ast.parse(item["source"])
         if len(base.body) != len(trial.body):
