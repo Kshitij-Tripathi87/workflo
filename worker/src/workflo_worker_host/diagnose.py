@@ -138,6 +138,10 @@ def index(files, ticket):
             )
 
         line = max(range(start, end + 1), key=local)
+        if "_" in name and re.search(r"\b" + re.escape(name) + r"\b", ticket):
+            weight += 100
+            if end - start < 18:
+                line = min(end, start + 7)
         weight += local(line) * 0.6
         rows.append(
             {
