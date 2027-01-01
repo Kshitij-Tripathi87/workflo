@@ -56,20 +56,69 @@ def validate_request(request, size):
     ):
         raise PermissionError("shadow scope")
     indexed = payload["index"]
-    if not 1 <= len(indexed["initial"]) <= 12 or len(indexed["pool"]) > 48:
+    if (
+        not isinstance(indexed, dict)
+        or set(indexed) != {"pool", "initial", "related", "counts", "edges"}
+        or not isinstance(indexed["initial"], list)
+        or not isinstance(indexed["pool"], list)
+        or not isinstance(indexed["related"], dict)
+        or not 1 <= len(indexed["initial"]) <= 12
+        or not 1 <= len(indexed["pool"]) <= 48
+    ):
         raise ValueError("retrieval budget")
     if not isinstance(payload["ticket"], str) or not 1 <= len(payload["ticket"]) <= 500:
         raise ValueError("ticket")
+    for d in indexed["pool"]:
+        if (
+            not isinstance(d, dict)
+            or set(d)
+            != {
+                "id",
+                "path",
+                "name",
+                "kind",
+                "start",
+                "end",
+                "text",
+                "context",
+                "context_start",
+                "base",
+                "anchor",
+                "score",
+            }
+            or not isinstance(d["path"], str)
+            or not re.fullmatch(r"(?:\w+/)*\w+\.py", d["path"])
+            or not isinstance(d["name"], str)
+            or not 1 <= len(d["name"]) <= 512
+            or d["kind"] not in {"module", "class", "function", "statement"}
+            or any(type(d[k]) is not int for k in ("start", "end", "context_start"))
+            or not 1 <= d["context_start"] <= d["start"] <= d["end"]
+            or d["end"] - d["start"] > 7
+            or not isinstance(d["text"], str)
+            or not 1 <= len(d["text"]) <= 800
+            or not isinstance(d["context"], str)
+            or any(
+                not isinstance(d[k], str) or not re.fullmatch(r"[0-9a-f]{64}", d[k])
+                for k in ("base", "anchor")
+            )
+            or d["anchor"] != sha_bytes(d["text"].encode())
+        ):
+            raise ValueError("anchor schema")
     ids = [d["id"] for d in indexed["pool"]]
     initial = indexed["initial"]
     if (
         any(type(i) is not int or not 0 <= i < 40000 for i in ids)
+        or any(type(i) is not int for i in initial)
         or len(ids) != len(set(ids))
         or len(initial) != len(set(initial))
         or not set(initial) <= set(ids)
         or set(indexed["related"]) != {str(i) for i in initial}
         or any(
-            len(values) > 3 or not set(values) <= set(ids)
+            not isinstance(values, list)
+            or len(values) > 3
+            or any(type(i) is not int for i in values)
+            or len(values) != len(set(values))
+            or not set(values) <= set(ids)
             for values in indexed["related"].values()
         )
     ):
