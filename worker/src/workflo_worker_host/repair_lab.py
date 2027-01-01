@@ -89,15 +89,20 @@ class Gateway:
         return sorted(docs, key=lambda p: (-score(p), p))
 
 
-def prepare(repo, commit, root, targets, scope, query, gateway):
+def prepare(repo, commit, root, targets, scope, query, gateway, *, revision=None):
     files = snapshot(repo, commit, root)
     request = json.dumps(
-        {"files": files, "targets": targets, "permissions": ["inspect", "plan"]}
+        {
+            "files": files,
+            "targets": targets,
+            "permissions": ["inspect", "plan"],
+            "revision": revision,
+        }
     ).encode()
     if len(request) > 65536:
         raise ValueError("wire limit")
     with tempfile.TemporaryDirectory() as folder:
-        for name in ("engineering.py", "investigate.py", "static_steps.py"):
+        for name in ("engineering.py", "investigate.py", "static_steps.py", "roles.py"):
             (Path(folder) / name).write_bytes(
                 Path(__file__).with_name(name).read_bytes()
             )
